@@ -1,25 +1,18 @@
 {
   "cleanUrls": true,
-  "headers": [
+  "redirects": [
+    {
+      "source": "/download/win",
+      "destination": "https://github.com/Wassbdr/classify_extract/releases/latest/download/MedAnonymize-Setup.exe",
+      "permanent": false
+    },
     {
       "source": "/downloads/MedAnonymize-Setup.exe",
-      "headers": [
-        {
-          "key": "Content-Type",
-          "value": "application/octet-stream"
-        },
-        {
-          "key": "Content-Disposition",
-          "value": "attachment; filename=\"MedAnonymize-Setup.exe\""
-        }
-      ]
+      "destination": "https://github.com/Wassbdr/classify_extract/releases/latest/download/MedAnonymize-Setup.exe",
+      "permanent": false
     }
   ],
   "rewrites": [
-    {
-      "source": "/download/win",
-      "destination": "/downloads/MedAnonymize-Setup.exe"
-    },
     {
       "source": "/app",
       "destination": "/app.html"
