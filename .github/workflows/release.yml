@@ -27,19 +27,15 @@ jobs:
       - name: Install Dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt pyinstaller
+          pip install pymupdf4llm edsnlp spacy fastapi uvicorn python-multipart pyinstaller
 
       - name: Build Windows Executable
         run: |
           pyinstaller --onefile --name MedAnonymize-Setup --add-data "static;static" --hidden-import pymupdf4llm --hidden-import edsnlp --hidden-import spacy app.py
 
-      - name: Upload Release Asset
-        uses: softprops/action-gh-release@v1
-        with:
-          files: dist/MedAnonymize-Setup.exe
-          tag_name: ${{ github.ref_name }}
-          name: Release ${{ github.ref_name }}
-          draft: false
-          prerelease: false
+      - name: Publish Release via GitHub CLI
+        shell: bash
+        run: |
+          gh release create "${{ github.ref_name }}" "dist/MedAnonymize-Setup.exe" --title "MedAnonymize AI ${{ github.ref_name }}" --notes "Exécutable autonome Windows MedAnonymize AI."
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
