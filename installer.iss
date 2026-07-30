@@ -42,7 +42,3 @@ Name: "desktopicon"; Description: "Créer un raccourci sur le Bureau"; GroupDesc
 
 [Run]
 Filename: "{app}\MedAnonymize.exe"; Description: "Lancer MedAnonymize"; Flags: nowait postinstall skipifsilent
-
-[Registry]
-; Ouvre l'interface locale au démarrage de l'application.
-Root: HKCU; Subkey: "Software\{#AppName}"; ValueType: string; ValueName: "OpenBrowser"; ValueData: "1"; Flags: uninsdeletekey

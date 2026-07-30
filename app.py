@@ -329,10 +329,47 @@ def run() -> None:
             host,
         )
 
-    if os.environ.get("MEDANONYMIZE_OPEN_BROWSER", "0") == "1":
-        webbrowser.open(f"http://{host}:{port}/")
+    # Installé via l'exécutable Windows, l'utilisateur clique un raccourci : sans
+    # ouverture automatique il ne verrait qu'une fenêtre de console, sans savoir quoi
+    # en faire. Lancé depuis les sources, on n'impose rien.
+    frozen = getattr(sys, "frozen", False)
+    default_open = "1" if frozen else "0"
+    if os.environ.get("MEDANONYMIZE_OPEN_BROWSER", default_open) == "1":
+        _open_browser_when_ready(host, port)
+
+    if frozen:
+        print(f"\n  MedAnonymize est prêt sur http://{host}:{port}")
+        print("  Gardez cette fenêtre ouverte pendant l'utilisation.\n")
 
     uvicorn.run(app, host=host, port=port)
+
+
+def _open_browser_when_ready(host: str, port: int, timeout: float = 180.0) -> None:
+    """
+    Ouvrir le navigateur une fois le service joignable.
+
+    Le chargement du modèle prend une dizaine de secondes : ouvrir immédiatement
+    afficherait une page d'erreur de connexion, et l'utilisateur en conclurait que
+    l'installation a échoué.
+    """
+    import socket
+    import threading
+    import time
+    import webbrowser
+
+    def attendre() -> None:
+        limite = time.monotonic() + timeout
+        cible = "127.0.0.1" if host in ("0.0.0.0", "::") else host
+        while time.monotonic() < limite:
+            with socket.socket() as sonde:
+                sonde.settimeout(1)
+                if sonde.connect_ex((cible, port)) == 0:
+                    webbrowser.open(f"http://{cible}:{port}/")
+                    return
+            time.sleep(0.5)
+        logger.warning("Service non joignable après %.0f s : ouvrez la page manuellement", timeout)
+
+    threading.Thread(target=attendre, daemon=True).start()
 
 
 # Monté en dernier pour servir les feuilles de style et le script à la racine, sans
