@@ -24,7 +24,7 @@ from medanonymize.errors import (
     ExtractionError,
     ScannedPdfError,
 )
-from medanonymize.ocr import ocr_page
+from medanonymize.ocr import OCR_LANG, ocr_page
 
 logger = logging.getLogger(__name__)
 
@@ -118,6 +118,84 @@ RE_MENTION_LEGALE = re.compile(
 _RE_TITLE_LINE = re.compile(
     r"^\s*(?:#{1,6}\s*)?(?:\*{0,2})\s*(?P<title>[^:\n]{2,60}?)\s*(?:\*{0,2})\s*:?\s*$"
 )
+
+# Blocs de texte reconnus dans un logo ou un tampon : quelques caractères sans
+# structure, que l'OCR restitue en bouillie (« A<br>:dd<br>D »).
+RE_TEXTE_IMAGE = re.compile(
+    r"<!--\s*Start of picture text\s*-->.*?<!--\s*End of picture text\s*-->",
+    re.S | re.IGNORECASE,
+)
+
+#: Balisage HTML résiduel émis par le convertisseur.
+RE_HTML_RESIDUEL = re.compile(r"</?(?:br|sup|sub|i|b|em|strong)\s*/?>", re.IGNORECASE)
+
+# Formule d'appel : sur un courrier médical, elle marque le début du contenu réel.
+# Tout ce qui précède est l'en-tête pré-imprimé de l'établissement — coordonnées de
+# services, noms de praticiens, numéros de téléphone — qui n'est pas du compte rendu
+# et que l'OCR restitue de toute façon en désordre.
+RE_FORMULE_APPEL = re.compile(
+    r"(?:"
+    r"(?:mon\s+|ma\s+)?(?:cher|chère|chers|chères)\s+(?:confrère|consœur|consoeur|"
+    r"ami|collègue|maître|docteur|professeur)|"
+    r"(?:madame|monsieur|docteur|professeur|cher\s+monsieur|chère\s+madame)\s*,|"
+    r"madame\s*,\s*monsieur"
+    r")\s*,",
+    re.IGNORECASE,
+)
+
+#: Formule d'appel orpheline laissee par la coupe de cloture (« Bien » seul, quand
+#: « confraternellement » a ete reconnu comme debut de ligne suivante).
+RE_CLOTURE_ORPHELINE = re.compile(
+    r"\s*\b(?:bien|tr[èe]s|veuillez|avec\s+mes|en\s+vous)\s*$", re.IGNORECASE
+)
+
+
+#: Motifs qui signent du contenu clinique : leur presence protege une ligne du filtre
+#: de bruit, car une ligne de resultats biologiques ressemble a du charabia.
+RE_CONTENU_CLINIQUE = re.compile(
+    r"\d\s*(?:g/l|mg|µg|ug|umol|µmol|UI/|G/l|%|ans|mm|cm|kg)|"
+    r"\b(?:patient|traitement|examen|diagnostic|dose|posologie|bilan)\b",
+    re.IGNORECASE,
+)
+
+
+def _est_bruit_ocr(ligne: str) -> bool:
+    """
+    Une ligne est-elle du charabia produit par l'OCR d'un logo ou d'une marge ?
+
+    Filtre volontairement strict : effacer du contenu clinique par exces de zele est
+    un defaut plus grave qu'un residu d'en-tete, puisqu'il passe inapercu. Une ligne
+    n'est ecartee que si elle cumule une majorite de jetons implausibles ET aucun
+    marqueur clinique.
+    """
+    jetons = ligne.split()
+    if len(jetons) < 4 or RE_CONTENU_CLINIQUE.search(ligne):
+        return False
+
+    def implausible(jeton: str) -> bool:
+        mot = re.sub(r"[^\wÀ-ÿ]", "", jeton)
+        if not mot:
+            return True
+        if len(mot) <= 2 and not mot.isdigit():
+            return True
+        # Un mot francais de plus de deux lettres comporte une voyelle.
+        return mot.isalpha() and not re.search(r"[aeiouyàâäéèêëîïôöùûüAEIOUYÀÂÄÉÈÊËÎÏÔÖÙÛÜ]", mot)
+
+    return sum(implausible(j) for j in jetons) / len(jetons) >= 0.5
+
+
+def _corps_depuis_formule(texte: str) -> str | None:
+    """
+    Couper le document a la formule d'appel, si elle apparait dans sa premiere moitie.
+
+    Sur un courrier medical scanne, l'en-tete pre-imprime de l'etablissement — services,
+    praticiens, telephones — est OCRise en desordre et se retrouve fusionne avec le
+    debut du texte. La formule d'appel est le seul repere fiable du debut du contenu,
+    et elle n'est presque jamais en debut de ligne apres reconnaissance.
+    """
+    limite = max(400, len(texte) // 2)
+    trouve = RE_FORMULE_APPEL.search(texte[:limite])
+    return texte[trouve.start():] if trouve else None
 
 
 #: Champs de métadonnées susceptibles de contenir un nom de patient ou de praticien.
@@ -274,6 +352,11 @@ def _page_texts(doc, pdf_name: str) -> tuple[list[str], bool]:
     """
     import pymupdf4llm
 
+    # Mesurer la couche texte AVANT la conversion : `to_markdown` océrise lui-même les
+    # pages qui n'en ont pas et **écrit le résultat dans le document en mémoire**. Pris
+    # après, ce relevé verrait le texte reconnu et conclurait à tort qu'il était natif.
+    native_chars = sum(len(page.get_text().strip()) for page in doc)
+
     try:
         chunks = pymupdf4llm.to_markdown(
             doc,
@@ -282,13 +365,26 @@ def _page_texts(doc, pdf_name: str) -> tuple[list[str], bool]:
             show_progress=False,
             ignore_images=True,
             ignore_graphics=True,
+            # `pymupdf4llm` océrise en anglais par défaut. Sur un compte rendu
+            # français, cela détruit les accents : « très » devient « trés »,
+            # « hôpital » devient « hépital », « à 52 % » devient « 452 % ».
+            # Forcer le français fait gagner plus de six points de fidélité.
+            ocr_language=OCR_LANG,
         )
     except Exception as exc:
         raise ExtractionError(f"Échec de la conversion Markdown de « {pdf_name} » : {exc}") from exc
 
-    texts = [(chunk.get("text") or "") for chunk in chunks]
+    texts = [
+        RE_HTML_RESIDUEL.sub(" ", RE_TEXTE_IMAGE.sub(" ", chunk.get("text") or ""))
+        for chunk in chunks
+    ]
     useful = sum(len(t.strip()) for t in texts)
-    ocr_used = False
+
+    # `pymupdf4llm` océrise lui-même les pages sans couche texte quand Tesseract est
+    # disponible. Sans ce constat, `ocr_used` resterait faux sur un document
+    # entièrement scanné, et l'utilisateur ne saurait pas que le texte provient d'une
+    # reconnaissance de caractères — donc qu'il peut comporter des erreurs de lecture.
+    ocr_used = native_chars < MIN_CHARS_PER_PAGE and useful > native_chars
 
     if useful < MIN_CHARS_PER_PAGE * max(1, len(texts)):
         logger.info("Couche texte insuffisante (%d caractères) : bascule OCR", useful)
@@ -426,6 +522,9 @@ def _strip_noise(pages: list[str]) -> tuple[str, list[str]]:
             if RE_MENTION_LEGALE.search(line) and len(line) < 200:
                 removed.append(line.strip())
                 continue
+            if _est_bruit_ocr(line):
+                removed.append(line.strip())
+                continue
             kept.append(line)
         kept_pages.append("\n".join(kept))
 
@@ -525,6 +624,16 @@ def extract(pdf_path: str | Path) -> ExtractionResult:
     lines = cleaned.splitlines()
     start, end = _body_bounds(lines)
     body = re.sub(r"\n{3,}", "\n\n", "\n".join(lines[start:end]).strip())
+
+    # La formule d'appel prime sur l'heuristique de lignes : c'est le repere le plus
+    # fiable du debut d'un courrier, et elle survit mieux a l'OCR qu'une mise en page.
+    depuis_formule = _corps_depuis_formule(cleaned)
+    if depuis_formule and len(depuis_formule) < len(body):
+        lignes = depuis_formule.splitlines()
+        _, fin = _body_bounds(lignes)
+        body = "\n".join(lignes[:fin]).strip()
+
+    body = RE_CLOTURE_ORPHELINE.sub("", body).strip()
 
     if not body.strip():
         body = cleaned

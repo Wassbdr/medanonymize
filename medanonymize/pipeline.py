@@ -380,13 +380,24 @@ def process_pdf_detailed(
             "metadata_phi": result.metadata_phi,
             "annotations": result.annotations,
             "anonymized_mode": False,
+            "discarded_phi": 0,
         }
 
     anonymized = treat(source)
     total, stats = count_phi(anonymized)
 
+    # Les identifiants de l'en-tete administratif sont ECARTES par l'extraction du
+    # corps, pas masques : ils n'apparaissent donc pas dans `stats`. Sans ce
+    # decompte, l'interface afficherait « 0 entite masquee » sur un compte rendu
+    # bourre de donnees patient — la signature exacte du faux sentiment de securite
+    # que l'outil doit eviter.
+    ecartes = 0
+    if body_only and result.markdown != source:
+        ecartes = max(0, len(find_all_phi(result.markdown, nlp)) - len(find_all_phi(source, nlp)))
+
     return {
         "anonymized": anonymized,
+        "discarded_phi": ecartes,
         "detected": [],
         "anonymized_mode": True,
         "sections": {name: treat(text) for name, text in result.sections.items()},

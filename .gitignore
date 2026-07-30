@@ -37,3 +37,10 @@ data/
 .idea/
 .DS_Store
 *.swp
+
+# Documents de travail contenant des donnees reelles.
+# Un compte rendu, meme utilise comme reference de test, ne doit jamais etre
+# versionne : le depot est public et l'historique git est indelebile.
+ground_truth.txt
+*_ground_truth.txt
+*.gt.txt
