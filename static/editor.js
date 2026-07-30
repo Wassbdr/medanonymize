@@ -121,6 +121,7 @@ async function upload(file) {
   form.append('file', file);
   form.append('anonymize', state.mode === 'anonymize' ? 'true' : 'false');
   form.append('date_mode', $('date-mode').value);
+  form.append('age_mode', $('age-mode').value);
   form.append('generalise', $('generalise').checked ? 'true' : 'false');
 
   try {

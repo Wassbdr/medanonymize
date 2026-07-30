@@ -142,6 +142,27 @@ python -m medanonymize.pipeline --pdf cr.pdf --generalise
 | Âge > 89 ans | `<AGE>` | `90+` |
 | Date de naissance | `<DATE_NAISSANCE>` | `1958` |
 
+## Âge et sexe
+
+**Le sexe n'est jamais masqué** : aucune règle ne le cible. Il est cliniquement
+indispensable et faiblement identifiant seul. Il constitue en revanche le troisième
+terme du triplet *date de naissance complète + sexe + code postal* — le risque se
+casse en généralisant les deux autres, pas en effaçant celui-ci.
+
+**Les âges jusqu'à 89 ans sont toujours conservés.** Un âge courant n'identifie
+personne ; au-delà, la population devient rare donc singularisante. Seule cette
+tranche est gouvernée par `--age-mode` :
+
+| Mode | Effet sur « 97 ans » | Effet sur « 45 ans » |
+| --- | --- | --- |
+| `tag` *(défaut)* | `<AGE>` | inchangé |
+| `generalise` | `90+` | inchangé |
+| `keep` | `97` | inchangé |
+
+```bash
+python -m medanonymize.pipeline --pdf cr.pdf --age-mode keep
+```
+
 Le triplet *date de naissance complète + sexe + code postal* est le vecteur de
 ré-identification le plus documenté ; généraliser deux de ses trois membres suffit à le
 casser sans rien retirer de cliniquement utile.

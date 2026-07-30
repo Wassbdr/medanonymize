@@ -101,3 +101,67 @@ def test_pas_de_generalisation_pour_les_identifiants_directs():
 def test_generalisation_desactivee_par_defaut():
     texte = "Domiciliée 75002 Paris.\n"
     assert "<CODE_POSTAL>" in anonymize_text(texte, None, require_model=False, seed="t")
+
+
+# --------------------------------------------------------------------------------------
+# Politique d'âge et traitement du sexe
+# --------------------------------------------------------------------------------------
+
+
+def _anon(texte: str, **kwargs) -> str:
+    return anonymize_text(texte, None, require_model=False, seed="t", **kwargs)
+
+
+@pytest.mark.parametrize(
+    "texte,valeur",
+    [
+        ("Patiente de 45 ans, autonome.", "45"),
+        ("Homme de 72 ans, marié.", "72"),
+        ("Enfant de 8 ans.", "8"),
+        ("Patient de 89 ans.", "89"),
+    ],
+)
+def test_ages_courants_toujours_conserves(texte, valeur):
+    """Un âge courant n'identifie personne : il est conservé quelle que soit la politique."""
+    for mode in ("keep", "tag", "generalise"):
+        assert valeur in _anon(texte, age_mode=mode), f"âge {valeur} perdu en mode {mode}"
+
+
+@pytest.mark.parametrize("mode,attendu", [("keep", "97"), ("tag", "<AGE>"), ("generalise", "90+")])
+def test_politique_des_grands_ages(mode, attendu):
+    """Au-delà de 89 ans, la population est rare donc singularisante."""
+    assert attendu in _anon("Patiente âgée de 97 ans, autonome.", age_mode=mode)
+
+
+def test_age_mode_keep_conserve_les_grands_ages():
+    sortie = _anon("Femme de 91 ans en institution.", age_mode="keep")
+    assert "91 ans" in sortie
+
+
+@pytest.mark.parametrize(
+    "texte",
+    [
+        "Sexe: masculin.",
+        "Sexe : F",
+        "Patiente de sexe féminin.",
+        "Homme de 60 ans.",
+        "Femme ménopausée.",
+    ],
+)
+def test_sexe_jamais_masque(texte):
+    """
+    Le sexe n'est ciblé par aucune règle.
+
+    Faiblement identifiant seul, il est le troisième terme du triplet
+    *naissance + sexe + code postal* : le risque se casse en généralisant les deux
+    autres, pas en effaçant celui-ci — qui est cliniquement indispensable.
+    """
+    assert _anon(texte) == texte
+
+
+def test_sexe_conserve_meme_en_generalisation():
+    texte = "Patient de sexe masculin, 45 ans, domicilié 75002 Paris.\n"
+    sortie = _anon(texte, generalise_mode=True)
+    assert "sexe masculin" in sortie
+    assert "45 ans" in sortie
+    assert "75***" in sortie

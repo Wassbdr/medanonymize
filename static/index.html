@@ -55,6 +55,18 @@
     </div>
 
     <div class="option-group">
+      <span class="option-label">Âge</span>
+      <select id="age-mode" class="select-input">
+        <option value="tag" selected>Masquer au-delà de 89 ans</option>
+        <option value="generalise">Regrouper au-delà de 89 ans (90+)</option>
+        <option value="keep">Conserver tous les âges</option>
+      </select>
+      <p class="option-hint">
+        Les âges jusqu'à 89 ans sont toujours conservés. Le sexe n'est jamais masqué.
+      </p>
+    </div>
+
+    <div class="option-group">
       <label class="checkbox-row">
         <input type="checkbox" id="generalise">
         <span>Généraliser au lieu de masquer</span>
