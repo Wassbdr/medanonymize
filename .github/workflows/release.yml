@@ -259,6 +259,16 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # La release peut deja exister — creee a la main, ou par une tentative
+          # precedente. `gh release create` echoue alors, et le binaire construit est
+          # perdu alors qu'il est valide. On televerse dans ce cas au lieu d'echouer.
+          if gh release view "${{ github.ref_name }}" >/dev/null 2>&1; then
+            echo "Release existante : televersement du binaire"
+            gh release upload "${{ github.ref_name }}" \
+              "installer/MedAnonymize-Setup.exe" --clobber
+            exit 0
+          fi
+
           gh release create "${{ github.ref_name }}" \
             "installer/MedAnonymize-Setup.exe" \
             --title "MedAnonymize ${{ github.ref_name }}" \
