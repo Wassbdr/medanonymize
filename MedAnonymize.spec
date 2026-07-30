@@ -73,6 +73,11 @@ hiddenimports += [
     "transformers.models.auto.configuration_auto",
     "transformers.models.auto.modeling_auto",
     "transformers.models.auto.tokenization_auto",
+    # Tiré par `AutoModel` lors de la résolution de l'encodeur : absent de la liste
+    # initiale, et repéré par `tests/test_bundle.py` en comparant les modules
+    # réellement chargés aux imports déclarés.
+    "transformers.models.encoder_decoder",
+    "transformers.models.encoder_decoder.configuration_encoder_decoder",
     "sentencepiece",
     "tokenizers",
     "safetensors",
@@ -120,9 +125,14 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    # Allègement. Les arbres de test et d'entraînement de torch pèsent lourd et ne
-    # servent jamais à l'inférence ; `torchvision`/`torchaudio` ne sont pas installés
-    # mais leur exclusion évite des avertissements bruyants.
+    # Allègement, limité aux paquets ENTIERS dont on maîtrise l'absence.
+    #
+    # Ne jamais exclure un sous-module de torch : `torch.testing._internal` avait été
+    # retiré comme « arbre de test inutile à l'inférence », alors que `torch/library.py`
+    # — du cœur de torch — l'importe. Le binaire compilait puis échouait au chargement
+    # du modèle sur « No module named 'torch.testing._internal' ».
+    # `tests/test_bundle.py` vérifie désormais qu'aucun module réellement chargé ne
+    # figure dans cette liste.
     excludes=[
         "tkinter",
         "matplotlib",
@@ -131,8 +141,6 @@ a = Analysis(
         "IPython",
         "notebook",
         "pytest",
-        "torch.testing._internal",
-        "torch.utils.tensorboard",
         "torchvision",
         "torchaudio",
         "tensorflow",
