@@ -44,3 +44,5 @@ data/
 ground_truth.txt
 *_ground_truth.txt
 *.gt.txt
+ground_truth_rest.txt
+ground_truth*.txt
