@@ -23,10 +23,10 @@ from pathlib import Path
 
 from medanonymize.dates import DateMode, document_offset, shift_date
 from medanonymize.errors import ExtractionError, MedAnonymizeError, ModelUnavailableError
+from medanonymize.extraction import ExtractionResult, extract
 from medanonymize.generalisation import generalise
-from medanonymize.extraction import ExtractionResult, extract, extract_text
 from medanonymize.phi_rules import find_phi
-from medanonymize.spans import PhiSpan, apply_spans, merge_spans
+from medanonymize.spans import PhiSpan, merge_spans
 
 logger = logging.getLogger(__name__)
 

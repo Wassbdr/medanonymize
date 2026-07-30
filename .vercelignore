@@ -1,0 +1,24 @@
+# Le déploiement Vercel ne sert que la page de présentation statique (`static/`).
+#
+# Tout fichier Python à la racine — `requirements.txt`, `pyproject.toml`, `*.py` —
+# déclenche la détection d'un projet Python et donc un `uv lock` qui échoue.
+# L'application, elle, tourne uniquement en local.
+
+.venv/
+__pycache__/
+build/
+dist/
+installer/
+data/
+output/
+scripts/
+tests/
+medanonymize/
+*.pdf
+*.py
+*.spec
+*.iss
+*.ini
+*.toml
+requirements.txt
+MEMORY.md

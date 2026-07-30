@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-
 #: À longueur égale, le label le plus spécifique gagne : sans cela, `DATE` masquerait
 #: `DATE_NAISSANCE` sur le même empan et on perdrait l'information de nature.
 LABEL_PRIORITY = {
