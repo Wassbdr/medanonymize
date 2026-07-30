@@ -141,7 +141,7 @@ jobs:
           check "models/eds-pseudo" "verifier l'etape de telechargement du modele"
           check "tesseract/tesseract.exe" "verifier l'etape d'installation de Tesseract"
           check "tesseract/tessdata/fra.traineddata" "verifier les donnees de langue"
-          check "static/landing.html" "verifier l'entree datas 'static'"
+          check "static/index.html" "verifier l'entree datas 'static'"
 
           exit $fail
 

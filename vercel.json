@@ -4,7 +4,9 @@
   "framework": null,
   "installCommand": "echo 'Site statique : aucune dependance a installer'",
   "buildCommand": "echo 'Site statique : aucune etape de build'",
-  "outputDirectory": "static",
+
+  "//": "web/ ne contient QUE la page de presentation. L'interface de traitement vit dans static/ et n'est jamais deployee : sur un site public, son formulaire enverrait le compte rendu deverse a un serveur avant meme d'echouer.",
+  "outputDirectory": "web",
   "cleanUrls": true,
 
   "redirects": [
@@ -17,23 +19,6 @@
       "source": "/downloads/MedAnonymize-Setup.exe",
       "destination": "https://github.com/Wassbdr/classify_extract/releases/latest/download/MedAnonymize-Setup.exe",
       "permanent": false
-    },
-    {
-      "source": "/app",
-      "destination": "/",
-      "permanent": false
-    },
-    {
-      "source": "/index",
-      "destination": "/",
-      "permanent": false
-    }
-  ],
-
-  "rewrites": [
-    {
-      "source": "/",
-      "destination": "/landing.html"
     }
   ]
 }
