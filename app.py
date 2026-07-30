@@ -345,7 +345,11 @@ def run() -> None:
         _open_browser_when_ready(host, port)
 
     if frozen:
-        print(f"\n  MedAnonymize est prêt sur http://{host}:{port}")
+        # Ne PAS annoncer « prêt » ici : uvicorn n'écoute pas encore, et le chargement
+        # du modèle prend une dizaine de secondes. L'utilisateur qui ouvrait l'adresse
+        # aussitôt recevait ERR_CONNECTION_REFUSED et croyait l'installation ratée.
+        print("\n  Démarrage de MedAnonymize — chargement du modèle, patientez…")
+        print("  Votre navigateur s'ouvrira automatiquement une fois le service prêt.")
         print("  Gardez cette fenêtre ouverte pendant l'utilisation.\n")
 
     uvicorn.run(app, host=host, port=port)
@@ -371,6 +375,7 @@ def _open_browser_when_ready(host: str, port: int, timeout: float = 180.0) -> No
             with socket.socket() as sonde:
                 sonde.settimeout(1)
                 if sonde.connect_ex((cible, port)) == 0:
+                    print(f"\n  MedAnonymize est prêt sur http://{cible}:{port}\n")
                     webbrowser.open(f"http://{cible}:{port}/")
                     return
             time.sleep(0.5)
