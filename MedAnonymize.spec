@@ -36,21 +36,19 @@ hiddenimports = [
     "medanonymize",
 ]
 
-# edsnlp et spacy résolvent leurs composants par registre à l'exécution : sans
-# `collect_all`, PyInstaller ne voit aucune de ces importations.
+# `collect_all` est réservé aux paquets qui résolvent leurs composants par registre à
+# l'exécution, donc invisibles à l'analyse statique — et qui restent petits.
 #
-# `pymupdf` est indispensable ici : son sous-paquet `layout` embarque ~49 Mo de
-# modèles ONNX et de fichiers YAML, chargés par chemin et donc invisibles à l'analyse
-# statique. Les omettre produit un binaire qui échoue dès la première extraction.
-for package in (
-    "edsnlp",
-    "spacy",
-    "pymupdf",
-    "pymupdf4llm",
-    "transformers",
-    "torch",
-    "thinc",
-):
+# `pymupdf` est indispensable : son sous-paquet `layout` embarque ~49 Mo de modèles
+# ONNX chargés par chemin. Les omettre produit un binaire qui échoue dès la première
+# extraction.
+#
+# `torch` et `transformers` en sont volontairement absents : `collect_all` y tire tout
+# l'arbre — les ~300 architectures de transformers (Qwen, Gemma, Llama…) et
+# `torch.testing._internal` en entier — soit plusieurs gigaoctets inutiles qui font
+# dépasser la limite de 2 Go par fichier des GitHub Releases. Les hooks intégrés de
+# PyInstaller les traitent correctement et de façon conservatrice.
+for package in ("edsnlp", "spacy", "thinc", "pymupdf", "pymupdf4llm"):
     try:
         pkg_datas, pkg_binaries, pkg_hidden = collect_all(package)
         datas += pkg_datas
@@ -58,6 +56,33 @@ for package in (
         hiddenimports += pkg_hidden
     except Exception as exc:  # pragma: no cover - dépendance absente au build
         print(f"[spec] collect_all({package}) ignoré : {exc}")
+
+# eds-pseudo repose sur un encodeur CamemBERT (`model_type: camembert`, classe
+# `CamembertModel`) : seules ces architectures sont nécessaires, et elles doivent être
+# déclarées explicitement car `AutoModel` les résout dynamiquement par nom.
+hiddenimports += [
+    "transformers.models.camembert",
+    "transformers.models.camembert.configuration_camembert",
+    "transformers.models.camembert.modeling_camembert",
+    "transformers.models.camembert.tokenization_camembert",
+    "transformers.models.camembert.tokenization_camembert_fast",
+    "transformers.models.roberta",
+    "transformers.models.roberta.configuration_roberta",
+    "transformers.models.roberta.modeling_roberta",
+    "transformers.models.auto",
+    "transformers.models.auto.configuration_auto",
+    "transformers.models.auto.modeling_auto",
+    "transformers.models.auto.tokenization_auto",
+    "sentencepiece",
+    "tokenizers",
+    "safetensors",
+    "safetensors.torch",
+]
+
+try:
+    datas += collect_data_files("transformers", includes=["**/*.json", "**/*.txt"])
+except Exception as exc:  # pragma: no cover
+    print(f"[spec] données transformers ignorées : {exc}")
 
 for package in ("sentencepiece", "tokenizers", "safetensors"):
     try:
@@ -95,8 +120,25 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    # Allègement : ces paquets tirent des dépendances lourdes et inutiles ici.
-    excludes=["tkinter", "matplotlib", "PyQt5", "PySide2", "IPython", "notebook", "pytest"],
+    # Allègement. Les arbres de test et d'entraînement de torch pèsent lourd et ne
+    # servent jamais à l'inférence ; `torchvision`/`torchaudio` ne sont pas installés
+    # mais leur exclusion évite des avertissements bruyants.
+    excludes=[
+        "tkinter",
+        "matplotlib",
+        "PyQt5",
+        "PySide2",
+        "IPython",
+        "notebook",
+        "pytest",
+        "torch.testing._internal",
+        "torch.utils.tensorboard",
+        "torchvision",
+        "torchaudio",
+        "tensorflow",
+        "jax",
+        "flax",
+    ],
     noarchive=False,
 )
 
