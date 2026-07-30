@@ -62,12 +62,15 @@ def read_app():
 @app.get("/download/win")
 def download_windows_exe():
     dist_exe = Path(__file__).parent / "dist" / "MedAnonymize-Setup.exe"
-    if not dist_exe.exists():
-        raise HTTPException(status_code=404, detail="Fichier exécutable d'installation Windows introuvable.")
-    return FileResponse(
-        path=dist_exe,
-        filename="MedAnonymize-Setup.exe",
-        media_type="application/octet-stream"
+    if dist_exe.exists():
+        return FileResponse(
+            path=dist_exe,
+            filename="MedAnonymize-Setup.exe",
+            media_type="application/octet-stream"
+        )
+    # Redirection automatique vers le binaire hébergé sur les Releases GitHub en production Vercel
+    return RedirectResponse(
+        url="https://github.com/Wassbdr/classify_extract/releases/latest/download/MedAnonymize-Setup.exe"
     )
 
 
