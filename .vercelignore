@@ -5,7 +5,6 @@ build/
 data/
 output/
 *.pdf
-*.exe
 *.spec
 build_exe.py
 requirements.txt
