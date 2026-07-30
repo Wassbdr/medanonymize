@@ -35,6 +35,8 @@ app = FastAPI(
     lifespan=lifespan
 )
 
+from fastapi.responses import HTMLResponse, JSONResponse, FileResponse
+
 # Dossier statique pour le Frontend
 static_dir = Path(__file__).parent / "static"
 static_dir.mkdir(exist_ok=True)
@@ -42,11 +44,31 @@ app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 
 
 @app.get("/", response_class=HTMLResponse)
-def read_root():
+def read_landing():
+    landing_path = static_dir / "landing.html"
+    if not landing_path.exists():
+        raise HTTPException(status_code=404, detail="Landing page introuvable")
+    return landing_path.read_text(encoding="utf-8")
+
+
+@app.get("/app", response_class=HTMLResponse)
+def read_app():
     index_path = static_dir / "index.html"
     if not index_path.exists():
-        raise HTTPException(status_code=404, detail="Page introuvable")
+        raise HTTPException(status_code=404, detail="Page de l'application introuvable")
     return index_path.read_text(encoding="utf-8")
+
+
+@app.get("/download/win")
+def download_windows_exe():
+    dist_exe = Path(__file__).parent / "dist" / "MedAnonymize-Setup.exe"
+    if not dist_exe.exists():
+        raise HTTPException(status_code=404, detail="Fichier exécutable d'installation Windows introuvable.")
+    return FileResponse(
+        path=dist_exe,
+        filename="MedAnonymize-Setup.exe",
+        media_type="application/octet-stream"
+    )
 
 
 @app.post("/api/anonymize")
