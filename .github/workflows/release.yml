@@ -119,6 +119,32 @@ jobs:
       - name: Build with PyInstaller
         run: pyinstaller --noconfirm --clean MedAnonymize.spec
 
+      - name: Verify bundled resources
+        # Ces ressources sont chargées par chemin à l'exécution, donc invisibles à
+        # l'analyse statique de PyInstaller. Leur absence ne se voit qu'au premier
+        # traitement : on la détecte ici, avec un message qui dit quoi corriger.
+        shell: bash
+        run: |
+          root="dist/MedAnonymize/_internal"
+          fail=0
+
+          check() {
+            if [ ! -e "$root/$1" ]; then
+              echo "::error::ressource manquante dans le bundle : $1 ($2)"
+              fail=1
+            else
+              echo "OK  $1"
+            fi
+          }
+
+          check "pymupdf/layout/resources" "ajouter pymupdf a collect_all dans MedAnonymize.spec"
+          check "models/eds-pseudo" "verifier l'etape de telechargement du modele"
+          check "tesseract/tesseract.exe" "verifier l'etape d'installation de Tesseract"
+          check "tesseract/tessdata/fra.traineddata" "verifier les donnees de langue"
+          check "static/landing.html" "verifier l'entree datas 'static'"
+
+          exit $fail
+
       - name: Smoke test the built application
         # Ne jamais publier un binaire dont le modèle ou l'OCR est cassé : cette
         # étape traite un CR de synthèse et vérifie les balises attendues.

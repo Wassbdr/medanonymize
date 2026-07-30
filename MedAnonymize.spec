@@ -38,7 +38,19 @@ hiddenimports = [
 
 # edsnlp et spacy résolvent leurs composants par registre à l'exécution : sans
 # `collect_all`, PyInstaller ne voit aucune de ces importations.
-for package in ("edsnlp", "spacy", "pymupdf4llm", "transformers", "torch", "thinc"):
+#
+# `pymupdf` est indispensable ici : son sous-paquet `layout` embarque ~49 Mo de
+# modèles ONNX et de fichiers YAML, chargés par chemin et donc invisibles à l'analyse
+# statique. Les omettre produit un binaire qui échoue dès la première extraction.
+for package in (
+    "edsnlp",
+    "spacy",
+    "pymupdf",
+    "pymupdf4llm",
+    "transformers",
+    "torch",
+    "thinc",
+):
     try:
         pkg_datas, pkg_binaries, pkg_hidden = collect_all(package)
         datas += pkg_datas
