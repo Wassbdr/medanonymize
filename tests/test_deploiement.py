@@ -96,3 +96,36 @@ def test_static_reste_l_interface_locale():
     contenu = (STATIC / "index.html").read_text(encoding="utf-8")
     assert 'type="file"' in contenu
     assert (STATIC / "editor.js").is_file()
+
+
+# --------------------------------------------------------------------------------------
+# Adresse d'écoute de l'application locale
+# --------------------------------------------------------------------------------------
+
+
+def test_ecoute_locale_par_defaut():
+    import app as application
+
+    application.check_bind_address("127.0.0.1", allow_remote=False)
+    application.check_bind_address("::1", allow_remote=False)
+
+
+def test_refus_d_exposition_reseau():
+    """
+    L'application n'a aucune authentification.
+
+    Écouter sur `0.0.0.0` la rendrait joignable par tout le réseau, où n'importe qui
+    pourrait déposer un compte rendu sur cette machine.
+    """
+    import app as application
+
+    with pytest.raises(SystemExit) as erreur:
+        application.check_bind_address("0.0.0.0", allow_remote=False)
+    assert "MEDANONYMIZE_ALLOW_REMOTE" in str(erreur.value)
+
+
+def test_exposition_possible_si_explicite():
+    """L'exposition délibérée reste possible, mais jamais par accident."""
+    import app as application
+
+    application.check_bind_address("0.0.0.0", allow_remote=True)
