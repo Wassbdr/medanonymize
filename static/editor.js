@@ -174,7 +174,7 @@ function render(payload) {
   });
 
   const details = [`${payload.pages} page(s)`];
-  if (payload.ocr_used) details.push('OCR utilisé');
+  if (payload.ocr_used) details.push('OCR utilisé — le texte peut comporter des erreurs de lecture');
   if (payload.removed_lines) details.push(`${payload.removed_lines} ligne(s) d'en-tête retirée(s)`);
   if (payload.annotations) details.push(`${payload.annotations} annotation(s) intégrée(s)`);
   $('editor-sub').textContent = details.join(' · ');
@@ -184,6 +184,15 @@ function render(payload) {
     warnings.push(
       "Mode extraction seule : le texte affiché contient encore les données identifiantes. "
       + 'Posez les balises avant toute diffusion.'
+    );
+  }
+  // Les identifiants de l'en-tete administratif sont ecartes, pas masques : sans ce
+  // message, « 0 entite masquee » s'afficherait sur un document qui en contient.
+  if (payload.discarded_phi) {
+    warnings.push(
+      `${payload.discarded_phi} identifiant(s) se trouvaient dans l'en-tête administratif, `
+      + "écarté du corps du compte rendu. Ils ne figurent pas dans le texte de sortie, "
+      + "mais ils ne sont pas comptés comme masqués."
     );
   }
   if (payload.metadata_phi && payload.metadata_phi.length) {
