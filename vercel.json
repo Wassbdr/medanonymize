@@ -1,6 +1,12 @@
 {
-  "cleanUrls": true,
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+
+  "framework": null,
+  "installCommand": "echo 'Site statique : aucune dependance a installer'",
+  "buildCommand": "echo 'Site statique : aucune etape de build'",
   "outputDirectory": "static",
+  "cleanUrls": true,
+
   "redirects": [
     {
       "source": "/download/win",
@@ -23,6 +29,7 @@
       "permanent": false
     }
   ],
+
   "rewrites": [
     {
       "source": "/",
