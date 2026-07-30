@@ -1,0 +1,486 @@
+#!/usr/bin/env python3
+"""
+Pipeline complet : PDF -> corps du CR -> pseudonymisation.
+
+La détection PHI combine deux couches indépendantes (défense en profondeur) :
+
+* le modèle **eds-pseudo** (AP-HP), entraîné sur de vrais comptes rendus français ;
+* un jeu de **règles durcies**, qui rattrape les identifiants structurés
+  (IPP, NDA, NIR, RPPS) et sert de filet si le modèle manque une occurrence.
+
+En cas de chevauchement, l'empan le plus long gagne : un faux négatif (PHI qui fuit)
+coûte plus cher qu'un faux positif.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import re
+import sys
+from pathlib import Path
+
+from medanonymize.dates import DateMode, document_offset, shift_date
+from medanonymize.errors import ExtractionError, MedAnonymizeError, ModelUnavailableError
+from medanonymize.generalisation import generalise
+from medanonymize.extraction import ExtractionResult, extract, extract_text
+from medanonymize.phi_rules import find_phi
+from medanonymize.spans import PhiSpan, apply_spans, merge_spans
+
+logger = logging.getLogger(__name__)
+
+#: Balises de remplacement, par label d'entité.
+PHI_TAGS: dict[str, str] = {
+    "NOM": "<NOM>",
+    "PRENOM": "<NOM>",
+    "DATE": "<DATE>",
+    "DATE_NAISSANCE": "<DATE_NAISSANCE>",
+    "SECU": "<NIR>",
+    "IPP": "<IPP>",
+    "NDA": "<NDA>",
+    "ID_PRO": "<ID_PRO>",
+    "CHAMBRE": "<CHAMBRE>",
+    "HOPITAL": "<HOPITAL>",
+    "ADRESSE": "<ADRESSE>",
+    "VILLE": "<VILLE>",
+    "ZIP": "<CODE_POSTAL>",
+    "TEL": "<TELEPHONE>",
+    "MAIL": "<EMAIL>",
+    "URL": "<URL>",
+    "IBAN": "<IBAN>",
+    "PLAQUE": "<IMMATRICULATION>",
+    "ID_ASSURANCE": "<ID_ASSURANCE>",
+    "PROFESSION": "<PROFESSION>",
+    "AGE": "<AGE>",
+}
+
+#: Labels dont une fuite est la plus grave — surveillés par les tests bloquants.
+CRITICAL_LABELS = ("NOM", "PRENOM", "SECU", "IPP", "NDA")
+
+#: Politique par défaut pour les dates. Les masquer détruirait la chronologie
+#: (délais, durée de séjour, ordre des événements) : c'est un biais analytique réel.
+#: Voir `medanonymize.dates` pour la comparaison des trois modes.
+DEFAULT_DATE_MODE: DateMode = "keep"
+
+#: Labels soumis à la politique de dates. La date de naissance suit la même règle que
+#: les dates de soins ; `birthdate_mode` permet de la durcir séparément si besoin —
+#: un décalage de ±364 j fait varier l'âge calculé d'au plus un an.
+DATE_LABELS = ("DATE", "DATE_NAISSANCE")
+
+
+def _resolve_dates(
+    text: str,
+    spans: list[PhiSpan],
+    *,
+    date_mode: DateMode,
+    birthdate_mode: DateMode | None,
+    seed: str,
+) -> tuple[list[PhiSpan], dict[int, str]]:
+    """
+    Appliquer la politique de dates.
+
+    Retourne les empans restant à masquer et, en mode `shift`, les remplacements
+    littéraux à effectuer (date décalée au lieu d'une balise).
+    """
+    kept: list[PhiSpan] = []
+    replacements: dict[int, str] = {}
+    # Un unique décalage par document : c'est ce qui préserve les intervalles entre
+    # toutes les dates, y compris entre la naissance et les dates de soins.
+    offset = document_offset(seed)
+
+    for span in spans:
+        if span.label not in DATE_LABELS:
+            kept.append(span)
+            continue
+
+        mode = (
+            birthdate_mode
+            if (span.label == "DATE_NAISSANCE" and birthdate_mode)
+            else date_mode
+        )
+
+        if mode == "keep":
+            continue
+        if mode == "tag":
+            kept.append(span)
+            continue
+
+        shifted = shift_date(text[span.start : span.end], offset)
+        if shifted is None:
+            # Date partielle (« 3 mai ») : le décalage n'est pas défini sans année.
+            continue
+        replacements[span.start] = shifted
+        kept.append(span)
+
+    return kept, replacements
+
+
+def _render(
+    text: str,
+    spans: list[PhiSpan],
+    replacements: dict[int, str],
+    *,
+    generalise_mode: bool = False,
+    birth_precision: str = "year",
+) -> str:
+    """
+    Remplacer chaque empan par sa balise, sa valeur décalée, ou sa forme généralisée.
+
+    En mode généralisation, une entité qui admet une version moins précise mais encore
+    exploitable (code postal -> département, établissement -> type) la reçoit plutôt
+    qu'une balise opaque.
+    """
+    out = text
+    for span in sorted(merge_spans(spans), reverse=True):
+        literal = replacements.get(span.start)
+        if literal is None and generalise_mode:
+            literal = generalise(
+                span.label, text[span.start : span.end], birth_precision=birth_precision
+            )
+        tag = literal if literal is not None else PHI_TAGS.get(span.label, f"<{span.label}>")
+        out = out[: span.start] + tag + out[span.end :]
+    return out
+
+
+def build_nlp_pipeline(*, require_model: bool = True):
+    """
+    Construire le pipeline de détection.
+
+    Avec `require_model=False`, retourne `None` et le traitement s'appuie sur les
+    seules règles — réservé aux tests, jamais au traitement de données réelles.
+    """
+    if not require_model:
+        logger.warning("Modèle désactivé : détection par règles seules (rappel réduit)")
+        return None
+
+    from medanonymize.phi_model import load_model
+
+    return load_model()
+
+
+def find_all_phi(text: str, nlp=None) -> list[PhiSpan]:
+    """Réunir les empans du modèle et des règles."""
+    spans = find_phi(text)
+    if nlp is not None:
+        from medanonymize.phi_model import find_phi_model
+
+        spans += find_phi_model(text, nlp)
+    return merge_spans(spans)
+
+
+def anonymize_text(
+    text: str,
+    nlp=None,
+    *,
+    require_model: bool = True,
+    date_mode: DateMode = DEFAULT_DATE_MODE,
+    birthdate_mode: DateMode | None = None,
+    generalise_mode: bool = False,
+    birth_precision: str = "year",
+    seed: str | None = None,
+) -> str:
+    """
+    Pseudonymiser un texte en remplaçant chaque entité identifiante par sa balise.
+
+    `date_mode` gouverne les dates : `keep` (défaut), `tag` ou `shift`.
+    """
+    if not text.strip():
+        return ""
+    if nlp is None and require_model:
+        nlp = build_nlp_pipeline()
+
+    spans, replacements = _resolve_dates(
+        text,
+        find_all_phi(text, nlp),
+        date_mode=date_mode,
+        birthdate_mode=birthdate_mode,
+        seed=seed if seed is not None else text[:512],
+    )
+    return _render(
+        text,
+        spans,
+        replacements,
+        generalise_mode=generalise_mode,
+        birth_precision=birth_precision,
+    )
+
+
+def count_phi(anonymized: str) -> tuple[int, dict[str, int]]:
+    """Compter les balises PHI présentes dans un texte pseudonymisé."""
+    stats: dict[str, int] = {}
+    total = 0
+    for tag in sorted(set(PHI_TAGS.values())):
+        count = len(re.findall(re.escape(tag), anonymized))
+        if count:
+            stats[tag] = count
+            total += count
+    return total, stats
+
+
+def process_pdf_pipeline(
+    input_pdf: str | Path,
+    output_md: str | Path | None = None,
+    *,
+    nlp=None,
+    body_only: bool = True,
+    require_model: bool = True,
+    date_mode: DateMode = DEFAULT_DATE_MODE,
+    birthdate_mode: DateMode | None = None,
+    generalise_mode: bool = False,
+    birth_precision: str = "year",
+) -> str:
+    """
+    Extraction PDF -> pseudonymisation -> Markdown anonymisé.
+
+    `body_only=True` (défaut) ne traite que le corps clinique du CR : en-têtes
+    administratifs, pieds de page et formule de politesse sont écartés en amont.
+    """
+    result = extract(input_pdf)
+    source = result.body if body_only else result.markdown
+
+    if nlp is None and require_model:
+        nlp = build_nlp_pipeline()
+
+    # Le décalage de dates est indexé sur le nom du fichier : toutes les dates d'un
+    # même document subissent le même décalage, et un retraitement redonne le
+    # même résultat.
+    spans, replacements = _resolve_dates(
+        source,
+        find_all_phi(source, nlp),
+        date_mode=date_mode,
+        birthdate_mode=birthdate_mode,
+        seed=Path(input_pdf).name,
+    )
+    anonymized = _render(
+        source,
+        spans,
+        replacements,
+        generalise_mode=generalise_mode,
+        birth_precision=birth_precision,
+    )
+
+    if output_md:
+        output_path = Path(output_md)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_text(anonymized, encoding="utf-8")
+        logger.info("Fichier anonymisé sauvegardé dans : %s", output_path.resolve())
+
+    return anonymized
+
+
+def process_pdf_detailed(
+    input_pdf: str | Path,
+    *,
+    nlp=None,
+    body_only: bool = True,
+    require_model: bool = True,
+    date_mode: DateMode = DEFAULT_DATE_MODE,
+    birthdate_mode: DateMode | None = None,
+    generalise_mode: bool = False,
+    birth_precision: str = "year",
+    anonymize: bool = True,
+) -> dict:
+    """
+    Variante retournant les sections anonymisées et les statistiques.
+
+    `anonymize=False` renvoie le texte extrait **en clair**, avec la liste des
+    entités détectées et leurs offsets, pour une revue ou un balisage manuel.
+    Ce mode ne doit servir qu'en local : le contenu est du PHI brut.
+    """
+    result: ExtractionResult = extract(input_pdf)
+    source = result.body if body_only else result.markdown
+    seed = Path(input_pdf).name
+
+    if nlp is None and require_model:
+        nlp = build_nlp_pipeline()
+
+    def treat(text: str) -> str:
+        spans, replacements = _resolve_dates(
+            text,
+            find_all_phi(text, nlp),
+            date_mode=date_mode,
+            birthdate_mode=birthdate_mode,
+            seed=seed,
+        )
+        return _render(
+            text,
+            spans,
+            replacements,
+            generalise_mode=generalise_mode,
+            birth_precision=birth_precision,
+        )
+
+    if not anonymize:
+        # Revue manuelle : texte brut + entités localisées, pour que l'interface
+        # puisse proposer, corriger ou poser des balises à la main.
+        detected = [
+            {
+                "start": span.start,
+                "end": span.end,
+                "label": span.label,
+                "tag": PHI_TAGS.get(span.label, f"<{span.label}>"),
+                "text": source[span.start : span.end],
+                "source": span.source,
+            }
+            for span in find_all_phi(source, nlp)
+        ]
+        return {
+            "anonymized": source,
+            "raw": source,
+            "detected": detected,
+            "sections": result.sections,
+            "pages": result.pages,
+            "ocr_used": result.ocr_used,
+            "removed_lines": len(result.removed_lines),
+            "total_phi": len(detected),
+            "stats": {},
+            "date_mode": date_mode,
+            "generalise_mode": generalise_mode,
+            "metadata_phi": result.metadata_phi,
+            "annotations": result.annotations,
+            "anonymized_mode": False,
+        }
+
+    anonymized = treat(source)
+    total, stats = count_phi(anonymized)
+
+    return {
+        "anonymized": anonymized,
+        "detected": [],
+        "anonymized_mode": True,
+        "sections": {name: treat(text) for name, text in result.sections.items()},
+        "pages": result.pages,
+        "ocr_used": result.ocr_used,
+        "removed_lines": len(result.removed_lines),
+        "total_phi": total,
+        "stats": stats,
+        "date_mode": date_mode,
+        "generalise_mode": generalise_mode,
+        # Signalement, pas fuite : ces champs ne sont pas recopiés, mais l'utilisateur
+        # doit savoir que le PDF d'origine reste porteur d'identifiants.
+        "metadata_phi": result.metadata_phi,
+        "annotations": result.annotations,
+    }
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="medanonymize",
+        description="Extraction et pseudonymisation locale de comptes rendus médicaux PDF.",
+    )
+    parser.add_argument("--pdf", required=True, help="Chemin du fichier PDF d'entrée")
+    parser.add_argument("--output", help="Chemin du fichier Markdown anonymisé de sortie")
+    parser.add_argument(
+        "--full",
+        action="store_true",
+        help="Traiter le document entier au lieu du seul corps du CR",
+    )
+    parser.add_argument(
+        "--sections",
+        action="store_true",
+        help="Afficher les sections détectées (JSON) plutôt que le texte brut",
+    )
+    parser.add_argument(
+        "--date-mode",
+        choices=("keep", "tag", "shift"),
+        default=DEFAULT_DATE_MODE,
+        help=(
+            "Politique de dates : keep = conserver telles quelles (défaut, aucun biais "
+            "analytique) ; tag = remplacer par <DATE> (détruit la chronologie) ; "
+            "shift = décalage constant par document (préserve les intervalles)"
+        ),
+    )
+    parser.add_argument(
+        "--birthdate-mode",
+        choices=("keep", "tag", "shift"),
+        default=None,
+        help="Politique spécifique à la date de naissance (défaut : identique à --date-mode)",
+    )
+    parser.add_argument(
+        "--generalise",
+        action="store_true",
+        help=(
+            "Généraliser au lieu de masquer quand c'est possible : code postal -> "
+            "département (75***), établissement -> type (<CHU>), âge > 89 -> 90+, "
+            "date de naissance -> année. Conserve de l'information exploitable."
+        ),
+    )
+    parser.add_argument(
+        "--birth-precision",
+        choices=("year", "month"),
+        default="year",
+        help="Précision conservée pour la date de naissance en mode --generalise",
+    )
+    parser.add_argument(
+        "--no-model",
+        action="store_true",
+        help="Règles seules, sans le modèle eds-pseudo (DÉGRADÉ : tests uniquement)",
+    )
+    parser.add_argument("--quiet", action="store_true", help="Réduire la verbosité des logs")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _build_parser().parse_args(argv)
+    logging.basicConfig(
+        level=logging.WARNING if args.quiet else logging.INFO,
+        format="%(asctime)s - %(levelname)s - %(message)s",
+    )
+
+    if args.no_model:
+        logger.warning(
+            "--no-model : rappel fortement réduit, ne pas utiliser sur des données réelles"
+        )
+
+    try:
+        detailed = process_pdf_detailed(
+            args.pdf,
+            body_only=not args.full,
+            require_model=not args.no_model,
+            date_mode=args.date_mode,
+            birthdate_mode=args.birthdate_mode,
+            generalise_mode=args.generalise,
+            birth_precision=args.birth_precision,
+        )
+    except FileNotFoundError as exc:
+        logger.error(exc)
+        return 2
+    except ModelUnavailableError as exc:
+        logger.error(exc)
+        return 4
+    except ExtractionError as exc:
+        logger.error(exc)
+        return 5
+    except MedAnonymizeError as exc:
+        logger.critical("Échec de l'exécution du pipeline : %s", exc)
+        return 3
+
+    if args.output:
+        output_path = Path(args.output)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_text(detailed["anonymized"], encoding="utf-8")
+        logger.info("Fichier anonymisé sauvegardé dans : %s", output_path.resolve())
+    elif args.sections:
+        print(json.dumps(detailed["sections"], ensure_ascii=False, indent=2))
+    else:
+        print("\n--- TEXTE ANONYMISÉ ---\n")
+        print(detailed["anonymized"])
+
+    logger.info(
+        "%d entités identifiantes remplacées (dates : %s)%s",
+        detailed["total_phi"],
+        args.date_mode,
+        " (OCR utilisé)" if detailed["ocr_used"] else "",
+    )
+    if detailed["metadata_phi"]:
+        logger.warning(
+            "Métadonnées identifiantes dans le PDF source (%s) : le fichier d'origine "
+            "n'est pas anonymisé, seul le texte extrait l'est.",
+            ", ".join(detailed["metadata_phi"]),
+        )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

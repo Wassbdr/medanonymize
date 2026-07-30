@@ -1,0 +1,442 @@
+"""
+Détection PHI à base de règles — filet de sécurité derrière le modèle eds-pseudo.
+
+Deux invariants gouvernent ce module :
+
+1. **Aucun motif ne franchit un saut de ligne.** On utilise `[ \\t]` et jamais `\\s`,
+   et les quantificateurs sont bornés. C'est la correction du bug qui faisait avaler
+   le nom du patient par le motif hôpital :
+   `CENTRE HOSPITALIER SAINT-ANTOINE\\nDUPONT Marie` -> `<HOPITAL>`.
+2. **`IGNORECASE` est réservé aux libellés non ambigus.** `CH|CHU|CHR` restent
+   sensibles à la casse et bornés par `\\b`, sinon `CH` mord dans `CHIRURGIE`,
+   `CHOREE`, `CHOLESTEROL`.
+
+Le module ne dépend ni d'edsnlp ni de spaCy : il est testable seul et instantané.
+"""
+
+from __future__ import annotations
+
+import re
+
+from medanonymize.spans import PhiSpan
+
+# --------------------------------------------------------------------------------------
+# Vocabulaires
+# --------------------------------------------------------------------------------------
+
+MONTHS = (
+    r"janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[ûu]t|septembre|"
+    r"octobre|novembre|d[ée]cembre"
+)
+
+CIVILITES = (
+    r"M\.|MM\.|Mr\.?|Mme\.?|Mmes\.?|Mlle\.?|Melle\.?|Madame|Monsieur|Mademoiselle|"
+    r"Dr\.?|Dre\.?|Docteur|Pr\.?|Professeur|Patient\.?e?|Patiente|"
+    r"Interne|Externe|Sage-femme|Infirmi[èe]re?|Kin[ée]sith[ée]rapeute|"
+    r"Chirurgien|Anesth[ée]siste|Radiologue|Cardiologue|Neurologue|Confr[èe]re"
+)
+
+# Libellés d'établissement non ambigus.
+# `Service de` et `Unité de soins` ont été retirés : un nom de service n'identifie
+# personne, et les inclure masquait « SERVICE DE CARDIOLOGIE » et « Unité de soins
+# intensifs », c'est-à-dire du contenu clinique.
+ETABLISSEMENTS_LONGS = (
+    r"H[ôo]pitaux?|H[ôo]pital|Centre[ \t]+Hospitalier(?:[ \t]+(?:Universitaire|R[ée]gional))?|"
+    r"Groupe(?:ment)?[ \t]+Hospitalier|Polyclinique|Clinique|"
+    r"Maison[ \t]+de[ \t]+[Ss]ant[ée]|Centre[ \t]+de[ \t]+[Ss]oins|"
+    r"Centre[ \t]+Anti[ \t\-]?Canc[ée]reux|Institut|EHPAD|Fondation"
+)
+
+# Abréviations : sensibles à la casse et ancrées, pour ne pas mordre dans les mots
+# cliniques (CHIRURGIE, CHOREE...).
+ETABLISSEMENTS_ABBR = r"CHU|CHRU|CHR|CHI|GHU|GHT|APHP|AP-HP|CH"
+
+VOIES = (
+    r"rue|avenue|av\.|boulevard|bd\.?|impasse|place|all[ée]e|chemin|route|quai|"
+    r"cours|square|villa|passage|faubourg|promenade|espla[n]ade"
+)
+
+# Tokens capitalisés qui ne sont JAMAIS un nom de personne. Le bug d'origine produisait
+# « Patient: Marie Dupont Né(e) le: » -> « <NOM>(e) le: » parce que « Né » était happé.
+NOT_A_NAME = {
+    "ne", "nee", "né", "née", "nes", "nées", "le", "la", "les", "du", "de", "des",
+    "et", "au", "aux", "en", "par", "pour", "vu", "vue", "date", "dates",
+    "adresse", "adresses", "adresse", "adresse", "ipp", "nir", "nda", "rpps", "adeli",
+    "tel", "tél", "telephone", "téléphone", "email", "mail", "fax", "service",
+    "docteur", "dr", "professeur", "pr", "madame", "monsieur", "mademoiselle",
+    "compte", "rendu", "consultation", "hospitalisation", "sejour", "séjour",
+    "motif", "conclusion", "examen", "clinique", "biologie", "traitement",
+    "antecedents", "antécédents", "histoire", "maladie", "diagnostic", "evolution",
+    "évolution", "suivi", "total", "signature", "cordialement", "confraternellement",
+    "sincères", "salutations", "page", "sur", "ancien", "nouveau", "chambre",
+    "unite", "unité", "batiment", "bâtiment", "etage", "étage", "secretariat",
+    "secrétariat", "objet", "reference", "référence", "copie", "destinataire",
+    "hopital", "hôpital", "centre", "hospitalier", "clinique", "institut",
+    "naissance", "sexe", "age", "âge", "agee", "âgée", "âgé", "agé", "poids",
+    "taille", "allergie", "allergies", "traitant", "referent", "référent",
+    "hospitalise", "hospitalisé", "hospitalisée", "admis", "admise", "sorti",
+    "sortie", "revu", "revue", "presente", "présente", "presentait", "présentait",
+}
+
+# Idem pour les patronymes isolés en majuscules d'un en-tête de courrier.
+NOT_A_HEADER_NAME = {
+    "compte", "rendu", "service", "unite", "unité", "pole", "pôle", "hopital",
+    "hôpital", "centre", "hospitalier", "universitaire", "regional", "régional",
+    "clinique", "polyclinique", "institut", "groupe", "federation", "fédération",
+    "departement", "département", "consultation", "hospitalisation", "urgences",
+    "cardiologie", "neurologie", "pneumologie", "radiologie", "chirurgie",
+    "pediatrie", "pédiatrie", "gynecologie", "gynécologie", "oncologie",
+    "psychiatrie", "reanimation", "réanimation", "anesthesie", "anesthésie",
+    "gastro", "enterologie", "entérologie", "dermatologie", "rhumatologie",
+    "endocrinologie", "nephrologie", "néphrologie", "urologie", "ophtalmologie",
+    "orl", "stomatologie", "medecine", "médecine", "interne", "generale", "générale",
+    "laboratoire", "pharmacie", "imagerie", "biologie", "anatomopathologie",
+    "motif", "conclusion", "examen", "traitement", "diagnostic", "antecedents",
+    "antécédents", "observation", "evolution", "évolution", "synthese", "synthèse",
+    "ordonnance", "certificat", "lettre", "courrier", "objet", "date", "page",
+    "monsieur", "madame", "docteur", "professeur", "confrere", "confrère",
+    "resultats", "résultats", "prescription", "posologie", "allergies",
+}
+
+
+def _clean(token: str) -> str:
+    return token.strip(" \t.,;:()[]").lower()
+
+
+# --------------------------------------------------------------------------------------
+# Motifs
+# --------------------------------------------------------------------------------------
+
+RE_DATE_NUM = re.compile(
+    r"\b(?:\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}|\d{4}[/.\-]\d{1,2}[/.\-]\d{1,2})\b"
+)
+
+# Date littérale complète : « 15 mars 2024 », « 1er janvier 2023 ».
+RE_DATE_TXT = re.compile(
+    rf"\b\d{{1,2}}(?:er)?[ \t]+(?:{MONTHS})[ \t]+\d{{2,4}}\b", re.IGNORECASE
+)
+
+# Date littérale PARTIELLE : « vu le 3 mai », « depuis mars 2024 ». Ces formes
+# fuyaient entièrement puisque `eds.dates` écrivait dans `doc.spans["dates"]`,
+# jamais relu par l'ancien code.
+RE_DATE_PARTIELLE = re.compile(
+    rf"\b(?:\d{{1,2}}(?:er)?[ \t]+(?:{MONTHS})|(?:{MONTHS})[ \t]+\d{{4}})\b",
+    re.IGNORECASE,
+)
+
+RE_DATE_NAISSANCE = re.compile(
+    r"\bn[ée]{1,2}\(?e?\)?[ \t]*(?:le)?[ \t]*:?[ \t]*"
+    r"(\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}"
+    rf"|\d{{1,2}}(?:er)?[ \t]+(?:{MONTHS})[ \t]+\d{{2,4}})",
+    re.IGNORECASE,
+)
+
+# La garde de fin ne rejette que d'autres chiffres : refuser un `.` faisait échouer
+# la capture sur un numéro en fin de phrase, qui se voyait alors tronqué.
+RE_TEL = re.compile(
+    r"(?<![\d/\-])(?:\+33[ \t]?|0033[ \t]?|0)[1-9](?:[ \t.\-]?\d{2}){4}(?!\d)"
+)
+
+# Numéros étrangers : fréquents en zone frontalière et dans les CR de patients
+# résidant hors de France. L'indicatif +33 seul ne suffit pas.
+RE_TEL_ETRANGER = re.compile(
+    r"(?<![\d/\-])(?:\+|00)(?:1|[2-9][0-9])(?:[ \t.\-]?\d){6,12}(?!\d)"
+)
+
+# IBAN : présent dans les CR contenant une prise en charge financière ou un devis.
+RE_IBAN = re.compile(r"\b[A-Z]{2}\d{2}(?:[ \t]?[A-Z0-9]{4}){2,7}(?:[ \t]?[A-Z0-9]{1,4})?\b")
+
+# Mutuelle, CPAM, ALD : identifiants administratifs absents de la version précédente.
+RE_ID_ASSURANCE = re.compile(
+    r"\b(?:mutuelle|compl[ée]mentaire[ \t]+sant[ée]|CMU(?:-C)?|"
+    r"(?:num[ée]ro|n[°o])[ \t]*(?:d')?(?:adh[ée]rent|contrat|affiliation|allocataire)|"
+    r"CPAM|caisse|organisme[ \t]+payeur|ALD|AME|"
+    r"(?:num[ée]ro|n[°o])[ \t]*de[ \t]*(?:mutuelle|t[ée]l[ée]transmission))"
+    # Pas d'espace dans la valeur : l'autoriser faisait déborder la capture sur le
+    # libellé suivant (« 4587963210  - N° adhérent »).
+    r"[ \t]*(?:n[°o])?[ \t]*:?[ \t]*([A-Z0-9][\dA-Z]{3,19}(?:[\-\.][\dA-Z]{1,10})*)",
+    re.IGNORECASE,
+)
+
+# Plaque d'immatriculation : apparaît dans les CR d'accidentologie.
+RE_PLAQUE = re.compile(r"\b[A-Z]{2}[ \-]?\d{3}[ \-]?[A-Z]{2}\b")
+
+RE_MAIL = re.compile(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b")
+
+RE_URL = re.compile(r"\bhttps?://[^\s<>\"]{4,120}", re.IGNORECASE)
+
+# NIR : candidat large, validé ensuite par comptage de chiffres. L'ancien motif
+# exigeait un préfixe [12] et ratait les NIR provisoires (7, 8).
+RE_SECU_CANDIDAT = re.compile(r"(?<!\d)[12783][\d \t.\-]{12,24}(?!\d)")
+
+RE_SECU_MOTCLE = re.compile(
+    r"\b(?:NIR|N\.?I\.?R\.?|num[ée]ro[ \t]+de[ \t]+s[ée]curit[ée][ \t]+sociale|"
+    r"s[ée]curit[ée][ \t]+sociale|matricule|INS(?:-C|-NIR)?)[ \t]*(?:n[°o])?[ \t]*:?[ \t]*"
+    r"([\d \t.\-]{13,25})",
+    re.IGNORECASE,
+)
+
+# Identifiants hospitaliers : totalement absents de la version d'origine, alors que
+# ce sont des identifiants directs.
+RE_IPP = re.compile(
+    r"\b(?:IPP|I\.P\.P\.?|identifiant[ \t]+(?:permanent[ \t]+du[ \t]+)?patient|"
+    r"num[ée]ro[ \t]+patient|n[°o][ \t]*patient)"
+    r"[ \t]*(?:n[°o])?[ \t]*:?[ \t]*([A-Z]?\d[\dA-Z\-]{2,19})\b",
+    re.IGNORECASE,
+)
+
+RE_NDA = re.compile(
+    r"\b(?:NDA|N\.D\.A\.?|num[ée]ro[ \t]+de[ \t]+dossier|n[°o][ \t]*(?:de[ \t]*)?"
+    r"(?:dossier|s[ée]jour|venue|admission|passage)|dossier[ \t]+n[°o]|"
+    r"s[ée]jour[ \t]+n[°o]|venue[ \t]+n[°o])"
+    r"[ \t]*(?:n[°o])?[ \t]*:?[ \t]*([A-Z]?\d[\dA-Z\-]{2,19})\b",
+    re.IGNORECASE,
+)
+
+RE_ID_PRO = re.compile(
+    r"\b(?:RPPS|ADELI|FINESS|SIRET|N[°o][ \t]*(?:d')?(?:ordre|inscription))"
+    r"[ \t]*(?:n[°o])?[ \t]*:?[ \t]*([\d \t\-]{8,20})",
+    re.IGNORECASE,
+)
+
+RE_CHAMBRE = re.compile(
+    r"\b(?:chambre|lit|box)[ \t]*(?:n[°o])?[ \t]*:?[ \t]*([\dA-Z][\dA-Z\-]{0,7})\b",
+    re.IGNORECASE,
+)
+
+# Code postal + ville, bornés, sans traversée de ligne.
+RE_ZIP_VILLE = re.compile(
+    r"\b((?:0[1-9]|[1-8]\d|9[0-8])\d{3})"
+    r"(?:[ \t]+([A-ZÀ-Ÿ][A-ZÀ-Ÿa-zà-ÿ\-']{1,24}(?:[ \t\-][A-ZÀ-Ÿ][A-ZÀ-Ÿa-zà-ÿ\-']{1,24}){0,3}))?"
+)
+
+# Adresse : borne à 60 caractères et s'arrête au premier `\n`, `,` ou code postal.
+RE_ADRESSE = re.compile(
+    rf"\b\d{{1,4}}(?:[ \t]?(?:bis|ter|quater))?[ \t]+(?:{VOIES})\b[ \t]+"
+    r"[^\n,;]{2,60}?(?=[,;\n]|[ \t]\d{5}|$)",
+    re.IGNORECASE,
+)
+
+# Établissements — la partie identifiante est le NOM, pas le type d'établissement.
+# On exige donc au moins un token de nom propre : « CLINIQUE » nu (dans « EXAMEN
+# CLINIQUE ») ne matche plus, « Clinique Pasteur » si.
+_MOT_ETAB = r"(?:(?i:de|du|des|la|le|les|d'|au|aux)[ \t]*)?(?:Saint[e]?[ \t\-])?[A-ZÀ-Ÿ][\wÀ-ÿ'\-]{1,20}"
+_TAIL_ETAB = rf"(?:[ \t]+{_MOT_ETAB}){{1,4}}"
+
+# `(?i:...)` limite l'insensibilité à la casse au libellé : appliquer `re.IGNORECASE`
+# au motif entier ferait accepter des minuscules là où `[A-ZÀ-Ÿ]` exige une capitale.
+RE_ETAB_LONG = re.compile(rf"\b(?:(?i:{ETABLISSEMENTS_LONGS})){_TAIL_ETAB}")
+RE_ETAB_ABBR = re.compile(rf"\b(?:{ETABLISSEMENTS_ABBR})\b{_TAIL_ETAB}")
+
+# Un token de nom : capitale initiale, puis composition par trait d'union ou apostrophe
+# avec capitale interne autorisée — « Jean-Pierre », « D'Artagnan », « Saint-Exupéry ».
+# Sans la partie composée, « Jean-Pierre BERNARD » ne masquait que « Jean- ».
+_TOKEN_NOM = (
+    r"(?:[A-ZÀ-Ÿ][A-Za-zÀ-ÿ']{1,24}(?:[\-'][A-ZÀ-Ÿa-zà-ÿ][A-Za-zÀ-ÿ']{0,24})*)"
+)
+
+# Un prénom peut être saisi en minuscules (« docteur bernard Leroy ») : on tolère un
+# token minuscule à condition qu'un nom capitalisé suive, et on l'inclut dans l'empan.
+_PREFIXE_MINUSCULE = r"(?:[a-zà-ÿ][a-zà-ÿ\-']{1,20}[ \t]+)?"
+
+# Le libellé de civilité est insensible à la casse, le nom ne l'est pas.
+RE_NOM_CIVILITE = re.compile(
+    rf"\b(?:(?i:{CIVILITES}))[ \t]*:?[ \t]+"
+    rf"({_PREFIXE_MINUSCULE}{_TOKEN_NOM}(?:[ \t]+{_TOKEN_NOM}){{0,3}})"
+)
+
+# Nom introduit par un lien de parenté : « sa fille Marie », « son époux M. Durand ».
+# Aucune civilité ne précède forcément le prénom, donc les règles de civilité seules
+# laissaient ces noms en clair.
+RE_NOM_PARENTE = re.compile(
+    r"\b(?i:(?:sa|son|ses|leur|la|le)[ \t]+"
+    r"(?:fille|fils|m[èe]re|p[èe]re|maman|papa|[ée]pouse?|mari|conjoint\.?e?|"
+    r"compagne?|compagnon|s[oœ]ur|fr[èe]re|grand-m[èe]re|grand-p[èe]re|"
+    r"tante|oncle|cousine?|ni[èe]ce|neveu|petite?-(?:fille|fils)|"
+    r"tutrice|tuteur|aidante?|voisine?|amie?))"
+    rf"[ \t]+((?:(?i:M\.|Mme|Mlle|Dr)[ \t]+)?{_TOKEN_NOM}(?:[ \t]+{_TOKEN_NOM}){{0,2}})"
+)
+
+# Initiale isolée après une civilité : « Mme D. », « M. B. ». Le nom est réduit à une
+# lettre mais reste identifiant en contexte, et n'était pas masqué.
+RE_INITIALE = re.compile(
+    rf"\b(?:(?i:{CIVILITES}))[ \t]+((?:[A-ZÀ-Ÿ]\.[ \t]?){{1,3}})"
+)
+
+# Profession et employeur : identifiants indirects, forts en zone peu dense.
+RE_PROFESSION = re.compile(
+    r"\b(?i:profession|m[ée]tier|employeur|exerce[ \t]+(?:comme|en[ \t]+tant[ \t]+que)|"
+    r"travaille[ \t]+(?:chez|[àa]|comme)|salari[ée]e?[ \t]+(?:chez|de)|"
+    r"employ[ée]e?[ \t]+(?:chez|de))"
+    r"[ \t]*:?[ \t]+([^\n,.;]{3,45})"
+)
+
+# Âge élevé : un grand âge est rare, donc singularisant. La pratique de référence
+# consiste à ne pas publier les âges au-delà de 89 ans en clair.
+RE_AGE = re.compile(
+    r"\b(?:[âa]g[ée]e?[ \t]+de[ \t]+|[âa]ge[ \t]*:?[ \t]*)?(\d{1,3})[ \t]*"
+    r"(?:ans?|années?)\b",
+    re.IGNORECASE,
+)
+
+#: Seuil au-delà duquel un âge est généralisé plutôt que laissé en clair.
+AGE_THRESHOLD = 89
+
+# Patronyme en MAJUSCULES suivi d'un prénom, en tête de ligne (en-tête de courrier).
+# L'ancien motif exigeait `[A-ZÀ-Ÿ][a-zà-ÿ\-]+` et ratait donc `DUPONT Marie`,
+# alors que c'est la forme dominante dans les CR.
+RE_NOM_MAJUSCULES = re.compile(
+    r"(?m)^[ \t]*([A-ZÀ-Ÿ]{2,}(?:[ \t\-'][A-ZÀ-Ÿ]{2,})?)"
+    r"[ \t]+([A-ZÀ-Ÿ][a-zà-ÿ\-']{1,24}(?:[ \t]+[A-ZÀ-Ÿ][a-zà-ÿ\-']{1,24})?)\b"
+)
+
+# Les libellés les plus spécifiques d'abord : « nom de naissance » doit être essayé
+# avant « nom », sinon l'alternance s'arrête sur le préfixe court.
+RE_NOM_APRES_LABEL = re.compile(
+    r"\b(?i:nom[ \t]+de[ \t]+naissance|nom[ \t]+d'usage|nom[ \t]+de[ \t]+jeune[ \t]+fille|"
+    r"patiente|patient|pr[ée]nom|nom|b[ée]n[ée]ficiaire|assur[ée]e?|adress[ée]e?[ \t]+par|"
+    r"demandeur|prescripteur|op[ée]rateur|r[ée]dacteur|signataire|"
+    r"m[ée]decin[ \t]+(?:traitant|prescripteur|adresseur|r[ée]f[ée]rent))"
+    r"[ \t]*:?[ \t]+"
+    rf"({_PREFIXE_MINUSCULE}{_TOKEN_NOM}(?:[ \t]+{_TOKEN_NOM}){{0,3}})"
+)
+
+# Longueur maximale acceptée pour un empan issu des règles : garde-fou contre toute
+# sur-capture résiduelle qui effacerait du contenu clinique.
+MAX_SPAN_LEN = 80
+
+
+def _digits(raw: str) -> str:
+    return re.sub(r"\D", "", raw)
+
+
+def _trim_tokens(
+    text: str, start: int, end: int, stopset: set[str]
+) -> tuple[int, int] | None:
+    """
+    Rogner aux extrémités les tokens qui ne peuvent pas appartenir à l'entité.
+
+    Corrige deux sur-captures observées : « Patient: Marie Dupont Né(e) le: » qui
+    produisait `<NOM>(e) le:` en happant « Né », et « 75002 Paris Date: » où le
+    libellé « Date » se retrouvait dans `<VILLE>`.
+    """
+    tokens = [(m.group(0), m.start(), m.end()) for m in re.finditer(r"\S+", text[start:end])]
+    if not tokens:
+        return None
+    while tokens and _clean(tokens[-1][0]) in stopset:
+        tokens.pop()
+    while tokens and _clean(tokens[0][0]) in stopset:
+        tokens.pop(0)
+    if not tokens:
+        return None
+    return start + tokens[0][1], start + tokens[-1][2]
+
+
+def _trim_name(text: str, start: int, end: int) -> tuple[int, int] | None:
+    """Rogner les tokens capitalisés qui ne sont pas des noms de personne."""
+    return _trim_tokens(text, start, end, NOT_A_NAME)
+
+
+def _add(
+    spans: list[PhiSpan], start: int, end: int, label: str, *, max_len: int = MAX_SPAN_LEN
+) -> None:
+    """Ajouter un empan en refusant les longueurs aberrantes et les sauts de ligne."""
+    if end <= start or (end - start) > max_len:
+        return
+    spans.append(PhiSpan(start, end, label, source="rules"))
+
+
+def find_phi(text: str) -> list[PhiSpan]:
+    """Localiser toutes les entités identifiantes détectables par règles."""
+    spans: list[PhiSpan] = []
+
+    for regex, label in (
+        (RE_MAIL, "MAIL"),
+        (RE_URL, "URL"),
+        (RE_TEL, "TEL"),
+        (RE_TEL_ETRANGER, "TEL"),
+        (RE_IBAN, "IBAN"),
+        (RE_PLAQUE, "PLAQUE"),
+        (RE_DATE_NUM, "DATE"),
+        (RE_DATE_TXT, "DATE"),
+        (RE_DATE_PARTIELLE, "DATE"),
+    ):
+        for match in regex.finditer(text):
+            _add(spans, match.start(), match.end(), label)
+
+    for match in RE_DATE_NAISSANCE.finditer(text):
+        _add(spans, match.start(1), match.end(1), "DATE_NAISSANCE")
+
+    # NIR : valider par comptage de chiffres (13 sans clé, 15 avec).
+    for match in RE_SECU_CANDIDAT.finditer(text):
+        raw = match.group(0).rstrip(" \t.-")
+        if len(_digits(raw)) in (13, 15):
+            _add(spans, match.start(), match.start() + len(raw), "SECU")
+    for match in RE_SECU_MOTCLE.finditer(text):
+        raw = match.group(1).rstrip(" \t.-")
+        if len(_digits(raw)) >= 13:
+            _add(spans, match.start(1), match.start(1) + len(raw), "SECU")
+
+    for regex, label in (
+        (RE_IPP, "IPP"),
+        (RE_NDA, "NDA"),
+        (RE_ID_PRO, "ID_PRO"),
+        (RE_CHAMBRE, "CHAMBRE"),
+        (RE_ID_ASSURANCE, "ID_ASSURANCE"),
+    ):
+        for match in regex.finditer(text):
+            raw = match.group(1).rstrip(" \t.-")
+            _add(spans, match.start(1), match.start(1) + len(raw), label, max_len=24)
+
+    for match in RE_PROFESSION.finditer(text):
+        _add(spans, match.start(1), match.end(1), "PROFESSION", max_len=45)
+
+    # Seuls les âges élevés sont masqués : « 45 ans » n'identifie personne, « 97 ans »
+    # singularise. Le pipeline peut aussi les généraliser (voir `generalisation`).
+    for match in RE_AGE.finditer(text):
+        try:
+            if int(match.group(1)) > AGE_THRESHOLD:
+                _add(spans, match.start(1), match.end(1), "AGE", max_len=4)
+        except ValueError:  # pragma: no cover
+            continue
+
+    for match in RE_ZIP_VILLE.finditer(text):
+        _add(spans, match.start(1), match.end(1), "ZIP", max_len=6)
+        if match.group(2):
+            # Le nom de commune peut être suivi d'un libellé administratif quand le
+            # convertisseur a fusionné les lignes (« 75002 Paris Date: 15/03/2024 »).
+            trimmed = _trim_tokens(
+                text, match.start(2), match.end(2), NOT_A_HEADER_NAME | NOT_A_NAME
+            )
+            if trimmed:
+                _add(spans, *trimmed, "VILLE", max_len=40)
+
+    for match in RE_ADRESSE.finditer(text):
+        _add(spans, match.start(), match.end(), "ADRESSE")
+
+    for regex in (RE_ETAB_LONG, RE_ETAB_ABBR):
+        for match in regex.finditer(text):
+            _add(spans, match.start(), match.end(), "HOPITAL")
+
+    for regex in (RE_NOM_CIVILITE, RE_NOM_APRES_LABEL, RE_NOM_PARENTE):
+        for match in regex.finditer(text):
+            trimmed = _trim_name(text, match.start(1), match.end(1))
+            if trimmed:
+                _add(spans, *trimmed, "NOM", max_len=60)
+
+    for match in RE_INITIALE.finditer(text):
+        raw = match.group(1).rstrip(" \t")
+        _add(spans, match.start(1), match.start(1) + len(raw), "NOM", max_len=12)
+
+    for match in RE_NOM_MAJUSCULES.finditer(text):
+        surname, given = match.group(1), match.group(2)
+        tokens = re.split(r"[ \t\-']+", f"{surname} {given}")
+        if any(_clean(tok) in NOT_A_HEADER_NAME for tok in tokens if tok):
+            continue
+        # Le prénom doit contenir de vraies minuscules : sans cette garde,
+        # « COMPTE RENDU D'HOSPITALISATION » passait pour « COMPTE RENDU D' ».
+        if len(re.findall(r"[a-zà-ÿ]", given)) < 2:
+            continue
+        _add(spans, match.start(1), match.end(2), "NOM", max_len=60)
+
+    return spans

@@ -1,0 +1,577 @@
+"""
+Extraction du contenu d'un compte rendu médical PDF.
+
+Au-delà de la conversion en Markdown, ce module isole le **corps du CR** : les
+en-têtes administratifs, les pieds de page et la formule de politesse ne sont pas du
+contenu clinique et polluent toute exploitation en aval. La version précédente
+renvoyait le Markdown brut de bout en bout, pagination comprise.
+
+Un PDF scanné produisait par ailleurs un texte vide, donc « 0 PHI détecté » : un faux
+sentiment de sécurité. Ici, l'absence de couche texte déclenche l'OCR, et l'échec de
+l'OCR lève `ScannedPdfError`.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from medanonymize.errors import (
+    CorruptedPdfError,
+    EncryptedPdfError,
+    ExtractionError,
+    ScannedPdfError,
+)
+from medanonymize.ocr import ocr_page
+
+logger = logging.getLogger(__name__)
+
+# En-dessous de ce nombre de caractères utiles par page, on considère la page comme
+# une image et on tente l'OCR.
+MIN_CHARS_PER_PAGE = 80
+
+# Une ligne présente à l'identique sur au moins ce nombre de pages est un en-tête ou
+# un pied de page, pas du contenu.
+REPEAT_THRESHOLD = 2
+
+MAX_PAGES = 300
+
+SECTION_TITLES = {
+    "MOTIF": r"motifs?\s+(?:de\s+)?(?:consultation|hospitalisation|admission|recours)|motif",
+    "ANTECEDENTS": r"ant[ée]c[ée]dents?(?:\s+(?:m[ée]dicaux|chirurgicaux|familiaux|personnels))?",
+    "ALLERGIES": r"allergies?",
+    "TRAITEMENT_ENTREE": r"traitements?\s+(?:habituel|[àa]\s+l'entr[ée]e|en\s+cours)",
+    "HISTOIRE": r"histoire\s+de\s+la\s+maladie|anamn[èe]se|histoire\s+clinique",
+    "EXAMEN": r"examens?\s+(?:clinique|physique)|[àa]\s+l'examen",
+    "PARACLINIQUE": r"examens?\s+(?:compl[ée]mentaires?|paracliniques?)|imagerie|"
+    r"biologie|r[ée]sultats?\s+(?:biologiques?|de\s+laboratoire)",
+    "EVOLUTION": r"[ée]volution|suites?\s+op[ée]ratoires?|d[ée]roulement",
+    "DIAGNOSTIC": r"diagnostics?(?:\s+retenus?)?",
+    "CONCLUSION": r"conclusions?|au\s+total|synth[èe]se|en\s+r[ée]sum[ée]",
+    "TRAITEMENT_SORTIE": r"traitements?\s+de\s+sortie|ordonnance|prescriptions?",
+    "SUIVI": r"suivi|conduite\s+[àa]\s+tenir|surveillance|prochain\s+rendez-vous",
+}
+
+# Ces motifs signent la fin du contenu clinique.
+RE_CLOTURE = re.compile(
+    r"^\s*(?:"
+    r"(?:bien\s+)?confraternellement|(?:bien\s+)?cordialement|"
+    r"veuillez\s+(?:agr[ée]er|croire|recevoir)|"
+    r"je\s+(?:vous\s+)?(?:reste|demeure)\s+(?:[àa]\s+votre\s+disposition|disponible)|"
+    r"restant\s+[àa]\s+votre\s+disposition|"
+    r"avec\s+mes\s+(?:sinc[èe]res\s+)?(?:salutations|remerciements)|"
+    r"salutations\s+(?:distingu[ée]es|confraternelles)|"
+    r"sign[ée]\s*:|dr\.?\s+[A-ZÀ-Ÿ]|"
+    r"document\s+(?:sign[ée]|valid[ée])|"
+    r"copie\s+(?:[àa]|adress[ée]e)"
+    r")",
+    re.IGNORECASE,
+)
+
+# Le corps commence après le bloc administratif : ces lignes en font partie.
+RE_ENTETE_ADMIN = re.compile(
+    r"^\s*(?:"
+    r"(?:IPP|NDA|NIR|RPPS|ADELI|FINESS)\b|"
+    r"n[°o]\s*(?:de\s*)?(?:dossier|s[ée]jour|venue|patient|admission)|"
+    r"(?:nom|pr[ée]nom|patient|patiente|n[ée]e?\s+le|date\s+de\s+naissance|sexe|"
+    r"[âa]ge|adresse|t[ée]l[ée]phone|t[ée]l|fax|mail|e-?mail|"
+    r"m[ée]decin\s+(?:traitant|prescripteur|adresseur)|service|unit[ée]|chambre|"
+    r"date\s+(?:d'|de\s+)?(?:admission|entr[ée]e|sortie|consultation|examen|"
+    r"r[ée]alisation|[ée]dition)|objet|r[ée]f[ée]rence)\s*:"
+    r")",
+    re.IGNORECASE,
+)
+
+RE_TITRE_DOC = re.compile(
+    r"^\s*#*\s*(?:compte[\s\-]?rendu|CR)\b.{0,60}$|^\s*#*\s*(?:lettre\s+de\s+"
+    r"(?:liaison|sortie)|courrier|observation\s+m[ée]dicale)\b.{0,60}$",
+    re.IGNORECASE,
+)
+
+RE_PAGINATION = re.compile(
+    r"^\s*(?:-{0,3}\s*)?(?:page\s*)?\d{1,3}\s*(?:/|sur|de|of)\s*\d{1,3}\s*(?:-{0,3})?\s*$"
+    r"|^\s*page\s+\d{1,3}\s*$|^\s*-\s*\d{1,3}\s*-\s*$",
+    re.IGNORECASE,
+)
+
+# `pymupdf4llm` refond souvent les lignes d'une page en un seul paragraphe : la
+# pagination se retrouve alors au milieu d'une ligne, où un motif ancré sur `^...$`
+# ne la voit pas.
+RE_PAGINATION_INLINE = re.compile(
+    r"\s*\bpage\s+\d{1,3}\s*(?:/|sur|de|of)\s*\d{1,3}\b|\s*\bpage\s+\d{1,3}\b(?![\d/])",
+    re.IGNORECASE,
+)
+
+RE_MENTION_LEGALE = re.compile(
+    r"(?:document\s+(?:strictement\s+)?confidentiel|"
+    r"ne\s+pas\s+(?:jeter|diffuser)|"
+    r"conform[ée]ment\s+(?:[àa]\s+la\s+loi|au\s+r[èe]glement)|"
+    r"informatique\s+et\s+libert[ée]s|"
+    r"R\.?G\.?P\.?D|"
+    r"SIRET|APE\s*:|code\s+APE|"
+    r"association\s+loi\s+1901)",
+    re.IGNORECASE,
+)
+
+_RE_TITLE_LINE = re.compile(
+    r"^\s*(?:#{1,6}\s*)?(?:\*{0,2})\s*(?P<title>[^:\n]{2,60}?)\s*(?:\*{0,2})\s*:?\s*$"
+)
+
+
+#: Champs de métadonnées susceptibles de contenir un nom de patient ou de praticien.
+#: Ils survivent à toute extraction de texte et sont invisibles à la lecture : c'est
+#: la fuite la plus facile à oublier.
+METADATA_FIELDS = ("author", "title", "subject", "keywords", "creator", "producer")
+
+
+@dataclass
+class ExtractionResult:
+    """Résultat d'extraction d'un PDF."""
+
+    markdown: str
+    body: str
+    sections: dict[str, str] = field(default_factory=dict)
+    pages: int = 0
+    ocr_used: bool = False
+    removed_lines: list[str] = field(default_factory=list)
+    #: Métadonnées non vides du PDF source, pour signalement.
+    metadata: dict[str, str] = field(default_factory=dict)
+    #: Champs de métadonnées où une entité identifiante a été repérée.
+    metadata_phi: list[str] = field(default_factory=list)
+    #: Nombre d'annotations et de champs de formulaire dont le texte a été récupéré.
+    annotations: int = 0
+
+    @property
+    def text(self) -> str:
+        """Alias historique vers le Markdown complet."""
+        return self.markdown
+
+    @property
+    def source_has_phi_metadata(self) -> bool:
+        """Le PDF d'origine porte-t-il des identifiants dans ses métadonnées ?"""
+        return bool(self.metadata_phi)
+
+
+def _read_metadata(doc) -> dict[str, str]:
+    """Relever les métadonnées non vides du document."""
+    raw = doc.metadata or {}
+    return {
+        key: str(value).strip()
+        for key, value in raw.items()
+        if key in METADATA_FIELDS and value and str(value).strip()
+    }
+
+
+def _read_annotations(doc) -> tuple[str, int]:
+    """
+    Récupérer le texte des annotations et des champs de formulaire.
+
+    Ces contenus n'apparaissent pas dans le flux de texte des pages : les ignorer
+    reviendrait à laisser du contenu clinique — ou identifiant — hors du traitement.
+    """
+    chunks: list[str] = []
+    count = 0
+    for page in doc:
+        try:
+            for annot in page.annots() or []:
+                info = annot.info or {}
+                for key in ("content", "title", "subject"):
+                    value = (info.get(key) or "").strip()
+                    if value:
+                        chunks.append(value)
+                        count += 1
+        except Exception:  # pragma: no cover - PDF exotique
+            continue
+        try:
+            for widget in page.widgets() or []:
+                value = (getattr(widget, "field_value", "") or "").strip()
+                if value:
+                    chunks.append(f"{getattr(widget, 'field_name', '')}: {value}".strip(": "))
+                    count += 1
+        except Exception:  # pragma: no cover
+            continue
+    return "\n".join(chunks), count
+
+
+#: Titres de section reconnaissables au fil du texte, pour restaurer les frontières
+#: quand le convertisseur a fusionné les lignes d'une page en un seul paragraphe.
+_RE_TITRE_INLINE = re.compile(
+    r"(?<!\n)[ \t]*(?=(?:" + "|".join(SECTION_TITLES.values()) + r")\s*:)",
+    re.IGNORECASE,
+)
+
+#: Idem pour la formule de politesse, qui marque la fin du contenu clinique.
+_RE_CLOTURE_INLINE = re.compile(
+    r"(?<!\n)[ \t]*(?=(?:"
+    r"(?:bien\s+)?confraternellement|(?:bien\s+)?cordialement|"
+    r"veuillez\s+(?:agr[ée]er|croire|recevoir)|"
+    r"restant\s+[àa]\s+votre\s+disposition|"
+    r"salutations\s+(?:distingu[ée]es|confraternelles)"
+    r"))",
+    re.IGNORECASE,
+)
+
+
+def _restore_line_breaks(text: str) -> str:
+    """
+    Réinsérer un saut de ligne devant les titres de section et la formule de politesse.
+
+    `pymupdf4llm` refond fréquemment une page en un unique paragraphe. Sans cette
+    normalisation, la segmentation en sections et la coupe avant signature — toutes
+    deux fondées sur les lignes — ne trouveraient rien sur un CR réel.
+    """
+    text = _RE_TITRE_INLINE.sub("\n", text)
+    return _RE_CLOTURE_INLINE.sub("\n", text)
+
+
+def _normalise(line: str) -> str:
+    """Normaliser une ligne pour comparer les en-têtes d'une page à l'autre."""
+    out = line.strip().lower()
+    out = re.sub(r"#+|\*+|_+|\|", " ", out)
+    out = re.sub(r"\d+", "#", out)
+    return re.sub(r"\s+", " ", out).strip()
+
+
+def _open_document(pdf_path: Path):
+    try:
+        import pymupdf
+    except ImportError:  # pragma: no cover
+        import fitz as pymupdf  # type: ignore
+
+    try:
+        doc = pymupdf.open(str(pdf_path))
+    except Exception as exc:
+        raise CorruptedPdfError(
+            f"« {pdf_path.name} » n'est pas un PDF exploitable : {exc}"
+        ) from exc
+
+    if doc.needs_pass:
+        doc.close()
+        raise EncryptedPdfError(
+            f"« {pdf_path.name} » est protégé par mot de passe. "
+            "Retirez la protection avant traitement."
+        )
+    if doc.page_count == 0:
+        doc.close()
+        raise CorruptedPdfError(f"« {pdf_path.name} » ne contient aucune page.")
+    if doc.page_count > MAX_PAGES:
+        count = doc.page_count
+        doc.close()
+        raise ExtractionError(
+            f"« {pdf_path.name} » compte {count} pages (maximum {MAX_PAGES})."
+        )
+    return doc
+
+
+def _page_texts(doc, pdf_name: str) -> tuple[list[str], bool]:
+    """
+    Extraire le Markdown page par page, avec bascule OCR si la couche texte manque.
+
+    `page_chunks=True` est nécessaire pour raisonner par page : c'est ce qui permet
+    de repérer les en-têtes et pieds récurrents.
+    """
+    import pymupdf4llm
+
+    try:
+        chunks = pymupdf4llm.to_markdown(
+            doc,
+            page_chunks=True,
+            table_strategy="lines_strict",
+            show_progress=False,
+            ignore_images=True,
+            ignore_graphics=True,
+        )
+    except Exception as exc:
+        raise ExtractionError(f"Échec de la conversion Markdown de « {pdf_name} » : {exc}") from exc
+
+    texts = [(chunk.get("text") or "") for chunk in chunks]
+    useful = sum(len(t.strip()) for t in texts)
+    ocr_used = False
+
+    if useful < MIN_CHARS_PER_PAGE * max(1, len(texts)):
+        logger.info("Couche texte insuffisante (%d caractères) : bascule OCR", useful)
+        ocr_texts: list[str] = []
+        for index, page in enumerate(doc):
+            existing = texts[index] if index < len(texts) else ""
+            if len(existing.strip()) >= MIN_CHARS_PER_PAGE:
+                ocr_texts.append(existing)
+                continue
+            recovered = ocr_page(page)
+            ocr_used = ocr_used or bool(recovered.strip())
+            ocr_texts.append(recovered if recovered.strip() else existing)
+        texts = ocr_texts
+
+    if sum(len(t.strip()) for t in texts) < MIN_CHARS_PER_PAGE:
+        raise ScannedPdfError(
+            f"Aucun texte exploitable dans « {pdf_name} ». Le document est probablement "
+            "scanné et l'OCR n'a rien produit (Tesseract absent, ou données de langue "
+            "françaises manquantes). Un résultat vide serait trompeur : il afficherait "
+            "« 0 PHI détecté » sur un document qui en contient."
+        )
+
+    return texts, ocr_used
+
+
+def _repeated_lines(pages: list[str]) -> set[str]:
+    """Identifier les lignes d'en-tête ou de pied répétées d'une page à l'autre."""
+    if len(pages) < REPEAT_THRESHOLD:
+        return set()
+
+    seen: dict[str, set[int]] = {}
+    for index, page in enumerate(pages):
+        lines = page.splitlines()
+        # Seules les bordures de page peuvent être en-tête ou pied ; une phrase
+        # clinique répétée au milieu du texte doit être conservée.
+        border = lines[:6] + lines[-6:]
+        for line in border:
+            key = _normalise(line)
+            if len(key) < 3:
+                continue
+            seen.setdefault(key, set()).add(index)
+
+    return {key for key, idx in seen.items() if len(idx) >= REPEAT_THRESHOLD}
+
+
+#: Nombre maximal de mots qu'on accepte de retirer comme en-tête ou pied commun.
+#: Sans ce plafond, deux pages très semblables verraient leur contenu clinique effacé.
+MAX_COMMON_WORDS = 40
+
+#: En deçà, le préfixe commun est trop court pour être un en-tête (« Le patient »).
+MIN_COMMON_WORDS = 4
+
+
+def _strip_common_affixes(pages: list[str]) -> tuple[list[str], list[str]]:
+    """
+    Retirer le préfixe et le suffixe communs à toutes les pages.
+
+    La comparaison ligne à ligne ne suffit pas : `pymupdf4llm` fusionne souvent
+    l'en-tête avec le début du contenu (« ... 77000 MELUN COMPTE RENDU ... »), et la
+    ligne résultante diffère alors d'une page à l'autre. Le préfixe commun, lui,
+    reste détectable.
+    """
+    if len(pages) < REPEAT_THRESHOLD:
+        return pages, []
+
+    # On garde les offsets pour découper le texte d'origine : recoller les mots
+    # effacerait les sauts de ligne dont dépendent la segmentation en sections et la
+    # détection de la signature.
+    tokens = [[(m.group(0), m.start(), m.end()) for m in re.finditer(r"\S+", p)] for p in pages]
+    if any(not toks for toks in tokens):
+        return pages, []
+
+    split = [[tok[0] for tok in toks] for toks in tokens]
+
+    def common(sequences: list[list[str]]) -> int:
+        limit = min(len(seq) for seq in sequences)
+        limit = min(limit, MAX_COMMON_WORDS)
+        count = 0
+        while count < limit:
+            token = _normalise(sequences[0][count])
+            if any(_normalise(seq[count]) != token for seq in sequences[1:]):
+                break
+            count += 1
+        return count
+
+    removed: list[str] = []
+
+    head = common(split)
+    if head < MIN_COMMON_WORDS:
+        head = 0
+    reversed_split = [list(reversed(words)) for words in split]
+    tail = common(reversed_split)
+    if tail < MIN_COMMON_WORDS:
+        tail = 0
+
+    if not head and not tail:
+        return pages, []
+
+    if head:
+        removed.append(" ".join(split[0][:head]))
+    if tail:
+        removed.append(" ".join(split[0][len(split[0]) - tail :]))
+
+    trimmed: list[str] = []
+    for page, toks in zip(pages, tokens):
+        start = toks[head][1] if head < len(toks) else len(page)
+        end = toks[len(toks) - tail][1] if tail else len(page)
+        trimmed.append(page[start:end].strip())
+    return trimmed, removed
+
+
+def _strip_noise(pages: list[str]) -> tuple[str, list[str]]:
+    """Retirer en-têtes, pieds, pagination et mentions légales."""
+    pages, removed = _strip_common_affixes(pages)
+    repeated = _repeated_lines(pages)
+    kept_pages: list[str] = []
+
+    for page in pages:
+        kept: list[str] = []
+        for line in _restore_line_breaks(page).splitlines():
+            key = _normalise(line)
+            if RE_PAGINATION.match(line):
+                removed.append(line.strip())
+                continue
+            inline_stripped = RE_PAGINATION_INLINE.sub("", line)
+            if inline_stripped != line:
+                removed.append(line.strip())
+                line = inline_stripped
+                key = _normalise(line)
+                if not line.strip():
+                    continue
+            if key in repeated and not RE_TITRE_DOC.match(line):
+                removed.append(line.strip())
+                continue
+            if RE_MENTION_LEGALE.search(line) and len(line) < 200:
+                removed.append(line.strip())
+                continue
+            kept.append(line)
+        kept_pages.append("\n".join(kept))
+
+    merged = "\n\n".join(p.strip() for p in kept_pages if p.strip())
+    return re.sub(r"\n{3,}", "\n\n", merged).strip(), removed
+
+
+def _body_bounds(lines: list[str]) -> tuple[int, int]:
+    """
+    Délimiter le contenu clinique : après le bloc administratif, avant la signature.
+    """
+    start = 0
+    for index, line in enumerate(lines[:40]):
+        if RE_ENTETE_ADMIN.match(line) or RE_TITRE_DOC.match(line):
+            start = index + 1
+        elif line.strip() and index > 0 and start == index:
+            # Ligne substantielle juste après l'en-tête : le corps commence ici.
+            break
+
+    while start < len(lines) and not lines[start].strip():
+        start += 1
+
+    end = len(lines)
+    for index in range(len(lines) - 1, max(start, len(lines) - 25) - 1, -1):
+        if RE_CLOTURE.match(lines[index]):
+            end = index
+    return start, end
+
+
+def _split_sections(body: str) -> dict[str, str]:
+    """Découper le corps par titres de section canoniques."""
+    compiled = {
+        name: re.compile(rf"^{pattern}$", re.IGNORECASE)
+        for name, pattern in SECTION_TITLES.items()
+    }
+    inline = {
+        name: re.compile(rf"^\s*(?:#{{1,6}}\s*)?(?:\*{{0,2}})\s*(?:{pattern})\s*(?:\*{{0,2}})\s*:\s*(.*)$", re.IGNORECASE)
+        for name, pattern in SECTION_TITLES.items()
+    }
+
+    sections: dict[str, list[str]] = {}
+    current: str | None = None
+
+    for line in body.splitlines():
+        matched = False
+        for name, regex in inline.items():
+            hit = regex.match(line)
+            if hit:
+                current = name
+                sections.setdefault(current, [])
+                if hit.group(1).strip():
+                    sections[current].append(hit.group(1).strip())
+                matched = True
+                break
+        if matched:
+            continue
+
+        title_hit = _RE_TITLE_LINE.match(line)
+        if title_hit:
+            candidate = re.sub(r"\s+", " ", title_hit.group("title")).strip()
+            for name, regex in compiled.items():
+                if regex.match(candidate):
+                    current = name
+                    sections.setdefault(current, [])
+                    matched = True
+                    break
+        if matched:
+            continue
+
+        if current:
+            sections[current].append(line)
+
+    return {
+        name: re.sub(r"\n{3,}", "\n\n", "\n".join(chunk).strip())
+        for name, chunk in sections.items()
+        if "".join(chunk).strip()
+    }
+
+
+def extract(pdf_path: str | Path) -> ExtractionResult:
+    """Extraire le Markdown complet, le corps du CR et ses sections."""
+    path = Path(pdf_path)
+    if not path.is_file():
+        raise FileNotFoundError(f"Le fichier PDF spécifié n'existe pas : {path.resolve()}")
+
+    logger.info("Extraction du contenu PDF : %s", path.name)
+    doc = _open_document(path)
+    try:
+        pages, ocr_used = _page_texts(doc, path.name)
+        page_count = doc.page_count
+        metadata = _read_metadata(doc)
+        annot_text, annot_count = _read_annotations(doc)
+    finally:
+        doc.close()
+
+    cleaned, removed = _strip_noise(pages)
+    lines = cleaned.splitlines()
+    start, end = _body_bounds(lines)
+    body = re.sub(r"\n{3,}", "\n\n", "\n".join(lines[start:end]).strip())
+
+    if not body.strip():
+        body = cleaned
+
+    # Le texte des annotations rejoint le corps pour être pseudonymisé comme le reste.
+    if annot_text.strip():
+        body = f"{body}\n\n{annot_text}".strip()
+        cleaned = f"{cleaned}\n\n{annot_text}".strip()
+
+    metadata_phi = _metadata_with_phi(metadata)
+    if metadata_phi:
+        logger.warning(
+            "Le PDF source porte des identifiants dans ses métadonnées (%s). "
+            "Le fichier .pdf d'origine reste à protéger : seul le texte extrait est "
+            "pseudonymisé.",
+            ", ".join(metadata_phi),
+        )
+
+    return ExtractionResult(
+        markdown=cleaned,
+        body=body,
+        sections=_split_sections(body),
+        pages=page_count,
+        ocr_used=ocr_used,
+        removed_lines=removed,
+        metadata=metadata,
+        metadata_phi=metadata_phi,
+        annotations=annot_count,
+    )
+
+
+def _metadata_with_phi(metadata: dict[str, str]) -> list[str]:
+    """Repérer les champs de métadonnées contenant une entité identifiante."""
+    from medanonymize.phi_rules import find_phi
+
+    flagged: list[str] = []
+    for field_name, value in metadata.items():
+        # `Producer` et `Creator` nomment le logiciel, pas une personne : on ne les
+        # signale que si un identifiant fort y apparaît.
+        labels = {span.label for span in find_phi(value)}
+        if field_name in ("producer", "creator"):
+            labels &= {"NOM", "SECU", "IPP", "NDA", "MAIL", "TEL"}
+        if labels:
+            flagged.append(field_name)
+    return flagged
+
+
+def extract_text(pdf_path: str | Path) -> str:
+    """Extraire le Markdown nettoyé (API conservée depuis la version 1)."""
+    return extract(pdf_path).markdown

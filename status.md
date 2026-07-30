@@ -1,7 +1,11 @@
-# Status du projet classify_extract
+# Statut du projet MedAnonymize
 
-- **Statut** : Tag `v1.0.1` poussé - Compilation GitHub Actions Windows en cours
-- **Étape 1 (Extraction PDF)** : Opérationnel (`pymupdf4llm`)
-- **Étape 2 (Pseudonymisation NLP)** : Opérationnel (`edsnlp` + règles PHI personnalisées)
-- **CI/CD** : GitHub Actions Workflow (`.github/workflows/release.yml`) actif sur runner Windows `windows-latest`.
-- **Landing Page Vercel** : Redirection `/download/win` vers le binaire Windows natif généré par GitHub Releases.
+- **Version** : 2.0.0 — refonte complète (fiabilité PHI, corps du CR, distribution)
+- **Détection** : modèle eds-pseudo (AP-HP) + règles durcies, rappel 100 % sur le corpus annoté
+- **Extraction** : corps du CR isolé (en-têtes, pagination, signature retirés), OCR pour les scans
+- **Modes** : extraction seule / anonymisation, balisage manuel par glisser-déposer
+- **Dates** : keep (défaut) / shift / tag ; généralisation optionnelle
+- **Tests** : 191 tests (`pytest -q`), métriques via `scripts/eval.py`
+- **CI/CD** : tests bloquants puis build Windows onedir + installeur Inno Setup
+- **Prérequis CI** : secret `HF_TOKEN` (modèle eds-pseudo à accès protégé)
+- **Page de présentation** : `static/` déployé sur Vercel, téléchargement uniquement

@@ -1,5 +1,6 @@
 {
   "cleanUrls": true,
+  "outputDirectory": "static",
   "redirects": [
     {
       "source": "/download/win",
@@ -10,12 +11,22 @@
       "source": "/downloads/MedAnonymize-Setup.exe",
       "destination": "https://github.com/Wassbdr/classify_extract/releases/latest/download/MedAnonymize-Setup.exe",
       "permanent": false
+    },
+    {
+      "source": "/app",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/index",
+      "destination": "/",
+      "permanent": false
     }
   ],
   "rewrites": [
     {
-      "source": "/app",
-      "destination": "/app.html"
+      "source": "/",
+      "destination": "/landing.html"
     }
   ]
 }

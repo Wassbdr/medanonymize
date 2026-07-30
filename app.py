@@ -1,130 +1,300 @@
 #!/usr/bin/env python3
 """
-Application Web FastAPI pour l'extraction et la pseudonymisation locale de documents médicaux (PDF).
+Application Web locale pour l'extraction et la pseudonymisation de comptes rendus PDF.
+
+Le serveur écoute volontairement sur `127.0.0.1` uniquement : le document ne quitte
+jamais le poste. La réponse JSON ne contient **que** du texte pseudonymisé — renvoyer
+le Markdown brut, comme le faisait la version précédente, exposait le PHI en clair
+dans les journaux du navigateur, l'historique et les caches intermédiaires.
 """
 
-import os
-import shutil
-import tempfile
-from pathlib import Path
-import re
-from typing import Dict
+from __future__ import annotations
 
-from fastapi import FastAPI, UploadFile, File, HTTPException
-from fastapi.responses import HTMLResponse, JSONResponse
+import logging
+import os
+import tempfile
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from pipeline import extract_text, anonymize_text, build_nlp_pipeline
-
-app = FastAPI(
-    title="MedAnonymize AI - Traitement de Documents Médicaux",
-    description="Pipeline local d'extraction PDF vers Markdown et pseudonymisation d'entités PHI",
+from medanonymize import __version__
+from medanonymize.errors import (
+    CorruptedPdfError,
+    EncryptedPdfError,
+    ExtractionError,
+    ModelUnavailableError,
+    ScannedPdfError,
+)
+from medanonymize.pipeline import (
+    DEFAULT_DATE_MODE,
+    PHI_TAGS,
+    build_nlp_pipeline,
+    process_pdf_detailed,
 )
 
-from contextlib import asynccontextmanager
+logger = logging.getLogger(__name__)
+
+BASE_DIR = Path(__file__).parent
+STATIC_DIR = BASE_DIR / "static"
+
+#: Taille maximale acceptée : borne le coût mémoire et évite qu'un envoi massif
+#: n'immobilise le service.
+MAX_UPLOAD_BYTES = int(os.environ.get("MEDANONYMIZE_MAX_UPLOAD_MB", "50")) * 1024 * 1024
+CHUNK_SIZE = 1024 * 1024
+
+RELEASE_URL = (
+    "https://github.com/Wassbdr/classify_extract/releases/latest/download/"
+    "MedAnonymize-Setup.exe"
+)
+
+state: dict[str, object] = {"nlp": None, "model_error": None}
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global nlp_model
-    nlp_model = build_nlp_pipeline()
+    """Charger le modèle une seule fois : le chargement torch coûte plusieurs secondes."""
+    try:
+        state["nlp"] = build_nlp_pipeline()
+        logger.info("Modèle de pseudonymisation chargé")
+    except ModelUnavailableError as exc:
+        # On n'interrompt pas le démarrage : /health doit pouvoir expliquer la panne.
+        # En revanche /api/anonymize refusera de traiter quoi que ce soit.
+        state["model_error"] = str(exc)
+        logger.error("Modèle indisponible : %s", exc)
     yield
+    state["nlp"] = None
+
 
 app = FastAPI(
     title="MedAnonymize AI - Traitement de Documents Médicaux",
     description="Pipeline local d'extraction PDF vers Markdown et pseudonymisation d'entités PHI",
-    lifespan=lifespan
+    version=__version__,
+    lifespan=lifespan,
 )
 
-from fastapi.responses import HTMLResponse, JSONResponse, FileResponse
+STATIC_DIR.mkdir(exist_ok=True)
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
-# Dossier statique pour le Frontend
-static_dir = Path(__file__).parent / "static"
-static_dir.mkdir(exist_ok=True)
-app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
+
+def _serve(filename: str, label: str) -> HTMLResponse:
+    path = STATIC_DIR / filename
+    if not path.exists():
+        raise HTTPException(status_code=404, detail=f"{label} introuvable")
+    return HTMLResponse(path.read_text(encoding="utf-8"))
 
 
 @app.get("/", response_class=HTMLResponse)
-def read_landing():
-    landing_path = static_dir / "landing.html"
-    if not landing_path.exists():
-        raise HTTPException(status_code=404, detail="Landing page introuvable")
-    return landing_path.read_text(encoding="utf-8")
+def read_landing() -> HTMLResponse:
+    return _serve("landing.html", "Landing page")
 
 
 @app.get("/app", response_class=HTMLResponse)
-def read_app():
-    index_path = static_dir / "index.html"
-    if not index_path.exists():
-        raise HTTPException(status_code=404, detail="Page de l'application introuvable")
-    return index_path.read_text(encoding="utf-8")
+def read_app() -> HTMLResponse:
+    return _serve("index.html", "Page de l'application")
+
+
+@app.get("/health")
+def health() -> JSONResponse:
+    """État des composants : indispensable pour diagnostiquer une installation."""
+    from medanonymize.ocr import ocr_language_available, ocr_version
+
+    return JSONResponse(
+        {
+            "version": __version__,
+            "model_loaded": state["nlp"] is not None,
+            "model_error": state["model_error"],
+            "ocr_available": ocr_version() is not None,
+            "ocr_version": ocr_version(),
+            "ocr_french": ocr_language_available(),
+            "max_upload_mb": MAX_UPLOAD_BYTES // (1024 * 1024),
+        }
+    )
 
 
 @app.get("/download/win")
 def download_windows_exe():
-    dist_exe = Path(__file__).parent / "dist" / "MedAnonymize-Setup.exe"
+    """Servir le binaire local s'il existe, sinon rediriger vers la Release GitHub."""
+    dist_exe = BASE_DIR / "dist" / "MedAnonymize-Setup.exe"
     if dist_exe.exists():
         return FileResponse(
             path=dist_exe,
             filename="MedAnonymize-Setup.exe",
-            media_type="application/octet-stream"
+            media_type="application/octet-stream",
         )
-    # Redirection automatique vers le binaire hébergé sur les Releases GitHub en production Vercel
-    return RedirectResponse(
-        url="https://github.com/Wassbdr/classify_extract/releases/latest/download/MedAnonymize-Setup.exe"
-    )
+    return RedirectResponse(url=RELEASE_URL)
+
+
+async def _save_upload(file: UploadFile) -> Path:
+    """
+    Écrire l'envoi sur disque en flux, en vérifiant taille et signature.
+
+    La validation par extension seule (version précédente) laissait passer n'importe
+    quel contenu renommé en `.pdf`.
+    """
+    if not file.filename or not file.filename.lower().endswith(".pdf"):
+        raise HTTPException(status_code=400, detail="Le fichier fourni doit être un PDF.")
+
+    total = 0
+    first_chunk = True
+    handle = tempfile.NamedTemporaryFile(delete=False, suffix=".pdf")
+    tmp_path = Path(handle.name)
+
+    try:
+        with handle:
+            while chunk := await file.read(CHUNK_SIZE):
+                if first_chunk:
+                    if not chunk.startswith(b"%PDF"):
+                        raise HTTPException(
+                            status_code=400,
+                            detail="Le contenu du fichier n'est pas un PDF valide "
+                            "(signature %PDF absente).",
+                        )
+                    first_chunk = False
+                total += len(chunk)
+                if total > MAX_UPLOAD_BYTES:
+                    raise HTTPException(
+                        status_code=413,
+                        detail=f"Fichier trop volumineux (maximum "
+                        f"{MAX_UPLOAD_BYTES // (1024 * 1024)} Mo).",
+                    )
+                handle.write(chunk)
+        if total == 0:
+            raise HTTPException(status_code=400, detail="Le fichier fourni est vide.")
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
+
+    return tmp_path
+
+
+def _is_local(request: Request) -> bool:
+    """L'appelant est-il sur la machine elle-même ?"""
+    host = (request.client.host if request.client else "") or ""
+    return host in ("127.0.0.1", "::1", "localhost", "testclient")
 
 
 @app.post("/api/anonymize")
-async def api_anonymize(file: UploadFile = File(...)):
+async def api_anonymize(
+    request: Request,
+    file: UploadFile = File(...),
+    anonymize: bool = Form(True),
+    date_mode: str = Form(DEFAULT_DATE_MODE),
+    generalise: bool = Form(False),
+) -> JSONResponse:
     """
-    Endpoint d'anonymisation de document PDF.
+    Extraire le corps du compte rendu, et le pseudonymiser sauf demande contraire.
+
+    Avec `anonymize=false`, la réponse contient le texte **en clair** accompagné des
+    entités détectées, pour une revue ou un balisage manuel. Ce mode est réservé aux
+    appels locaux : exposer du PHI brut hors de la machine annulerait tout l'intérêt
+    de l'outil.
     """
-    if not file.filename.lower().endswith(".pdf"):
-        raise HTTPException(status_code=400, detail="Le fichier fourni doit être un PDF.")
+    if not anonymize and not _is_local(request):
+        raise HTTPException(
+            status_code=403,
+            detail="Le mode extraction seule renvoie du texte non anonymisé et n'est "
+            "autorisé que depuis la machine locale.",
+        )
 
-    # Création d'un fichier temporaire
-    with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp_file:
-        shutil.copyfileobj(file.file, tmp_file)
-        tmp_path = Path(tmp_file.name)
+    if date_mode not in ("keep", "tag", "shift"):
+        raise HTTPException(status_code=400, detail="Politique de dates inconnue.")
 
+    if state["nlp"] is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Le modèle de pseudonymisation n'est pas chargé, le traitement est "
+            f"refusé pour ne pas produire un résultat sous-anonymisé. {state['model_error'] or ''}",
+        )
+
+    tmp_path = await _save_upload(file)
     try:
-        # Étape 1 : Extraction
-        raw_markdown = extract_text(tmp_path)
+        detailed = process_pdf_detailed(
+            tmp_path,
+            nlp=state["nlp"],
+            body_only=True,
+            anonymize=anonymize,
+            date_mode=date_mode,
+            generalise_mode=generalise,
+        )
+    except EncryptedPdfError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ScannedPdfError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except CorruptedPdfError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except ExtractionError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        # Ne jamais renvoyer ni journaliser le contenu du document.
+        logger.exception("Échec du traitement de l'envoi")
+        raise HTTPException(
+            status_code=500, detail=f"Erreur lors du traitement du fichier : {type(exc).__name__}"
+        ) from exc
+    finally:
+        tmp_path.unlink(missing_ok=True)
 
-        # Étape 2 : Pseudonymisation
-        anonymized_markdown = anonymize_text(raw_markdown, nlp=nlp_model)
-
-        # Comptage des entités PHI détectées
-        phi_tags = [
-            "<NOM>", "<DATE>", "<NIR>", "<HOPITAL>", 
-            "<ADRESSE>", "<VILLE>", "<CODE_POSTAL>", 
-            "<TELEPHONE>", "<EMAIL>"
-        ]
-        stats: Dict[str, int] = {}
-        total_phi = 0
-        for tag in phi_tags:
-            count = len(re.findall(re.escape(tag), anonymized_markdown))
-            if count > 0:
-                stats[tag] = count
-                total_phi += count
-
-        return JSONResponse({
+    return JSONResponse(
+        {
             "status": "success",
             "filename": file.filename,
-            "raw_markdown": raw_markdown,
-            "anonymized_markdown": anonymized_markdown,
-            "total_phi": total_phi,
-            "stats": stats
-        })
+            "anonymized_markdown": detailed["anonymized"],
+            "sections": detailed["sections"],
+            "pages": detailed["pages"],
+            "ocr_used": detailed["ocr_used"],
+            "removed_lines": detailed["removed_lines"],
+            "total_phi": detailed["total_phi"],
+            "stats": detailed["stats"],
+            "metadata_phi": detailed["metadata_phi"],
+            "annotations": detailed["annotations"],
+            "anonymized_mode": detailed["anonymized_mode"],
+            "detected": detailed["detected"],
+            "tags": sorted(set(PHI_TAGS.values())),
+        }
+    )
 
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Erreur lors du traitement du fichier : {str(e)}")
 
-    finally:
-        if tmp_path.exists():
-            os.remove(tmp_path)
+def smoke(pdf_path: str) -> int:
+    """
+    Traiter un PDF et écrire le résultat sur la sortie standard.
+
+    Utilisé par la CI pour vérifier, avant publication, que le binaire compilé sait
+    réellement charger son modèle et masquer les identifiants — un installeur dont
+    le modèle est cassé produirait des documents non anonymisés en silence.
+    """
+    from medanonymize.pipeline import process_pdf_detailed as run_pipeline
+
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s - %(message)s")
+    try:
+        detailed = run_pipeline(pdf_path, body_only=False)
+    except Exception as exc:
+        print(f"SMOKE FAIL: {type(exc).__name__}: {exc}")
+        return 1
+
+    print(detailed["anonymized"])
+    print(f"\nSMOKE OK: {detailed['total_phi']} entités masquées")
+    return 0
+
+
+def run() -> None:
+    import uvicorn
+    import webbrowser
+
+    host = os.environ.get("MEDANONYMIZE_HOST", "127.0.0.1")
+    port = int(os.environ.get("MEDANONYMIZE_PORT", "8050"))
+
+    if os.environ.get("MEDANONYMIZE_OPEN_BROWSER", "0") == "1":
+        webbrowser.open(f"http://{host}:{port}/app")
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
+    uvicorn.run(app, host=host, port=port)
 
 
 if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run("app:app", host="127.0.0.1", port=8050, reload=True)
+    import sys
+
+    if len(sys.argv) >= 3 and sys.argv[1] == "--smoke":
+        sys.exit(smoke(sys.argv[2]))
+    run()

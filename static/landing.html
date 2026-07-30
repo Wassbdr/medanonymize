@@ -3,42 +3,47 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>MedAnonymize AI - Anonymisation Médicale Locale & Sécurisée</title>
+  <title>MedAnonymize — Pseudonymisation locale de comptes rendus médicaux</title>
+  <meta name="description" content="Outil Windows hors ligne d'extraction et de pseudonymisation de comptes rendus médicaux PDF. Modèle eds-pseudo (AP-HP) et OCR embarqués. Aucune donnée ne quitte votre poste.">
   <link rel="stylesheet" href="/static/landing.css">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🛡️</text></svg>">
 </head>
 <body>
 
-  <!-- Navigation -->
-  <nav>
-    <div class="nav-container">
-      <div class="brand">
-        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-          <path d="m9 12 2 2 4-4"/>
-        </svg>
-        MedAnonymize AI
-      </div>
-      <ul class="nav-links">
-        <li><a href="#features">Fonctionnalités</a></li>
-        <li><a href="#download">Téléchargement</a></li>
-        <li><a href="/app" class="btn btn-secondary" style="padding: 0.5rem 1rem; font-size: 0.85rem;">Essayer en Direct</a></li>
-      </ul>
+<header>
+  <div class="header-container">
+    <div class="logo">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        <path d="m9 12 2 2 4-4"/>
+      </svg>
+      MedAnonymize
     </div>
-  </nav>
+    <ul class="nav-links">
+      <li><a href="#fonctionnement">Fonctionnement</a></li>
+      <li><a href="#detection">Ce qui est détecté</a></li>
+      <li><a href="#limites">Limites</a></li>
+      <li><a href="#download">Télécharger</a></li>
+    </ul>
+  </div>
+</header>
 
-  <!-- Hero Section -->
+<main>
+
   <section class="hero">
     <div class="badge-pill">
-      <span>🔒 100 % Local & Conforme RGPD / Données de Santé</span>
+      <span>🔒 Fonctionne hors ligne — aucune donnée ne quitte votre poste</span>
     </div>
 
     <h1 class="hero-title">
-      Extraction & Pseudonymisation de <br><span>Documents Médicaux PDF</span>
+      Pseudonymisation de <br><span>comptes rendus médicaux</span>
     </h1>
 
     <p class="hero-sub">
-      Transformez vos compte-rendus médicaux PDF en jeux de données Markdown anonymisés pour l'entraînement de modèles IA de détection de maladies rares. Zero dépendance Cloud.
+      Extraction du corps clinique d'un compte rendu PDF, puis masquage des données
+      identifiantes par le modèle <strong>eds-pseudo</strong> de l'AP-HP, doublé d'un jeu
+      de règles. Le modèle et l'OCR sont embarqués dans l'installeur : aucun
+      téléchargement, aucune connexion réseau.
     </p>
 
     <div class="cta-group" id="download">
@@ -46,53 +51,63 @@
         <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
           <path d="M0 3.449L9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-13.051-1.8"/>
         </svg>
-        Télécharger pour Windows (.exe)
+        Télécharger pour Windows
       </a>
 
-      <a href="/app" class="btn btn-secondary">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="12" cy="12" r="10"/>
-          <polygon points="10 8 16 12 10 16 10 8"/>
+      <a href="https://github.com/Wassbdr/classify_extract" class="btn btn-secondary" rel="noopener">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/>
         </svg>
-        Lancer la Web App Locale
+        Voir le code source
       </a>
     </div>
 
-    <!-- Live Preview Card -->
+    <p class="cta-note">
+      Windows 64 bits · installeur ~1 Go (modèle de langue et OCR inclus) ·
+      installation sans droits administrateur
+    </p>
+
     <div class="demo-card">
       <div class="demo-header">
         <div class="dot dot-red"></div>
         <div class="dot dot-yellow"></div>
         <div class="dot dot-green"></div>
-        <span style="color: var(--text-muted); font-size: 0.85rem; margin-left: 0.5rem;">Aperçu du Traitement en Direct</span>
+        <span class="demo-caption">Exemple de traitement (compte rendu fictif)</span>
       </div>
       <div class="demo-body">
-        <div class="demo-box" style="text-align: left;">
-          <div style="color: #ef4444; font-weight: 600; margin-bottom: 0.5rem;">📄 Compte Rendu Brut (PDF Extrait)</div>
-          <div style="color: #94a3b8; font-size: 0.8rem;">
-            CHU Saint-Antoine - Dr Jean Dupont<br>
-            Patient: Mme Marie Martin (NIR: 2 78 05 75 123 456 78)<br>
-            Adresse: 14 Rue de la Paix, 75002 Paris<br>
-            Diagnostic: Suivi de maladie rare (Huntington).
+        <div class="demo-box">
+          <div class="demo-box-title demo-in">Compte rendu extrait</div>
+          <div class="demo-text">
+            CENTRE HOSPITALIER DE MELUN<br>
+            Patient : DUPONT Marie — IPP : 08812345<br>
+            Adressée par le docteur bernard Leroy<br>
+            Admission le 15/03/2024<br>
+            Chorée des membres supérieurs, marche ataxique.<br>
+            Majoration de la tétrabénazine à 25 mg.
           </div>
         </div>
 
-        <div class="demo-box" style="text-align: left;">
-          <div style="color: #10b981; font-weight: 600; margin-bottom: 0.5rem;">🛡️ Texte Pseudonymisé (Format Markdown)</div>
-          <div style="color: #e2e8f0; font-size: 0.8rem;">
-            <span class="demo-tag">&lt;HOPITAL&gt;</span> - <span class="demo-tag">&lt;NOM&gt;</span><br>
-            Patient: <span class="demo-tag">&lt;NOM&gt;</span> (NIR: <span class="demo-tag">&lt;NIR&gt;</span>)<br>
-            Adresse: <span class="demo-tag">&lt;ADRESSE&gt;</span>, <span class="demo-tag">&lt;CODE_POSTAL&gt;</span> <span class="demo-tag">&lt;VILLE&gt;</span><br>
-            Diagnostic: Suivi de maladie rare (Huntington).
+        <div class="demo-box">
+          <div class="demo-box-title demo-out">Résultat pseudonymisé</div>
+          <div class="demo-text">
+            <span class="demo-tag">&lt;HOPITAL&gt;</span><br>
+            Patient : <span class="demo-tag">&lt;NOM&gt;</span> — IPP : <span class="demo-tag">&lt;IPP&gt;</span><br>
+            Adressée par le docteur <span class="demo-tag">&lt;NOM&gt;</span><br>
+            Admission le 15/03/2024<br>
+            Chorée des membres supérieurs, marche ataxique.<br>
+            Majoration de la tétrabénazine à 25 mg.
           </div>
         </div>
       </div>
+      <p class="demo-note">
+        Le contenu clinique et la chronologie sont conservés intacts : masquer les dates
+        supprimerait les délais et les durées de séjour.
+      </p>
     </div>
   </section>
 
-  <!-- Features Grid -->
-  <section class="features-section" id="features">
-    <h2 class="section-title">Pourquoi utiliser MedAnonymize AI ?</h2>
+  <section class="features-section" id="fonctionnement">
+    <h2 class="section-title">Comment ça marche</h2>
 
     <div class="grid-3">
       <div class="feature-card">
@@ -101,8 +116,12 @@
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
           </svg>
         </div>
-        <h3>100 % Local & Confidentiel</h3>
-        <p>Aucun envoi vers des API tierces. Toutes les données médicales sont traitées localement sur la mémoire de votre poste de travail.</p>
+        <h3>Tout reste sur votre poste</h3>
+        <p>
+          Le traitement s'exécute dans un service local écoutant sur 127.0.0.1. Aucun
+          appel réseau, aucune API tierce, aucune télémétrie. L'outil fonctionne
+          connexion coupée.
+        </p>
       </div>
 
       <div class="feature-card">
@@ -114,28 +133,143 @@
             <line x1="16" y1="17" x2="8" y2="17"/>
           </svg>
         </div>
-        <h3>Extraction Sémantique Markdown</h3>
-        <p>PyMuPDF4LLM conserve la structure exacte des paragraphes et tableaux médicaux sous forme Markdown optimale pour les LLM.</p>
+        <h3>Le corps du compte rendu, isolé</h3>
+        <p>
+          En-têtes administratifs, pieds de page, pagination et formule de politesse
+          sont écartés. Les sections (motif, examen, conclusion…) sont identifiées
+          séparément. Les PDF scannés passent par l'OCR embarqué.
+        </p>
+      </div>
+
+      <div class="feature-card">
+        <div class="icon-wrapper">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M9 11l3 3L22 4"/>
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+          </svg>
+        </div>
+        <h3>Deux couches de détection</h3>
+        <p>
+          Le modèle eds-pseudo (AP-HP), entraîné sur de vrais comptes rendus français,
+          trouve les noms au fil du texte. Un jeu de règles rattrape les identifiants
+          structurés : IPP, NDA, NIR, RPPS, IBAN, coordonnées.
+        </p>
+      </div>
+
+      <div class="feature-card">
+        <div class="icon-wrapper">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 20h9"/>
+            <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>
+          </svg>
+        </div>
+        <h3>Reprise manuelle</h3>
+        <p>
+          Un mode « extraction seule » désactive l'anonymisation automatique : vous
+          posez les balises vous-même, par glisser-déposer sur le texte. Utile quand
+          la détection automatique se trompe.
+        </p>
       </div>
 
       <div class="feature-card">
         <div class="icon-wrapper">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="12" cy="12" r="10"/>
-            <path d="M12 16v-4"/>
-            <path d="M12 8h.01"/>
+            <polyline points="12 6 12 12 16 14"/>
           </svg>
         </div>
-        <h3>Framework EDS-NLP Spécialisé</h3>
-        <p>Détection précise des entités identifiantes (Noms, Dates, NIR, Hôpitaux, Téléphones, Emails, Adresses) avec zéro biais pour le modèle cible.</p>
+        <h3>Dates : trois politiques</h3>
+        <p>
+          Conserver (aucun biais), décaler d'un offset constant par document (les
+          intervalles restent exacts), ou masquer. Masquer détruit la chronologie —
+          c'est un choix analytique, pas un réglage anodin.
+        </p>
+      </div>
+
+      <div class="feature-card">
+        <div class="icon-wrapper">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 6h18M7 12h10M10 18h4"/>
+          </svg>
+        </div>
+        <h3>Généraliser plutôt qu'effacer</h3>
+        <p>
+          Code postal → département, établissement → type (CHU, clinique), âge au-delà
+          de 89 ans → « 90+ », date de naissance → année. On casse la
+          ré-identification sans perdre l'information exploitable.
+        </p>
       </div>
     </div>
   </section>
 
-  <!-- Footer -->
-  <footer>
-    <p>MedAnonymize AI &copy; 2026 - Outil d'extraction et de pseudonymisation de données de santé pour maladies rares.</p>
-  </footer>
+  <section class="features-section" id="detection">
+    <h2 class="section-title">Ce qui est détecté</h2>
+    <div class="tag-cloud">
+      <span class="demo-tag">&lt;NOM&gt;</span>
+      <span class="demo-tag">&lt;DATE_NAISSANCE&gt;</span>
+      <span class="demo-tag">&lt;NIR&gt;</span>
+      <span class="demo-tag">&lt;IPP&gt;</span>
+      <span class="demo-tag">&lt;NDA&gt;</span>
+      <span class="demo-tag">&lt;ID_PRO&gt;</span>
+      <span class="demo-tag">&lt;HOPITAL&gt;</span>
+      <span class="demo-tag">&lt;ADRESSE&gt;</span>
+      <span class="demo-tag">&lt;VILLE&gt;</span>
+      <span class="demo-tag">&lt;CODE_POSTAL&gt;</span>
+      <span class="demo-tag">&lt;TELEPHONE&gt;</span>
+      <span class="demo-tag">&lt;EMAIL&gt;</span>
+      <span class="demo-tag">&lt;URL&gt;</span>
+      <span class="demo-tag">&lt;IBAN&gt;</span>
+      <span class="demo-tag">&lt;ID_ASSURANCE&gt;</span>
+      <span class="demo-tag">&lt;IMMATRICULATION&gt;</span>
+      <span class="demo-tag">&lt;CHAMBRE&gt;</span>
+      <span class="demo-tag">&lt;PROFESSION&gt;</span>
+      <span class="demo-tag">&lt;AGE&gt;</span>
+      <span class="demo-tag">&lt;DATE&gt;</span>
+    </div>
+    <p class="section-note">
+      Rappel mesuré : <strong>100 %</strong> sur un corpus annoté de 20 comptes rendus
+      synthétiques, sans destruction de contenu clinique. Ce chiffre sert à détecter
+      les régressions, pas à certifier un résultat sur vos propres documents.
+    </p>
+  </section>
+
+  <section class="features-section" id="limites">
+    <h2 class="section-title">Ce que l'outil ne fait pas</h2>
+    <div class="limits-card">
+      <ul class="limits-list">
+        <li>
+          <strong>Ce n'est pas de l'anonymisation au sens du RGPD</strong>, mais de la
+          pseudonymisation : les données traitées restent des données personnelles, et
+          le règlement continue de s'appliquer. La qualification relève de votre DPO.
+        </li>
+        <li>
+          <strong>Le PDF d'origine n'est pas modifié.</strong> Ses métadonnées (auteur,
+          titre) contiennent souvent un nom : l'outil vous le signale, mais le fichier
+          source reste à protéger.
+        </li>
+        <li>
+          <strong>Une pathologie rare peut identifier à elle seule</strong> en
+          croisement avec une zone géographique. Aucune règle ne peut détecter ce
+          risque : il relève de votre analyse d'impact.
+        </li>
+        <li>
+          <strong>Aucun outil automatique n'atteint 100 % sur des documents réels.</strong>
+          Une relecture humaine reste nécessaire avant toute diffusion. Le mode manuel
+          est là pour ça.
+        </li>
+      </ul>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <p>
+    MedAnonymize — outil libre d'aide à la pseudonymisation de données de santé.
+    Modèle <a href="https://huggingface.co/AP-HP/eds-pseudo-public" rel="noopener">eds-pseudo</a>
+    (AP-HP, BSD-3-Clause) et <a href="https://github.com/aphp/edsnlp" rel="noopener">EDS-NLP</a>.
+  </p>
+</footer>
 
 </body>
 </html>

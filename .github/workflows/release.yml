@@ -1,50 +1,190 @@
-name: Build and Release Windows Executable
+name: Tests and Windows Release
 
 on:
   push:
     tags:
       - 'v*'
+    branches:
+      - master
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  build-windows:
-    runs-on: windows-latest
-    permissions:
-      contents: write
-
+  # Les tests tournent sans le modèle : ils mesurent le filet de règles, qui doit
+  # rester à 100 % de rappel sur le corpus annoté.
+  test:
+    runs-on: ubuntu-latest
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pymupdf pymupdf4llm fastapi uvicorn python-multipart pytest httpx
+          pip install spacy
+
+      - name: Run tests
+        env:
+          MEDANONYMIZE_SKIP_MODEL: '1'
+        run: pytest -q
+
+      - name: Recall metrics
+        env:
+          MEDANONYMIZE_SKIP_MODEL: '1'
+        run: python scripts/eval.py
+
+  build-windows:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
-      - name: Install Dependencies
+      - name: Install PyTorch (CPU build)
+        # Impératif : le wheel CUDA par défaut pèse ~2,5 Go et ferait exploser le
+        # binaire pour aucun gain — l'inférence tourne sur CPU.
+        run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Install dependencies
         run: |
           python -m pip install --upgrade pip setuptools wheel
-          pip install pymupdf4llm edsnlp spacy fastapi uvicorn python-multipart pyinstaller
+          pip install -r requirements.txt
+          pip install pyinstaller huggingface_hub
 
-      - name: Build Standalone Windows Executable
-        run: |
-          pyinstaller --onefile --name MedAnonymize-Setup --add-data "static;static" --collect-all edsnlp --collect-all pymupdf4llm --collect-all spacy app.py
-
-      - name: Verify Executable Built
+      - name: Download pseudonymisation model
+        # Le modèle AP-HP est sous licence BSD-3-Clause mais son accès HuggingFace est
+        # protégé : le secret HF_TOKEN est requis. Sans lui, l'outil installé ne
+        # fonctionnerait pas hors ligne.
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
         shell: bash
         run: |
-          if [ ! -f "dist/MedAnonymize-Setup.exe" ]; then
-            echo "ERROR: Executable not found in dist/"
+          if [ -z "$HF_TOKEN" ]; then
+            echo "::error::Secret HF_TOKEN absent. Acceptez les conditions sur"
+            echo "::error::https://huggingface.co/AP-HP/eds-pseudo-public puis créez le secret."
             exit 1
           fi
-          echo "Build successful: dist/MedAnonymize-Setup.exe generated."
+          mkdir -p build/models
+          hf download AP-HP/eds-pseudo-public --local-dir build/models/eds-pseudo
+          test -n "$(ls -A build/models/eds-pseudo)" || { echo "::error::modèle vide"; exit 1; }
 
-      - name: Publish Release via GitHub CLI
+      - name: Install and stage Tesseract
         shell: bash
         run: |
-          gh release create "${{ github.ref_name }}" "dist/MedAnonymize-Setup.exe" --title "MedAnonymize AI ${{ github.ref_name }}" --notes "Exécutable autonome Windows MedAnonymize AI."
+          choco install -y tesseract --params "/InstallDir:C:\Tesseract"
+          # Le dossier entier est copié : Tesseract est appelé en sous-processus,
+          # regrouper l'exécutable et ses DLL est plus fiable que de les lister.
+          mkdir -p build
+          cp -r "/c/Program Files/Tesseract-OCR" build/tesseract 2>/dev/null \
+            || cp -r "/c/Tesseract" build/tesseract
+          ls build/tesseract/tesseract.exe
+
+      - name: Add French language data
+        shell: bash
+        run: |
+          curl -fsSL -o build/tesseract/tessdata/fra.traineddata \
+            https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/fra.traineddata
+          test -s build/tesseract/tessdata/fra.traineddata
+
+      - name: Third-party licence notice
+        shell: bash
+        run: |
+          cat > LICENSE-THIRD-PARTY.txt <<'EOF'
+          MedAnonymize embarque des composants tiers :
+
+          - Modèle eds-pseudo-public (AP-HP), licence BSD-3-Clause
+            https://huggingface.co/AP-HP/eds-pseudo-public
+          - EDS-NLP (AP-HP), licence BSD-3-Clause
+          - Tesseract OCR, licence Apache 2.0
+          - PyMuPDF, licence AGPL-3.0
+          - PyTorch, licence BSD-3-Clause
+
+          MedAnonymize est un outil d'AIDE a la pseudonymisation. Il ne garantit pas
+          l'anonymat au sens du RGPD. Une relecture humaine reste necessaire avant
+          toute diffusion d'un document traite.
+          EOF
+
+      - name: Build with PyInstaller
+        run: pyinstaller --noconfirm --clean MedAnonymize.spec
+
+      - name: Smoke test the built application
+        # Ne jamais publier un binaire dont le modèle ou l'OCR est cassé : cette
+        # étape traite un CR de synthèse et vérifie les balises attendues.
+        shell: bash
+        run: |
+          python - <<'PY'
+          import pymupdf
+          doc = pymupdf.open()
+          page = doc.new_page()
+          page.insert_textbox(
+              pymupdf.Rect(50, 50, 545, 780),
+              "CENTRE HOSPITALIER DE MELUN\n"
+              "Patient: DUPONT Marie\n"
+              "IPP: 08812345\n"
+              "Motif de consultation:\n"
+              "Suivi de maladie de Huntington, choree des membres superieurs.\n",
+              fontname="helv",
+              fontsize=10,
+          )
+          doc.save("smoke.pdf")
+          PY
+
+          ./dist/MedAnonymize/MedAnonymize.exe --smoke smoke.pdf > smoke_out.txt 2>&1 || true
+          cat smoke_out.txt
+
+          grep -q "<NOM>" smoke_out.txt || { echo "::error::nom non masque"; exit 1; }
+          grep -q "<IPP>" smoke_out.txt || { echo "::error::IPP non masque"; exit 1; }
+          grep -q "Huntington" smoke_out.txt || { echo "::error::contenu clinique detruit"; exit 1; }
+          echo "Smoke test OK"
+
+      - name: Build installer
+        env:
+          MEDANONYMIZE_VERSION: ${{ github.ref_name }}
+        run: |
+          choco install -y innosetup
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss
+
+      - name: Check installer size
+        shell: bash
+        run: |
+          size=$(stat -c%s installer/MedAnonymize-Setup.exe)
+          echo "Installeur : $((size / 1024 / 1024)) Mo"
+          # GitHub Releases refuse les fichiers de plus de 2 Go.
+          if [ "$size" -gt 2100000000 ]; then
+            echo "::error::installeur trop volumineux pour une GitHub Release"
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MedAnonymize-Setup
+          path: installer/MedAnonymize-Setup.exe
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ github.ref_name }}" \
+            "installer/MedAnonymize-Setup.exe" \
+            --title "MedAnonymize ${{ github.ref_name }}" \
+            --notes "Outil local de pseudonymisation de comptes rendus médicaux.
+
+          Modèle eds-pseudo (AP-HP) et OCR Tesseract embarqués : aucun téléchargement,
+          aucune connexion réseau requise.
+
+          MedAnonymize est une aide à la pseudonymisation, pas une garantie d'anonymat
+          au sens du RGPD. Une relecture humaine reste nécessaire."
