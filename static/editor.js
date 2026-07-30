@@ -23,6 +23,33 @@ const state = {
 };
 
 const $ = (id) => document.getElementById(id);
+const editor = $('editor');
+
+/*
+ * Les balises sont du texte littéral (« <NOM> ») et non des éléments : sans
+ * surlignage, impossible de repérer d'un coup d'œil ce qui a été masqué dans un
+ * compte rendu de plusieurs milliers de caractères.
+ *
+ * On rend donc le contenu en HTML avec les balises entourées de <mark>, tout en
+ * lisant toujours le texte via `textContent` — qui restitue exactement la chaîne
+ * d'origine, y compris si l'utilisateur a édité librement.
+ */
+const TAG_PATTERN = /&lt;[A-Z_]{2,24}&gt;/g;
+
+function escapeHtml(text) {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function setEditorText(text) {
+  editor.innerHTML = escapeHtml(text).replace(TAG_PATTERN, (tag) => `<mark>${tag}</mark>`);
+}
+
+function getEditorText() {
+  return editor.textContent;
+}
 
 /* ------------------------------------------------------------------ Mode */
 
@@ -125,11 +152,11 @@ function render(payload) {
   state.history = [];
   $('undo-btn').disabled = true;
 
-  $('editor').textContent = payload.anonymized_markdown;
+  setEditorText(payload.anonymized_markdown);
   $('pane-title').textContent = payload.anonymized_mode
     ? 'Texte pseudonymisé'
     : 'Texte extrait — non anonymisé';
-  $('editor').classList.toggle('is-raw', !payload.anonymized_mode);
+  editor.classList.toggle('is-raw', !payload.anonymized_mode);
 
   $('stat-total').textContent = payload.total_phi;
   $('stat-total-label').textContent = payload.anonymized_mode
@@ -201,8 +228,6 @@ function renderTagPalette() {
   });
 }
 
-const editor = $('editor');
-
 editor.addEventListener('dragover', (event) => {
   event.preventDefault();
   event.dataTransfer.dropEffect = 'copy';
@@ -270,6 +295,8 @@ function applyTag(tag) {
   range.deleteContents();
   range.insertNode(document.createTextNode(tag));
   selection.removeAllRanges();
+  // Re-rendu pour surligner la balise qui vient d'être posée.
+  setEditorText(getEditorText());
 
   // Le remplacement manuel invalide les offsets serveur : on retire l'entité
   // correspondante de la liste plutôt que d'afficher des positions fausses.
@@ -278,7 +305,7 @@ function applyTag(tag) {
 }
 
 function pushHistory() {
-  state.history.push(editor.textContent);
+  state.history.push(getEditorText());
   if (state.history.length > 50) state.history.shift();
   $('undo-btn').disabled = false;
 }
@@ -286,7 +313,7 @@ function pushHistory() {
 $('undo-btn').addEventListener('click', () => {
   const previous = state.history.pop();
   if (previous === undefined) return;
-  editor.textContent = previous;
+  setEditorText(previous);
   $('undo-btn').disabled = state.history.length === 0;
   refreshEntityStatus();
 });
@@ -352,7 +379,7 @@ function renderEntities() {
 }
 
 function replaceFirst(needle, tag) {
-  const current = editor.textContent;
+  const current = getEditorText();
   const position = current.indexOf(needle);
   if (position === -1) {
     flashHint('Ce fragment a déjà été modifié.');
@@ -360,13 +387,12 @@ function replaceFirst(needle, tag) {
     return;
   }
   pushHistory();
-  editor.textContent =
-    current.slice(0, position) + tag + current.slice(position + needle.length);
+  setEditorText(current.slice(0, position) + tag + current.slice(position + needle.length));
   refreshEntityStatus();
 }
 
 function refreshEntityStatus() {
-  const current = editor.textContent;
+  const current = getEditorText();
   document.querySelectorAll('.entity-item').forEach((item) => {
     const entity = state.detected[Number(item.dataset.index)];
     const remaining = entity && current.includes(entity.text);
@@ -382,14 +408,14 @@ function refreshEntityStatus() {
 /* --------------------------------------------------------------- Export */
 
 $('copy-btn').addEventListener('click', async () => {
-  await navigator.clipboard.writeText(editor.textContent);
+  await navigator.clipboard.writeText(getEditorText());
   const button = $('copy-btn');
   button.textContent = 'Copié';
   setTimeout(() => { button.textContent = 'Copier'; }, 1500);
 });
 
 $('download-btn').addEventListener('click', () => {
-  const blob = new Blob([editor.textContent], { type: 'text/markdown;charset=utf-8' });
+  const blob = new Blob([getEditorText()], { type: 'text/markdown;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
