@@ -1,0 +1,11 @@
+# Vercel Ignore Rules
+.venv/
+dist/
+build/
+data/
+output/
+*.pdf
+*.exe
+*.spec
+build_exe.py
+pipeline.py.tmp
