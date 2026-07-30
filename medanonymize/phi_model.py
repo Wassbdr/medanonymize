@@ -83,6 +83,38 @@ def resolve_model_source() -> str:
     return MODEL_ID
 
 
+def _prepare_local_model(path: Path) -> str:
+    """
+    Rendre un modèle téléchargé chargeable, et retourner le chemin à passer à edsnlp.
+
+    Le dépôt publié n'est pas un simple dossier de poids : sa configuration référence
+    des fabriques `eds_pseudo.*` définies par du code Python livré avec le modèle et
+    déclarées par points d'entrée dans son `dist-info`. Charger `artifacts/` sans
+    avoir rendu ce dossier visible échoue sur
+    `Can't find 'eds_pseudo.simple_rules' in registry`.
+
+    Ajouter la racine du dépôt au `sys.path` résout les deux à la fois : le paquet
+    devient importable, et `importlib.metadata` découvre ses points d'entrée.
+    C'est ce que fait `edsnlp.load("AP-HP/eds-pseudo-public")` en coulisses, et qu'il
+    faut reproduire pour un modèle embarqué.
+    """
+    artifacts = path / "artifacts"
+    if (artifacts / "config.cfg").is_file():
+        racine = str(path.resolve())
+        if racine not in sys.path:
+            sys.path.insert(0, racine)
+            logger.debug("Dépôt du modèle ajouté au sys.path : %s", racine)
+        return str(artifacts)
+
+    if (path / "config.cfg").is_file():
+        return str(path)
+
+    raise ModelUnavailableError(
+        f"Aucune configuration de modèle dans « {path} » : ni « config.cfg » ni "
+        "« artifacts/config.cfg ». Le téléchargement est probablement incomplet."
+    )
+
+
 def load_model(source: str | None = None, *, cache: bool = True):
     """
     Charger le modèle eds-pseudo.
@@ -97,6 +129,8 @@ def load_model(source: str | None = None, *, cache: bool = True):
 
     src = source or resolve_model_source()
     offline = src != MODEL_ID
+    if offline:
+        src = _prepare_local_model(Path(src))
     logger.info("Chargement du modèle de pseudonymisation (%s)", "embarqué" if offline else "distant")
 
     try:
