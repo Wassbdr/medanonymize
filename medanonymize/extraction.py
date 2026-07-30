@@ -162,6 +162,20 @@ RE_CONTENU_CLINIQUE = re.compile(
 )
 
 
+RE_VOYELLE = re.compile(r"[aeiouyàâäéèêëîïôöùûüAEIOUYÀÂÄÉÈÊËÎÏÔÖÙÛÜ]")
+
+#: Attaques consonantiques valides en francais. Toute autre paire de consonnes en
+#: debut de mot signe une reconnaissance erronee.
+_ATTAQUES_VALIDES = (
+    "bl br ch cl cr dr fl fr gl gn gr kh kl kr ph pl pn pr ps pt sc sf sk sl sm sn "
+    "sp sq st sv th tr ts tz vl vr wh wr xh"
+).split()
+RE_ATTAQUE_IMPOSSIBLE = re.compile(
+    r"^(?!(?:" + "|".join(_ATTAQUES_VALIDES) + r"))[b-df-hj-np-tv-xz]{2}",
+    re.IGNORECASE,
+)
+
+
 def _est_bruit_ocr(ligne: str) -> bool:
     """
     Une ligne est-elle du charabia produit par l'OCR d'un logo ou d'une marge ?
@@ -172,7 +186,7 @@ def _est_bruit_ocr(ligne: str) -> bool:
     marqueur clinique.
     """
     jetons = ligne.split()
-    if len(jetons) < 4 or RE_CONTENU_CLINIQUE.search(ligne):
+    if not jetons or RE_CONTENU_CLINIQUE.search(ligne):
         return False
 
     def implausible(jeton: str) -> bool:
@@ -181,8 +195,19 @@ def _est_bruit_ocr(ligne: str) -> bool:
             return True
         if len(mot) <= 2 and not mot.isdigit():
             return True
+        if not mot.isalpha():
+            return False
         # Un mot francais de plus de deux lettres comporte une voyelle.
-        return mot.isalpha() and not re.search(r"[aeiouyàâäéèêëîïôöùûüAEIOUYÀÂÄÉÈÊËÎÏÔÖÙÛÜ]", mot)
+        if not RE_VOYELLE.search(mot):
+            return True
+        # « Hneninse », « Lriimiun » : ces attaques n'existent pas en francais.
+        # Le test sur les voyelles seul ne les voit pas.
+        return bool(RE_ATTAQUE_IMPOSSIBLE.match(mot))
+
+    # Ligne tres courte : on n'ecarte que si elle ne contient AUCUN mot plausible.
+    # « bilatéral » seul sur sa ligne est du contenu ; « Ï » ou « — qu » non.
+    if len(jetons) <= 2:
+        return not any(not implausible(j) for j in jetons)
 
     return sum(implausible(j) for j in jetons) / len(jetons) >= 0.5
 
@@ -198,13 +223,19 @@ MARGE_COLONNE = 14
 #: On ne corrige QUE l'unite, jamais la valeur. Reparer « X130 » en « 4130 »
 #: reviendrait a inventer une donnee biologique, ce qui serait bien plus grave qu'une
 #: unite illisible.
+#: `\b` ne suffit pas apres « /1 » ou « /e » : on borne explicitement sur une
+#: ponctuation, une espace ou une fin de chaine.
+_FIN_UNITE = r"(?=[\s.,;:)\]]|$)"
+
 _UNITES_OCR = [
-    (re.compile(r"(?<=\d)(\s*)(?:U[IJl]|Ul)\s*/\s*[IlL1i]\b"), r"\1UI/l"),
-    (re.compile(r"(?<=\d)(\s*)([mµugn]?g)\s*/\s*[IL1i]\b"), r"\1\2/l"),
-    (re.compile(r"(?<=\d)(\s*)G\s*/\s*[IL1i]\b"), r"\1G/l"),
-    (re.compile(r"(?<=\d)(\s*)u(mol\s*/\s*[lIL1i])\b"), r"\1µ\2"),
-    (re.compile(r"(?<=\d)(\s*)ug\s*/\s*[lIL1i]\b"), r"\1µg/l"),
-    (re.compile(r"(?<=\d)(\s*)(m?mol)\s*/\s*[IL1i]\b"), r"\1\2/l"),
+    (re.compile(rf"(?<=\d)(\s*)(?:U[IJl]|Ul)\s*/\s*[IlL1i]{_FIN_UNITE}"), r"\1UI/l"),
+    (re.compile(rf"(?<=\d)(\s*)u\s*mol\s*/\s*[lIL1i]{_FIN_UNITE}"), r"\1µmol/l"),
+    (re.compile(rf"(?<=\d)(\s*)µ\s*mol\s*/\s*[IL1i]{_FIN_UNITE}"), r"\1µmol/l"),
+    (re.compile(rf"(?<=\d)(\s*)[uµ]\s*g\s*/\s*[lIL1ie]{_FIN_UNITE}"), r"\1µg/l"),
+    (re.compile(rf"(?<=\d)(\s*)(m?mol)\s*/\s*[IL1i]{_FIN_UNITE}"), r"\1\2/l"),
+    (re.compile(rf"(?<=\d)(\s*)([mn]?g)\s*/\s*[IL1i]{_FIN_UNITE}"), r"\1\2/l"),
+    # « 16,12 G/l » lu « 16,12 GA » : le slash lui-meme a disparu.
+    (re.compile(rf"(?<=\d)(\s*)G\s*(?:/\s*[IL1i]|A){_FIN_UNITE}"), r"\1G/l"),
 ]
 
 
