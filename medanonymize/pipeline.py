@@ -190,13 +190,58 @@ def build_nlp_pipeline(*, require_model: bool = True):
     return load_model()
 
 
-def find_all_phi(text: str, nlp=None) -> list[PhiSpan]:
+#: Longueur minimale d'un nom pour etre propage : en deca, le risque de collision
+#: avec un mot courant devient superieur au gain.
+MIN_LONGUEUR_PROPAGATION = 4
+
+
+def propager_noms(text: str, spans: list[PhiSpan]) -> list[PhiSpan]:
+    """
+    Masquer toutes les occurrences d'un nom deja identifie ailleurs.
+
+    Un modele de reconnaissance juge chaque occurrence dans son contexte local, et
+    peut donc manquer un nom qu'il a pourtant reconnu trois lignes plus haut. Mesure
+    sur un courrier reel : « Melanie » etait detecte 12 fois sur 13.
+
+    Or l'identite d'un mot ne depend pas de son contexte : s'il designe une personne
+    une fois, il la designe partout dans le meme document. La propagation est donc
+    fondee, et elle ne peut que masquer davantage — jamais reveler.
+
+    Deux gardes contre les collisions avec le vocabulaire courant (« Rose »,
+    « Olivier », « Pierre ») : longueur minimale, et comparaison sensible a la casse,
+    qui exige la capitale initiale de l'occurrence propagee.
+    """
+    noms = {
+        text[span.start : span.end]
+        for span in spans
+        if span.label in ("NOM", "PRENOM")
+    }
+    candidats = {
+        nom
+        for nom in noms
+        if len(nom) >= MIN_LONGUEUR_PROPAGATION and nom[:1].isupper() and nom.isalpha()
+    }
+    if not candidats:
+        return spans
+
+    ajoutes = list(spans)
+    for nom in candidats:
+        for occurrence in re.finditer(rf"\b{re.escape(nom)}\b", text):
+            ajoutes.append(
+                PhiSpan(occurrence.start(), occurrence.end(), "NOM", source="propagation")
+            )
+    return ajoutes
+
+
+def find_all_phi(text: str, nlp=None, *, propager: bool = True) -> list[PhiSpan]:
     """Réunir les empans du modèle et des règles."""
     spans = find_phi(text)
     if nlp is not None:
         from medanonymize.phi_model import find_phi_model
 
         spans += find_phi_model(text, nlp)
+    if propager:
+        spans = propager_noms(text, merge_spans(spans))
     return merge_spans(spans)
 
 
