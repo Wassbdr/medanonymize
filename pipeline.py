@@ -35,31 +35,39 @@ def build_nlp_pipeline():
     # Base pipeline EDS-NLP (spécialisé pour le domaine médical francophone)
     nlp = edsnlp.blank("eds")
 
-    # 1. Segmentation en phrases (nécessaire pour certains composants d'EDS-NLP)
+    # 1. Segmentation en phrases (nécessaire pour EDS-NLP)
     nlp.add_pipe("eds.sentences")
 
     # 2. Détection automatique des dates
     nlp.add_pipe("eds.dates")
 
-    # 3. Détection des numéros de téléphone
-    nlp.add_pipe("eds.telephone_numbers")
-
-    # 4. Détection des adresses e-mail
-    nlp.add_pipe("eds.emails")
-
-    # 5. Détection des adresses postales
-    nlp.add_pipe("eds.addresses")
-
-    # 6. Composant personnalisé basé sur des règles / regex pour les entités spécifiques :
-    #    - NIR (Sécurité Sociale) : 13 ou 15 chiffres avec structure type (1/2 YY MM DD ...)
-    #    - Code Postal : 5 chiffres isolés
-    #    - Hôpitaux / Structures de santé : motifs type CHU, CHR, Hôpital, Clinique, etc.
+    # 3. Composant personnalisé basé sur des règles / regex pour l'ensemble des PHI :
+    #    - Téléphones & Emails
+    #    - NIR (Sécurité Sociale)
+    #    - Codes Postaux & Adresses
+    #    - Hôpitaux / Etablissements de santé
     #    - Noms / Prénoms (règles et mots-clés médicaux préfixes)
     
     @edsnlp.registry.factory("custom_phi_rules")
     def create_custom_phi_rules(nlp, name):
         def custom_phi_component(doc):
             spans = list(doc.ents)
+
+            # Regex pour numéros de téléphone (ex: 01 42 68 99 00, 0612345678, +33 1 42 ...)
+            phone_pattern = re.compile(r"\b(?:(?:\+33\s?|0)[1-9](?:[\s.\-]?\d{2}){4})\b")
+            for match in phone_pattern.finditer(doc.text):
+                start_char, end_char = match.span()
+                span = doc.char_span(start_char, end_char, label="TELEPHONE", alignment_mode="expand")
+                if span:
+                    spans.append(span)
+
+            # Regex pour adresses email
+            email_pattern = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
+            for match in email_pattern.finditer(doc.text):
+                start_char, end_char = match.span()
+                span = doc.char_span(start_char, end_char, label="EMAIL", alignment_mode="expand")
+                if span:
+                    spans.append(span)
 
             # Regex pour Numéro de Sécurité Sociale (NIR) : 13 chiffres + clé optionnelle 2 chiffres
             nir_pattern = re.compile(r"\b[12]\s?\d{2}\s?(?:0[1-9]|1[0-2])\s?\d{2,3}\s?\d{3}\s?\d{3}(?:\s?\d{2})?\b")
@@ -74,6 +82,16 @@ def build_nlp_pipeline():
             for match in cp_pattern.finditer(doc.text):
                 start_char, end_char = match.span()
                 span = doc.char_span(start_char, end_char, label="CODE_POSTAL", alignment_mode="expand")
+                if span:
+                    spans.append(span)
+
+            # Regex pour Adresses (ex: 14 Rue de la Paix)
+            address_pattern = re.compile(
+                r"\b\d{1,4}\s+(?:Rue|Avenue|Boulevard|Bd|Av|Impasse|Place|Allée|Chemin)\s+[A-ZÀ-Ÿa-zà-ÿ\s\-']+\b"
+            )
+            for match in address_pattern.finditer(doc.text):
+                start_char, end_char = match.span()
+                span = doc.char_span(start_char, end_char, label="ADRESSE", alignment_mode="expand")
                 if span:
                     spans.append(span)
 
@@ -99,7 +117,8 @@ def build_nlp_pipeline():
                     spans.append(span)
 
             # Filtrage des superpositions de spans
-            doc.ents = edsnlp.pipelines.core.matcher.filter_spans(spans)
+            from spacy.util import filter_spans
+            doc.ents = filter_spans(spans)
             return doc
 
         return custom_phi_component
