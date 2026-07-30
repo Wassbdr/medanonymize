@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MedAnonymize AI - Traitement de Documents Médicaux</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🛡️</text></svg>">
+</head>
+<body>
+
+  <!-- Header -->
+  <header>
+    <div class="header-container">
+      <div class="logo">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <path d="m9 12 2 2 4-4"/>
+        </svg>
+        MedAnonymize AI
+      </div>
+      <div class="badge-local">100% Local & Sécurisé (Zero-Cloud)</div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main>
+
+    <!-- Zone de dépôt PDF -->
+    <div class="upload-card" id="drop-zone">
+      <div class="upload-icon">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <path d="M12 18v-6"/>
+          <path d="m9 15 3-3 3 3"/>
+        </svg>
+      </div>
+      <h2 class="upload-title">Glissez-déposez un Compte Rendu Médical (PDF)</h2>
+      <p class="upload-sub">ou cliquez ici pour sélectionner un fichier natif PDF</p>
+      <input type="file" id="file-input" accept=".pdf">
+    </div>
+
+    <!-- Indicateur de Chargement -->
+    <div id="loader" class="stats-bar hidden" style="justify-content: center; gap: 1rem;">
+      <div class="spinner"></div>
+      <span>Extraction PyMuPDF & Pseudonymisation EDS-NLP en cours...</span>
+    </div>
+
+    <!-- Barre de Statistiques (Masquée par défaut) -->
+    <div id="stats-bar" class="stats-bar hidden">
+      <div class="stat-item">
+        <div class="stat-value" id="stat-total">0</div>
+        <div class="stat-label">Entités PHI Masquées</div>
+      </div>
+      <div class="stat-chips" id="stat-chips"></div>
+    </div>
+
+    <!-- Panneaux de Résultat Côtes à Côte -->
+    <div id="results-container" class="results-grid hidden">
+      
+      <!-- Panneau Gauche : Markdown Brut -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">
+            📄 Extraction Brut (Markdown)
+          </span>
+          <button class="btn" onclick="copyText('raw-content')">Copier</button>
+        </div>
+        <div class="panel-content" id="raw-content"></div>
+      </div>
+
+      <!-- Panneau Droit : Markdown Anonymisé -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">
+            🛡️ Texte Pseudonymisé (Prêt IA / Maladies Rares)
+          </span>
+          <div>
+            <button class="btn" onclick="copyText('anonymized-content')">Copier</button>
+            <button class="btn btn-primary" onclick="downloadMarkdown()">Télécharger .md</button>
+          </div>
+        </div>
+        <div class="panel-content" id="anonymized-content"></div>
+      </div>
+
+    </div>
+
+  </main>
+
+  <script>
+    const dropZone = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('file-input');
+    const loader = document.getElementById('loader');
+    const statsBar = document.getElementById('stats-bar');
+    const resultsContainer = document.getElementById('results-container');
+    const rawContent = document.getElementById('raw-content');
+    const anonymizedContent = document.getElementById('anonymized-content');
+    const statTotal = document.getElementById('stat-total');
+    const statChips = document.getElementById('stat-chips');
+
+    let currentAnonymizedText = "";
+    let currentFileName = "resultat_anonymise.md";
+
+    // Gestion du clic et Drag & Drop
+    dropZone.addEventListener('click', () => fileInput.click());
+
+    ['dragenter', 'dragover'].forEach(eventName => {
+      dropZone.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        dropZone.classList.add('dragover');
+      }, false);
+    });
+
+    ['dragleave', 'drop'].forEach(eventName => {
+      dropZone.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('dragover');
+      }, false);
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+      const dt = e.dataTransfer;
+      const files = dt.files;
+      if (files.length > 0 && files[0].type === "application/pdf") {
+        processFile(files[0]);
+      }
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      if (fileInput.files.length > 0) {
+        processFile(fileInput.files[0]);
+      }
+    });
+
+    async function processFile(file) {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      loader.classList.remove('hidden');
+      statsBar.classList.add('hidden');
+      resultsContainer.classList.add('hidden');
+
+      try {
+        const response = await fetch('/api/anonymize', {
+          method: 'POST',
+          body: formData
+        });
+
+        if (!response.ok) {
+          const err = await response.json();
+          alert("Erreur: " + (err.detail || "Traitement échoué"));
+          return;
+        }
+
+        const data = await response.json();
+        displayResults(data);
+
+      } catch (err) {
+        alert("Erreur réseau ou serveur : " + err.message);
+      } finally {
+        loader.classList.add('hidden');
+      }
+    }
+
+    function displayResults(data) {
+      currentAnonymizedText = data.anonymized_markdown;
+      currentFileName = data.filename.replace('.pdf', '_anonymized.md');
+
+      rawContent.textContent = data.raw_markdown;
+
+      // Coloration des balises PHI dans l'affichage
+      const highlightedText = escapeHtml(data.anonymized_markdown)
+        .replace(/&lt;(NOM|DATE|NIR|HOPITAL|ADRESSE|VILLE|CODE_POSTAL|TELEPHONE|EMAIL)&gt;/g, 
+                 '<span class="phi-tag">&lt;$1&gt;</span>');
+      
+      anonymizedContent.innerHTML = highlightedText;
+
+      // Stats
+      statTotal.textContent = data.total_phi;
+      statChips.innerHTML = "";
+      for (const [tag, count] of Object.entries(data.stats)) {
+        const chip = document.createElement('div');
+        chip.className = 'chip';
+        chip.innerHTML = `${tag} : <strong>${count}</strong>`;
+        statChips.appendChild(chip);
+      }
+
+      statsBar.classList.remove('hidden');
+      resultsContainer.classList.remove('hidden');
+    }
+
+    function escapeHtml(text) {
+      return text
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function copyText(elementId) {
+      const text = elementId === 'anonymized-content' ? currentAnonymizedText : rawContent.textContent;
+      navigator.clipboard.writeText(text).then(() => {
+        alert("Contenu copié dans le presse-papier !");
+      });
+    }
+
+    function downloadMarkdown() {
+      const blob = new Blob([currentAnonymizedText], { type: 'text/markdown;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.setAttribute('href', url);
+      link.setAttribute('download', currentFileName);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+  </script>
+</body>
+</html>
