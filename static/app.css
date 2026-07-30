@@ -461,3 +461,13 @@ main {
   flex-direction: column;
   min-width: 0;
 }
+
+/* Passage probablement mal reconnu : signale, jamais corrige automatiquement.
+   Teinte d'alerte distincte des balises PHI, qui sont, elles, un resultat voulu. */
+.editor-surface mark.suspect {
+  background: var(--warn-soft);
+  border: 1px solid var(--warn-border);
+  border-bottom: 2px solid var(--warn);
+  color: var(--warn);
+  cursor: help;
+}

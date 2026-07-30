@@ -381,6 +381,11 @@ def process_pdf_detailed(
             "annotations": result.annotations,
             "anonymized_mode": False,
             "discarded_phi": 0,
+            "suspicions": [
+                {"start": x.start, "end": x.end, "texte": x.texte,
+                 "genre": x.genre, "raison": x.raison}
+                for x in result.suspicions
+            ],
         }
 
     anonymized = treat(source)
@@ -412,6 +417,11 @@ def process_pdf_detailed(
         # doit savoir que le PDF d'origine reste porteur d'identifiants.
         "metadata_phi": result.metadata_phi,
         "annotations": result.annotations,
+        "suspicions": [
+            {"start": x.start, "end": x.end, "texte": x.texte,
+             "genre": x.genre, "raison": x.raison}
+            for x in result.suspicions
+        ],
     }
 
 
