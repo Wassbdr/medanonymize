@@ -1,0 +1,15 @@
+[tool.pytest.ini_options]
+# La racine du dépôt doit être sur le `sys.path` : `pytest` (script console) n'y ajoute
+# que le dossier des tests, contrairement à `python -m pytest` qui y met le répertoire
+# courant. Sans cette ligne, la suite passe en local et échoue en CI.
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 96
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+ignore = ["E501"]
