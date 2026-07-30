@@ -1,4 +1,4 @@
-# Vercel Ignore Rules
+# Vercel Ignore Rules (Static CDN deployment)
 .venv/
 dist/
 build/
@@ -8,4 +8,5 @@ output/
 *.exe
 *.spec
 build_exe.py
-pipeline.py.tmp
+requirements.txt
+pipeline.py

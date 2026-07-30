@@ -1,22 +1,25 @@
 {
   "version": 2,
-  "builds": [
-    {
-      "src": "app.py",
-      "use": "@vercel/python",
-      "config": {
-        "maxLambdaSize": "50mb"
-      }
-    }
-  ],
+  "cleanUrls": true,
   "routes": [
+    {
+      "src": "/app",
+      "dest": "/static/index.html"
+    },
+    {
+      "src": "/download/win",
+      "status": 302,
+      "headers": {
+        "Location": "https://github.com/Wassbdr/classify_extract/releases/latest/download/MedAnonymize-Setup.exe"
+      }
+    },
     {
       "src": "/static/(.*)",
       "dest": "/static/$1"
     },
     {
       "src": "/(.*)",
-      "dest": "app.py"
+      "dest": "/static/landing.html"
     }
   ]
 }
