@@ -284,18 +284,54 @@ def smoke(pdf_path: str) -> int:
     return 0
 
 
+LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost"}
+
+
+def check_bind_address(host: str, *, allow_remote: bool) -> None:
+    """
+    Refuser d'écouter ailleurs que sur la machine, sauf demande explicite.
+
+    L'application n'a aucune authentification : c'est acceptable tant qu'elle n'est
+    joignable que depuis le poste. Écouter sur `0.0.0.0` la rendrait accessible à tout
+    le réseau, où n'importe qui pourrait y déposer — et donc y transmettre — des
+    comptes rendus. Cela viderait de son sens la promesse « aucune donnée ne quitte
+    votre poste », et ce n'est presque jamais ce qu'on veut réellement.
+    """
+    if host in LOOPBACK_HOSTS or allow_remote:
+        return
+    raise SystemExit(
+        f"Refus d'écouter sur « {host} » : l'interface serait exposée au réseau sans\n"
+        "aucune authentification, et n'importe qui pourrait y soumettre un document.\n"
+        "\n"
+        "Laissez MEDANONYMIZE_HOST vide pour un usage normal (127.0.0.1).\n"
+        "Si l'exposition est délibérée et le réseau maîtrisé, confirmez-le avec :\n"
+        "    MEDANONYMIZE_ALLOW_REMOTE=1"
+    )
+
+
 def run() -> None:
     import webbrowser
 
     import uvicorn
 
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
+
     host = os.environ.get("MEDANONYMIZE_HOST", "127.0.0.1")
     port = int(os.environ.get("MEDANONYMIZE_PORT", "8050"))
+    allow_remote = os.environ.get("MEDANONYMIZE_ALLOW_REMOTE") == "1"
+
+    check_bind_address(host, allow_remote=allow_remote)
+    if host not in LOOPBACK_HOSTS:
+        logger.warning(
+            "Écoute sur %s : l'interface est accessible depuis le réseau, sans "
+            "authentification. Les documents déposés par des tiers transiteront par "
+            "cette machine.",
+            host,
+        )
 
     if os.environ.get("MEDANONYMIZE_OPEN_BROWSER", "0") == "1":
-        webbrowser.open(f"http://{host}:{port}/app")
+        webbrowser.open(f"http://{host}:{port}/")
 
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
     uvicorn.run(app, host=host, port=port)
 
 
