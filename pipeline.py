@@ -53,6 +53,25 @@ def build_nlp_pipeline():
         def custom_phi_component(doc):
             spans = list(doc.ents)
 
+            # Regex pour les dates (formats numériques: 15/03/2024, 15-03-2024, 15.03.2024, 2024-03-15)
+            date_num_pattern = re.compile(r"\b(?:\d{1,2}[/\.-]\d{1,2}[/\.-]\d{2,4}|\d{4}[/\.-]\d{1,2}[/\.-]\d{1,2})\b")
+            for match in date_num_pattern.finditer(doc.text):
+                start_char, end_char = match.span()
+                span = doc.char_span(start_char, end_char, label="DATE", alignment_mode="expand")
+                if span:
+                    spans.append(span)
+
+            # Regex pour les dates littérales (ex: 15 mars 2024, 1er janvier 2023)
+            date_text_pattern = re.compile(
+                r"\b\d{1,2}(?:er)?\s+(?:janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre)\s+\d{2,4}\b",
+                re.IGNORECASE
+            )
+            for match in date_text_pattern.finditer(doc.text):
+                start_char, end_char = match.span()
+                span = doc.char_span(start_char, end_char, label="DATE", alignment_mode="expand")
+                if span:
+                    spans.append(span)
+
             # Regex pour numéros de téléphone (ex: 01 42 68 99 00, 0612345678, +33 1 42 ...)
             phone_pattern = re.compile(r"\b(?:(?:\+33\s?|0)[1-9](?:[\s.\-]?\d{2}){4})\b")
             for match in phone_pattern.finditer(doc.text):
@@ -77,13 +96,17 @@ def build_nlp_pipeline():
                 if span:
                     spans.append(span)
 
-            # Regex pour Code Postal (5 chiffres)
-            cp_pattern = re.compile(r"\b(?:0[1-9]|[1-8]\d|9[0-8])\d{3}\b")
-            for match in cp_pattern.finditer(doc.text):
-                start_char, end_char = match.span()
-                span = doc.char_span(start_char, end_char, label="CODE_POSTAL", alignment_mode="expand")
-                if span:
-                    spans.append(span)
+            # Regex pour Code Postal (5 chiffres) + Ville (ex: 75002 Paris)
+            cp_ville_pattern = re.compile(r"\b((?:0[1-9]|[1-8]\d|9[0-8])\d{3})\s+([A-ZÀ-Ÿa-zà-ÿ\-']+)\b")
+            for match in cp_ville_pattern.finditer(doc.text):
+                cp_start, cp_end = match.span(1)
+                ville_start, ville_end = match.span(2)
+                span_cp = doc.char_span(cp_start, cp_end, label="CODE_POSTAL", alignment_mode="expand")
+                span_ville = doc.char_span(ville_start, ville_end, label="VILLE", alignment_mode="expand")
+                if span_cp:
+                    spans.append(span_cp)
+                if span_ville:
+                    spans.append(span_ville)
 
             # Regex pour Adresses (ex: 14 Rue de la Paix)
             address_pattern = re.compile(
@@ -168,10 +191,15 @@ def anonymize_text(text: str, nlp=None) -> str:
     # Dictionnaire de correspondance des labels d'entités vers les balises de remplacement
     label_to_tag = {
         "DATE": "<DATE>",
+        "date": "<DATE>",
         "telephone_number": "<TELEPHONE>",
+        "TELEPHONE": "<TELEPHONE>",
         "email": "<EMAIL>",
+        "EMAIL": "<EMAIL>",
         "address": "<ADRESSE>",
+        "ADRESSE": "<ADRESSE>",
         "CODE_POSTAL": "<CODE_POSTAL>",
+        "VILLE": "<VILLE>",
         "NIR": "<NIR>",
         "HOPITAL": "<HOPITAL>",
         "NOM": "<NOM>",
