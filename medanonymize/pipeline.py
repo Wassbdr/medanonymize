@@ -20,11 +20,12 @@ import logging
 import re
 import sys
 from pathlib import Path
+from typing import Literal
 
 from medanonymize.dates import DateMode, document_offset, shift_date
 from medanonymize.errors import ExtractionError, MedAnonymizeError, ModelUnavailableError
 from medanonymize.extraction import ExtractionResult, extract
-from medanonymize.generalisation import generalise
+from medanonymize.generalisation import generalise, generalise_age
 from medanonymize.phi_rules import find_phi
 from medanonymize.spans import PhiSpan, merge_spans
 
@@ -67,6 +68,36 @@ DEFAULT_DATE_MODE: DateMode = "keep"
 #: les dates de soins ; `birthdate_mode` permet de la durcir séparément si besoin —
 #: un décalage de ±364 j fait varier l'âge calculé d'au plus un an.
 DATE_LABELS = ("DATE", "DATE_NAISSANCE")
+
+#: Politique d'âge. Seuls les âges au-delà de `AGE_THRESHOLD` sont concernés : un âge
+#: courant n'identifie personne, alors qu'un grand âge est rare donc singularisant.
+#:
+#: Le sexe, lui, n'est jamais masqué — aucune règle ne le cible. Faiblement identifiant
+#: seul, il est en revanche le troisième terme du triplet de ré-identification
+#: *naissance + sexe + code postal* : c'est en généralisant les deux autres que le
+#: risque se casse, pas en effaçant celui-ci.
+AgeMode = Literal["keep", "tag", "generalise"]
+DEFAULT_AGE_MODE: AgeMode = "tag"
+
+
+def _resolve_ages(
+    text: str, spans: list[PhiSpan], *, age_mode: AgeMode
+) -> tuple[list[PhiSpan], dict[int, str]]:
+    """Appliquer la politique d'âge aux empans concernés."""
+    kept: list[PhiSpan] = []
+    replacements: dict[int, str] = {}
+
+    for span in spans:
+        if span.label != "AGE":
+            kept.append(span)
+            continue
+        if age_mode == "keep":
+            continue
+        if age_mode == "generalise":
+            replacements[span.start] = generalise_age(text[span.start : span.end])
+        kept.append(span)
+
+    return kept, replacements
 
 
 def _resolve_dates(
@@ -176,6 +207,7 @@ def anonymize_text(
     require_model: bool = True,
     date_mode: DateMode = DEFAULT_DATE_MODE,
     birthdate_mode: DateMode | None = None,
+    age_mode: AgeMode = DEFAULT_AGE_MODE,
     generalise_mode: bool = False,
     birth_precision: str = "year",
     seed: str | None = None,
@@ -197,6 +229,8 @@ def anonymize_text(
         birthdate_mode=birthdate_mode,
         seed=seed if seed is not None else text[:512],
     )
+    spans, remplacements_age = _resolve_ages(text, spans, age_mode=age_mode)
+    replacements |= remplacements_age
     return _render(
         text,
         spans,
@@ -227,6 +261,7 @@ def process_pdf_pipeline(
     require_model: bool = True,
     date_mode: DateMode = DEFAULT_DATE_MODE,
     birthdate_mode: DateMode | None = None,
+    age_mode: AgeMode = DEFAULT_AGE_MODE,
     generalise_mode: bool = False,
     birth_precision: str = "year",
 ) -> str:
@@ -252,6 +287,8 @@ def process_pdf_pipeline(
         birthdate_mode=birthdate_mode,
         seed=Path(input_pdf).name,
     )
+    spans, remplacements_age = _resolve_ages(source, spans, age_mode=age_mode)
+    replacements |= remplacements_age
     anonymized = _render(
         source,
         spans,
@@ -277,6 +314,7 @@ def process_pdf_detailed(
     require_model: bool = True,
     date_mode: DateMode = DEFAULT_DATE_MODE,
     birthdate_mode: DateMode | None = None,
+    age_mode: AgeMode = DEFAULT_AGE_MODE,
     generalise_mode: bool = False,
     birth_precision: str = "year",
     anonymize: bool = True,
@@ -303,6 +341,8 @@ def process_pdf_detailed(
             birthdate_mode=birthdate_mode,
             seed=seed,
         )
+        spans, remplacements_age = _resolve_ages(text, spans, age_mode=age_mode)
+        replacements |= remplacements_age
         return _render(
             text,
             spans,
@@ -398,6 +438,16 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Politique spécifique à la date de naissance (défaut : identique à --date-mode)",
     )
     parser.add_argument(
+        "--age-mode",
+        choices=("keep", "tag", "generalise"),
+        default=DEFAULT_AGE_MODE,
+        help=(
+            "Politique d'age, appliquee aux seuls ages > 89 ans (les autres sont "
+            "toujours conserves) : keep = tout conserver ; tag = <AGE> (defaut) ; "
+            "generalise = 90+. Le sexe n'est jamais masque."
+        ),
+    )
+    parser.add_argument(
         "--generalise",
         action="store_true",
         help=(
@@ -440,6 +490,7 @@ def main(argv: list[str] | None = None) -> int:
             require_model=not args.no_model,
             date_mode=args.date_mode,
             birthdate_mode=args.birthdate_mode,
+            age_mode=args.age_mode,
             generalise_mode=args.generalise,
             birth_precision=args.birth_precision,
         )

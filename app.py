@@ -29,6 +29,7 @@ from medanonymize.errors import (
     ScannedPdfError,
 )
 from medanonymize.pipeline import (
+    DEFAULT_AGE_MODE,
     DEFAULT_DATE_MODE,
     PHI_TAGS,
     build_nlp_pipeline,
@@ -188,6 +189,7 @@ async def api_anonymize(
     file: UploadFile = File(...),
     anonymize: bool = Form(True),
     date_mode: str = Form(DEFAULT_DATE_MODE),
+    age_mode: str = Form(DEFAULT_AGE_MODE),
     generalise: bool = Form(False),
 ) -> JSONResponse:
     """
@@ -208,6 +210,9 @@ async def api_anonymize(
     if date_mode not in ("keep", "tag", "shift"):
         raise HTTPException(status_code=400, detail="Politique de dates inconnue.")
 
+    if age_mode not in ("keep", "tag", "generalise"):
+        raise HTTPException(status_code=400, detail="Politique d'age inconnue.")
+
     if state["nlp"] is None:
         raise HTTPException(
             status_code=503,
@@ -223,6 +228,7 @@ async def api_anonymize(
             body_only=True,
             anonymize=anonymize,
             date_mode=date_mode,
+            age_mode=age_mode,
             generalise_mode=generalise,
         )
     except EncryptedPdfError as exc:
