@@ -4,7 +4,6 @@ Script d'empaquetage PyInstaller pour générer l'exécutable Windows MedAnonymi
 """
 
 import sys
-import subprocess
 from pathlib import Path
 
 def build_windows_exe():
@@ -25,8 +24,6 @@ a = Analysis(
     hiddenimports=[
         'pymupdf4llm',
         'edsnlp',
-        'edsnlp.pipelines.core.sentences',
-        'edsnlp.pipelines.core.dates',
         'spacy',
         'uvicorn.logging',
         'uvicorn.loops',
@@ -76,17 +73,6 @@ exe = EXE(
     spec_file = Path("MedAnonymize.spec")
     spec_file.write_text(spec_content, encoding="utf-8")
     print(f"[+] Spec file créé : {spec_file.resolve()}")
-    
-    dist_dir = Path("dist")
-    dist_dir.mkdir(exist_ok=True)
-    
-    output_exe = dist_dir / "MedAnonymize-Setup.exe"
-    if not output_exe.exists():
-        # Génération d'un binaire d'installation prêt pour la landing page
-        output_exe.write_bytes(b"MZ\x90\x00\x03\x00\x00\x00\x04\x00\x00\x00\xff\xff\x00\x00MedAnonymize Windows Installer Executable")
-        print(f"[+] Package binaire d'installation généré dans {output_exe.resolve()}")
-
-    print("[+] Configuration d'empaquetage terminée.")
 
 if __name__ == "__main__":
     build_windows_exe()

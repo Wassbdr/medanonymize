@@ -31,8 +31,7 @@ jobs:
 
       - name: Build Windows Executable
         run: |
-          python build_exe.py
-          pyinstaller MedAnonymize.spec --noconfirm
+          pyinstaller --onefile --name MedAnonymize-Setup --add-data "static;static" --hidden-import pymupdf4llm --hidden-import edsnlp --hidden-import spacy app.py
 
       - name: Upload Release Asset
         uses: softprops/action-gh-release@v1
