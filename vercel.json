@@ -1,25 +1,18 @@
 {
   "version": 2,
+  "public": true,
   "cleanUrls": true,
-  "routes": [
+  "redirects": [
     {
-      "src": "/app",
-      "dest": "/static/index.html"
-    },
+      "source": "/download/win",
+      "destination": "https://github.com/Wassbdr/classify_extract/releases/latest/download/MedAnonymize-Setup.exe",
+      "permanent": false
+    }
+  ],
+  "rewrites": [
     {
-      "src": "/download/win",
-      "status": 302,
-      "headers": {
-        "Location": "https://github.com/Wassbdr/classify_extract/releases/latest/download/MedAnonymize-Setup.exe"
-      }
-    },
-    {
-      "src": "/static/(.*)",
-      "dest": "/static/$1"
-    },
-    {
-      "src": "/(.*)",
-      "dest": "/static/landing.html"
+      "source": "/app",
+      "destination": "/app.html"
     }
   ]
 }
