@@ -19,6 +19,7 @@ const state = {
   mode: 'anonymize',
   tags: DEFAULT_TAGS,
   detected: [],
+  suspicions: [],
   history: [],
 };
 
@@ -44,7 +45,20 @@ function escapeHtml(text) {
 }
 
 function setEditorText(text) {
-  editor.innerHTML = escapeHtml(text).replace(TAG_PATTERN, (tag) => `<mark>${tag}</mark>`);
+  let html = escapeHtml(text).replace(TAG_PATTERN, (tag) => `<mark>${tag}</mark>`);
+  // Les passages douteux sont surlignes par leur texte : les offsets serveur ne
+  // survivent pas aux corrections manuelles, mais le texte reste reperable.
+  const vus = new Set();
+  state.suspicions.forEach((s) => {
+    if (vus.has(s.texte)) return;
+    vus.add(s.texte);
+    const echappe = escapeHtml(s.texte).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    html = html.replace(
+      new RegExp(`(?<!<[^>]*)${echappe}`, 'g'),
+      `<mark class="suspect" title="${escapeHtml(s.raison)}">${escapeHtml(s.texte)}</mark>`
+    );
+  });
+  editor.innerHTML = html;
 }
 
 function getEditorText() {
@@ -150,6 +164,7 @@ function fail(message) {
 function render(payload) {
   state.tags = payload.tags && payload.tags.length ? payload.tags : DEFAULT_TAGS;
   state.detected = payload.detected || [];
+  state.suspicions = payload.suspicions || [];
   state.history = [];
   $('undo-btn').disabled = true;
 
@@ -193,6 +208,15 @@ function render(payload) {
       `${payload.discarded_phi} identifiant(s) se trouvaient dans l'en-tête administratif, `
       + "écarté du corps du compte rendu. Ils ne figurent pas dans le texte de sortie, "
       + "mais ils ne sont pas comptés comme masqués."
+    );
+  }
+  if (state.suspicions.length) {
+    const apercu = state.suspicions.slice(0, 6).map((s) => `« ${s.texte} »`).join(', ');
+    warnings.push(
+      `${state.suspicions.length} passage(s) probablement mal reconnus par l'OCR, `
+      + `surlignés dans le texte : ${apercu}. `
+      + "Ils ne sont pas corrigés automatiquement — corriger une valeur biologique "
+      + "reviendrait à inventer une donnée. Vérifiez-les sur le document d'origine."
     );
   }
   if (payload.metadata_phi && payload.metadata_phi.length) {

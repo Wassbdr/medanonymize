@@ -262,6 +262,7 @@ async def api_anonymize(
             "metadata_phi": detailed["metadata_phi"],
             "annotations": detailed["annotations"],
             "discarded_phi": detailed["discarded_phi"],
+            "suspicions": detailed["suspicions"],
             "anonymized_mode": detailed["anonymized_mode"],
             "detected": detailed["detected"],
             "tags": sorted(set(PHI_TAGS.values())),

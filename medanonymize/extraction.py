@@ -25,6 +25,7 @@ from medanonymize.errors import (
     ScannedPdfError,
 )
 from medanonymize.ocr import OCR_LANG, ocr_page
+from medanonymize.qualite import detecter_suspicions
 
 logger = logging.getLogger(__name__)
 
@@ -329,6 +330,8 @@ class ExtractionResult:
     metadata_phi: list[str] = field(default_factory=list)
     #: Nombre d'annotations et de champs de formulaire dont le texte a été récupéré.
     annotations: int = 0
+    #: Passages probablement mal reconnus, a verifier par le relecteur.
+    suspicions: list = field(default_factory=list)
 
     @property
     def text(self) -> str:
@@ -787,6 +790,8 @@ def extract(pdf_path: str | Path) -> ExtractionResult:
         metadata=metadata,
         metadata_phi=metadata_phi,
         annotations=annot_count,
+        # Ne signaler que sur un document ocerise : sur un PDF natif le texte est exact.
+        suspicions=detecter_suspicions(body) if ocr_used else [],
     )
 
 
