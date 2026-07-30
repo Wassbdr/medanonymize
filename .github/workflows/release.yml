@@ -63,10 +63,19 @@ jobs:
           pip install -r requirements.txt
           pip install pyinstaller huggingface_hub
 
-      - name: Download pseudonymisation model
+      - name: Download and prepare pseudonymisation model
         # Le modèle AP-HP est sous licence BSD-3-Clause mais son accès HuggingFace est
         # protégé : le secret HF_TOKEN est requis. Sans lui, l'outil installé ne
         # fonctionnerait pas hors ligne.
+        #
+        # On passe par `edsnlp.load` et non par un simple `hf download` : le dépôt
+        # contient un paquet Python dont les fabriques `eds_pseudo.*` sont déclarées
+        # par points d'entrée. C'est edsnlp qui l'installe, et cette installation crée
+        # le `dist-info` porteur de ces points d'entrée. Le téléchargement brut ne le
+        # contient pas, et le modèle embarqué serait alors inutilisable.
+        #
+        # Effet de bord utile : le modèle est réellement chargé ici, donc un dépôt
+        # inexploitable fait échouer le build avant la compilation.
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
         shell: bash
@@ -76,9 +85,42 @@ jobs:
             echo "::error::https://huggingface.co/AP-HP/eds-pseudo-public puis créez le secret."
             exit 1
           fi
-          mkdir -p build/models
-          hf download AP-HP/eds-pseudo-public --local-dir build/models/eds-pseudo
-          test -n "$(ls -A build/models/eds-pseudo)" || { echo "::error::modèle vide"; exit 1; }
+
+          python - <<'PY'
+          import shutil
+          import sys
+          from pathlib import Path
+
+          import edsnlp
+          from huggingface_hub import snapshot_download
+
+          edsnlp.load("AP-HP/eds-pseudo-public")
+
+          snapshot = Path(snapshot_download("AP-HP/eds-pseudo-public"))
+          cible = Path("build/models/eds-pseudo")
+          if cible.exists():
+              shutil.rmtree(cible)
+          # symlinks=False materialise les liens vers les blobs du cache : le bundle
+          # doit contenir de vrais fichiers.
+          cible.parent.mkdir(parents=True, exist_ok=True)
+          shutil.copytree(snapshot, cible, symlinks=False)
+
+          manquants = [
+              nom
+              for nom, ok in (
+                  ("artifacts/config.cfg", (cible / "artifacts" / "config.cfg").is_file()),
+                  ("eds_pseudo/", (cible / "eds_pseudo").is_dir()),
+                  ("*.dist-info", any(cible.glob("*.dist-info"))),
+              )
+              if not ok
+          ]
+          if manquants:
+              print(f"::error::modele incomplet, manque : {', '.join(manquants)}")
+              sys.exit(1)
+
+          total = sum(f.stat().st_size for f in cible.rglob("*") if f.is_file())
+          print(f"Modele prepare : {total / 1024 / 1024:.0f} Mo")
+          PY
 
       - name: Install and stage Tesseract
         shell: bash
