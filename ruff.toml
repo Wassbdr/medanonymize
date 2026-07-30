@@ -1,0 +1,8 @@
+# Configuration hors de pyproject.toml : la présence d'un pyproject.toml à la racine
+# fait basculer Vercel en build Python, alors que le déploiement est purement statique.
+line-length = 96
+target-version = "py311"
+
+[lint]
+select = ["E", "F", "W", "I"]
+ignore = ["E501"]

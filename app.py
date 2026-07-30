@@ -279,8 +279,9 @@ def smoke(pdf_path: str) -> int:
 
 
 def run() -> None:
-    import uvicorn
     import webbrowser
+
+    import uvicorn
 
     host = os.environ.get("MEDANONYMIZE_HOST", "127.0.0.1")
     port = int(os.environ.get("MEDANONYMIZE_PORT", "8050"))
