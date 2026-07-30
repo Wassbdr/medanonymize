@@ -26,12 +26,21 @@ jobs:
 
       - name: Install Dependencies
         run: |
-          python -m pip install --upgrade pip
+          python -m pip install --upgrade pip setuptools wheel
           pip install pymupdf4llm edsnlp spacy fastapi uvicorn python-multipart pyinstaller
 
-      - name: Build Windows Executable
+      - name: Build Standalone Windows Executable
         run: |
-          pyinstaller --onefile --name MedAnonymize-Setup --add-data "static;static" --hidden-import pymupdf4llm --hidden-import edsnlp --hidden-import spacy app.py
+          pyinstaller --onefile --name MedAnonymize-Setup --add-data "static;static" --collect-all edsnlp --collect-all pymupdf4llm --collect-all spacy app.py
+
+      - name: Verify Executable Built
+        shell: bash
+        run: |
+          if [ ! -f "dist/MedAnonymize-Setup.exe" ]; then
+            echo "ERROR: Executable not found in dist/"
+            exit 1
+          fi
+          echo "Build successful: dist/MedAnonymize-Setup.exe generated."
 
       - name: Publish Release via GitHub CLI
         shell: bash
