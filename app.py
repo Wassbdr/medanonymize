@@ -293,6 +293,15 @@ def run() -> None:
     uvicorn.run(app, host=host, port=port)
 
 
+# Monté en dernier pour servir les feuilles de style et le script à la racine, sans
+# masquer les routes déclarées plus haut (Starlette les évalue dans l'ordre).
+#
+# Les pages référencent leurs ressources en relatif (`base.css` et non
+# `/static/base.css`) : c'est la seule forme qui fonctionne à la fois ici, sur Vercel
+# — où `static/` est la racine du site — et à l'ouverture directe du fichier.
+app.mount("/", StaticFiles(directory=str(STATIC_DIR)), name="root")
+
+
 if __name__ == "__main__":
     import sys
 
