@@ -143,6 +143,9 @@ RE_FORMULE_APPEL = re.compile(
     re.IGNORECASE,
 )
 
+#: Premier mot d'une formule d'appel, utilise comme ancre geometrique.
+RE_ANCRE_APPEL = re.compile(r"^(?:chers?|ch[èe]res?|madame|monsieur|docteur)\b", re.IGNORECASE)
+
 #: Formule d'appel orpheline laissee par la coupe de cloture (« Bien » seul, quand
 #: « confraternellement » a ete reconnu comme debut de ligne suivante).
 RE_CLOTURE_ORPHELINE = re.compile(
@@ -182,6 +185,81 @@ def _est_bruit_ocr(ligne: str) -> bool:
         return mot.isalpha() and not re.search(r"[aeiouyàâäéèêëîïôöùûüAEIOUYÀÂÄÉÈÊËÎÏÔÖÙÛÜ]", mot)
 
     return sum(implausible(j) for j in jetons) / len(jetons) >= 0.5
+
+
+#: Marge de tolerance a gauche de l'ancre, en points, pour absorber les variations
+#: d'alignement du corps de texte.
+MARGE_COLONNE = 14
+
+
+#: Unites de biologie systematiquement deformees par l'OCR : la lettre « l » (litre)
+#: est confondue avec « I », « 1 », « J » ou « L », et « µ » avec « u ».
+#:
+#: On ne corrige QUE l'unite, jamais la valeur. Reparer « X130 » en « 4130 »
+#: reviendrait a inventer une donnee biologique, ce qui serait bien plus grave qu'une
+#: unite illisible.
+_UNITES_OCR = [
+    (re.compile(r"(?<=\d)(\s*)(?:U[IJl]|Ul)\s*/\s*[IlL1i]\b"), r"\1UI/l"),
+    (re.compile(r"(?<=\d)(\s*)([mµugn]?g)\s*/\s*[IL1i]\b"), r"\1\2/l"),
+    (re.compile(r"(?<=\d)(\s*)G\s*/\s*[IL1i]\b"), r"\1G/l"),
+    (re.compile(r"(?<=\d)(\s*)u(mol\s*/\s*[lIL1i])\b"), r"\1µ\2"),
+    (re.compile(r"(?<=\d)(\s*)ug\s*/\s*[lIL1i]\b"), r"\1µg/l"),
+    (re.compile(r"(?<=\d)(\s*)(m?mol)\s*/\s*[IL1i]\b"), r"\1\2/l"),
+]
+
+
+def normaliser_unites(texte: str) -> str:
+    """Retablir les unites de biologie deformees par la reconnaissance."""
+    for motif, remplacement in _UNITES_OCR:
+        texte = motif.sub(remplacement, texte)
+    return texte
+
+
+def _texte_hors_colonne_entete(page) -> str | None:
+    """
+    Relire une page en ecartant la colonne d'en-tete, par geometrie.
+
+    Sur un courrier a en-tete, les coordonnees de l'etablissement forment une colonne
+    de gauche qui descend jusqu'au milieu de la page. Elle chevauche donc verticalement
+    le debut du courrier, et la reconnaissance fusionne les deux sur une meme ligne :
+    « Hopital de jour 04.72.11.03.60 Cher Confrere, ». Aucun filtre textuel ne peut
+    defaire cette fusion sans risquer d'effacer du contenu clinique.
+
+    La formule d'appel sert d'ancre : tout ce qui se trouve a sa gauche, sous elle,
+    appartient a l'en-tete. Retourne `None` si aucune ancre n'est trouvee, auquel cas
+    l'appelant conserve l'extraction normale.
+    """
+    try:
+        textpage = page.get_textpage_ocr(language=OCR_LANG, dpi=300, full=True)
+        mots = page.get_text("words", textpage=textpage)
+    except Exception as exc:  # pragma: no cover - depend de Tesseract
+        logger.debug("Relecture geometrique impossible : %s", exc)
+        return None
+
+    if not mots:
+        return None
+
+    ancre = next(
+        (m for m in sorted(mots, key=lambda m: (m[1], m[0])) if RE_ANCRE_APPEL.match(m[4])),
+        None,
+    )
+    if ancre is None:
+        return None
+
+    x_min, y_min = ancre[0] - MARGE_COLONNE, ancre[1] - 5
+    retenus = [m for m in mots if m[1] >= y_min and m[0] >= x_min]
+    if len(retenus) < 20:
+        return None
+
+    lignes: dict[tuple[int, int], list] = {}
+    for mot in retenus:
+        lignes.setdefault((mot[5], mot[6]), []).append(mot)
+
+    sortie = [
+        " ".join(m[4] for m in sorted(groupe, key=lambda m: m[0]))
+        for _, groupe in sorted(lignes.items(), key=lambda kv: min(m[1] for m in kv[1]))
+    ]
+    return "\n".join(sortie).strip()
 
 
 def _corps_depuis_formule(texte: str) -> str | None:
@@ -398,6 +476,19 @@ def _page_texts(doc, pdf_name: str) -> tuple[list[str], bool]:
             ocr_used = ocr_used or bool(recovered.strip())
             ocr_texts.append(recovered if recovered.strip() else existing)
         texts = ocr_texts
+
+    # Sur la page portant la formule d'appel, une relecture geometrique retire la
+    # colonne d'en-tete que la conversion fusionne avec le debut du courrier.
+    for index, page in enumerate(doc):
+        if index >= len(texts) or not RE_FORMULE_APPEL.search(texts[index]):
+            continue
+        propre = _texte_hors_colonne_entete(page)
+        if propre and len(propre) < len(texts[index]):
+            logger.info(
+                "Colonne d'en-tete ecartee page %d (%d -> %d caracteres)",
+                index + 1, len(texts[index]), len(propre),
+            )
+            texts[index] = propre
 
     if sum(len(t.strip()) for t in texts) < MIN_CHARS_PER_PAGE:
         raise ScannedPdfError(
@@ -619,6 +710,9 @@ def extract(pdf_path: str | Path) -> ExtractionResult:
         annot_text, annot_count = _read_annotations(doc)
     finally:
         doc.close()
+
+    if ocr_used:
+        pages = [normaliser_unites(p) for p in pages]
 
     cleaned, removed = _strip_noise(pages)
     lines = cleaned.splitlines()
