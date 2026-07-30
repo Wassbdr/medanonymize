@@ -1,0 +1,217 @@
+#!/usr/bin/env python3
+"""
+Pipeline d'extraction et de pseudonymisation de documents médicaux (PDF -> Markdown anonymisé).
+Exécution 100 % locale pour garantir la confidentialité des données de santé.
+
+INSTALLATION DES DÉPENDANCES :
+-----------------------------
+pip install pymupdf4llm edsnlp spacy
+
+UTILISATION :
+-------------
+python pipeline.py --pdf chemin/vers/document.pdf --output chemin/vers/resultat.md
+"""
+
+import sys
+import logging
+from pathlib import Path
+import re
+import argparse
+
+import pymupdf4llm
+import edsnlp
+from spacy.tokens import Span
+
+# Configuration des logs
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
+logger = logging.getLogger(__name__)
+
+
+def build_nlp_pipeline():
+    """
+    Initialise et configure le pipeline EDS-NLP pour la détection des entités
+    identifiantes (PHI - Protected Health Information).
+    """
+    # Base pipeline EDS-NLP (spécialisé pour le domaine médical francophone)
+    nlp = edsnlp.blank("eds")
+
+    # 1. Segmentation en phrases (nécessaire pour certains composants d'EDS-NLP)
+    nlp.add_pipe("eds.sentences")
+
+    # 2. Détection automatique des dates
+    nlp.add_pipe("eds.dates")
+
+    # 3. Détection des numéros de téléphone
+    nlp.add_pipe("eds.telephone_numbers")
+
+    # 4. Détection des adresses e-mail
+    nlp.add_pipe("eds.emails")
+
+    # 5. Détection des adresses postales
+    nlp.add_pipe("eds.addresses")
+
+    # 6. Composant personnalisé basé sur des règles / regex pour les entités spécifiques :
+    #    - NIR (Sécurité Sociale) : 13 ou 15 chiffres avec structure type (1/2 YY MM DD ...)
+    #    - Code Postal : 5 chiffres isolés
+    #    - Hôpitaux / Structures de santé : motifs type CHU, CHR, Hôpital, Clinique, etc.
+    #    - Noms / Prénoms (règles et mots-clés médicaux préfixes)
+    
+    @edsnlp.registry.factory("custom_phi_rules")
+    def create_custom_phi_rules(nlp, name):
+        def custom_phi_component(doc):
+            spans = list(doc.ents)
+
+            # Regex pour Numéro de Sécurité Sociale (NIR) : 13 chiffres + clé optionnelle 2 chiffres
+            nir_pattern = re.compile(r"\b[12]\s?\d{2}\s?(?:0[1-9]|1[0-2])\s?\d{2,3}\s?\d{3}\s?\d{3}(?:\s?\d{2})?\b")
+            for match in nir_pattern.finditer(doc.text):
+                start_char, end_char = match.span()
+                span = doc.char_span(start_char, end_char, label="NIR", alignment_mode="expand")
+                if span:
+                    spans.append(span)
+
+            # Regex pour Code Postal (5 chiffres)
+            cp_pattern = re.compile(r"\b(?:0[1-9]|[1-8]\d|9[0-8])\d{3}\b")
+            for match in cp_pattern.finditer(doc.text):
+                start_char, end_char = match.span()
+                span = doc.char_span(start_char, end_char, label="CODE_POSTAL", alignment_mode="expand")
+                if span:
+                    spans.append(span)
+
+            # Regex pour Noms d'hôpitaux et établissements de santé
+            hospital_pattern = re.compile(
+                r"\b(?:Hôpital|Hopital|Centre Hospitalier|CHU|CHR|CH|Clinique|Maison de Santé|Institut)\s+[A-ZÀ-Ÿ][a-zà-ÿA-ZÀ-Ÿ\s\-']+",
+                re.IGNORECASE
+            )
+            for match in hospital_pattern.finditer(doc.text):
+                start_char, end_char = match.span()
+                span = doc.char_span(start_char, end_char, label="HOPITAL", alignment_mode="expand")
+                if span:
+                    spans.append(span)
+
+            # Regex pour Noms / Prénoms précédés de civilités ou rôles
+            name_pattern = re.compile(
+                r"\b(?:M\.|Mme|Dr|Docteur|Pr|Professeur|Patient|Patiente)\s+([A-ZÀ-Ÿ][a-zà-ÿ\-]+(?:\s+[A-ZÀ-Ÿ][a-zà-ÿ\-]+)*)\b"
+            )
+            for match in name_pattern.finditer(doc.text):
+                start_char, end_char = match.span()
+                span = doc.char_span(start_char, end_char, label="NOM", alignment_mode="expand")
+                if span:
+                    spans.append(span)
+
+            # Filtrage des superpositions de spans
+            doc.ents = edsnlp.pipelines.core.matcher.filter_spans(spans)
+            return doc
+
+        return custom_phi_component
+
+    nlp.add_pipe("custom_phi_rules")
+    return nlp
+
+
+def extract_text(pdf_path: str | Path) -> str:
+    """
+    ÉTAPE 1 : Extraire le texte structuré (Markdown) d'un document PDF.
+
+    :param pdf_path: Chemin du fichier PDF à extraire.
+    :return: Chaîne Markdown du document.
+    :raises FileNotFoundError: Si le fichier PDF est introuvable.
+    """
+    path = Path(pdf_path)
+    if not path.is_file():
+        raise FileNotFoundError(f"Le fichier PDF spécifié n'existe pas : {path.resolve()}")
+
+    logger.info(f"Extraction du contenu PDF vers Markdown : {path.name}")
+    try:
+        # Pymupdf4llm extrait le texte tout en préservant les titres, listes et structures MD
+        markdown_text = pymupdf4llm.to_markdown(str(path))
+        return markdown_text
+    except Exception as e:
+        logger.error(f"Erreur lors de l'extraction du PDF {path.name} : {e}")
+        raise
+
+
+def anonymize_text(text: str, nlp=None) -> str:
+    """
+    ÉTAPE 2 : Pseudonymiser le texte extrait en remplaçant les PHI par des balises génériques.
+
+    :param text: Texte brut ou Markdown.
+    :param nlp: Instance configurée d'EDS-NLP (optionnel).
+    :return: Texte pseudonymisé avec balises génériques.
+    """
+    if not text.strip():
+        return ""
+
+    if nlp is None:
+        nlp = build_nlp_pipeline()
+
+    doc = nlp(text)
+
+    # Dictionnaire de correspondance des labels d'entités vers les balises de remplacement
+    label_to_tag = {
+        "DATE": "<DATE>",
+        "telephone_number": "<TELEPHONE>",
+        "email": "<EMAIL>",
+        "address": "<ADRESSE>",
+        "CODE_POSTAL": "<CODE_POSTAL>",
+        "NIR": "<NIR>",
+        "HOPITAL": "<HOPITAL>",
+        "NOM": "<NOM>",
+    }
+
+    # Extraction des entités triées en ordre inverse de leur position pour remplacement propre
+    entities = sorted(doc.ents, key=lambda e: e.start_char, reverse=True)
+    
+    anonymized_text = list(text)
+
+    for ent in entities:
+        tag = label_to_tag.get(ent.label_, f"<{ent.label_.upper()}>")
+        # Remplacement dans la chaîne par la balise anonymisée
+        anonymized_text[ent.start_char:ent.end_char] = tag
+
+    return "".join(anonymized_text)
+
+
+def process_pdf_pipeline(input_pdf: str | Path, output_md: str | Path | None = None) -> str:
+    """
+    Pipeline complet : Extraction PDF -> Pseudonymisation EDS-NLP -> Restitution Markdown anonymisé.
+    """
+    # Étape 1 : Extraction
+    raw_markdown = extract_text(input_pdf)
+
+    # Étape 2 : Pseudonymisation
+    anonymized_markdown = anonymize_text(raw_markdown)
+
+    # Sauvegarde optionnelle
+    if output_md:
+        output_path = Path(output_md)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_text(anonymized_markdown, encoding="utf-8")
+        logger.info(f"Fichier anonymisé sauvegardé dans : {output_path.resolve()}")
+
+    return anonymized_markdown
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(
+        description="Pipeline d'extraction et de pseudonymisation de documents médicaux PDF."
+    )
+    parser.add_argument("--pdf", type=str, help="Chemin du fichier PDF d'entrée")
+    parser.add_argument("--output", type=str, help="Chemin du fichier Markdown anonymisé de sortie")
+
+    args = parser.parse_args()
+
+    if not args.pdf:
+        print("Usage: python pipeline.py --pdf <chemin_pdf> [--output <chemin_markdown>]")
+        sys.exit(1)
+
+    try:
+        result = process_pdf_pipeline(args.pdf, args.output)
+        if not args.output:
+            print("\n--- TEXTE ANONYMISÉ ---\n")
+            print(result)
+    except FileNotFoundError as fnf_err:
+        logger.error(fnf_err)
+        sys.exit(2)
+    except Exception as err:
+        logger.critical(f"Échec de l'exécution du pipeline : {err}")
+        sys.exit(3)
