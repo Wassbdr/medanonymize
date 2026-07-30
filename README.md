@@ -190,12 +190,22 @@ tokens, ce qui fait mordre la balise sur le texte voisin.
 ## Déploiement de la page de présentation
 
 ```bash
-vercel deploy          # sert static/, /download/win redirige vers la release
+vercel deploy          # sert web/, /download/win redirige vers la release
 ```
 
-La page en ligne ne fait que présenter et distribuer l'outil : il n'y a **pas** de
-démo hébergée. Envoyer un compte rendu à un serveur tiers annulerait la garantie
-« aucune donnée ne quitte votre poste ».
+Deux dossiers, séparés **physiquement** :
+
+| Dossier | Contenu | Déployé |
+| --- | --- | --- |
+| `web/` | page de présentation, autonome, aucun champ de fichier | oui |
+| `static/` | interface de traitement (dépôt de PDF, éditeur) | **jamais** |
+
+Cette séparation n'est pas cosmétique. Tant que l'interface de traitement était
+présente dans le dossier déployé, un visiteur pouvait y déposer un compte rendu : son
+navigateur transmettait le PDF au serveur avant même d'échouer, et les octets du
+document avaient traversé le réseau. `tests/test_deploiement.py` verrouille la
+frontière — aucun fichier de `web/` ne peut contenir de formulaire d'envoi, et la page
+publique ne référence aucune ressource de `static/`.
 
 ## Licences des composants embarqués
 

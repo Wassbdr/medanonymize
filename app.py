@@ -87,12 +87,18 @@ def _serve(filename: str, label: str) -> HTMLResponse:
 
 
 @app.get("/", response_class=HTMLResponse)
-def read_landing() -> HTMLResponse:
-    return _serve("landing.html", "Landing page")
+def read_app() -> HTMLResponse:
+    """
+    L'outil s'ouvre directement sur l'interface de traitement.
+
+    La page de présentation vit dans `web/` et n'est servie que par le site public :
+    l'utilisateur qui a lancé l'application n'a pas besoin qu'on lui vende l'outil.
+    """
+    return _serve("index.html", "Page de l'application")
 
 
 @app.get("/app", response_class=HTMLResponse)
-def read_app() -> HTMLResponse:
+def read_app_alias() -> HTMLResponse:
     return _serve("index.html", "Page de l'application")
 
 
