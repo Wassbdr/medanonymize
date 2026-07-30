@@ -310,7 +310,6 @@ def check_bind_address(host: str, *, allow_remote: bool) -> None:
 
 
 def run() -> None:
-    import webbrowser
 
     import uvicorn
 
