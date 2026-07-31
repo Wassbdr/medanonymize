@@ -46,3 +46,9 @@ ground_truth.txt
 *.gt.txt
 ground_truth_rest.txt
 ground_truth*.txt
+# Sorties de traitement : elles contiennent le contenu des documents traites.
+only_extraction.txt
+extraction_ano.txt
+extraction_actuelle.txt
+sortie_actuelle.txt
+*_extraction*.txt

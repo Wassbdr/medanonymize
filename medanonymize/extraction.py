@@ -294,6 +294,39 @@ def _texte_hors_colonne_entete(page) -> str | None:
     return "\n".join(sortie).strip()
 
 
+#: Une ligne qui ne se termine pas par une ponctuation forte, et dont la suivante ne
+#: commence pas par une puce ou un titre, est la coupure d'un retour a la ligne
+#: physique, pas une fin de paragraphe.
+RE_FIN_DE_PHRASE = re.compile(r"[.!?:;)\]»]\s*$|^\s*$")
+RE_DEBUT_PARAGRAPHE = re.compile(r"^\s*(?:[-–—•*]|\d+[.)]|#{1,6}\s)")
+
+
+def rejoindre_lignes(texte: str) -> str:
+    """
+    Recoller les lignes coupees au milieu d'une phrase.
+
+    L'extraction geometrique restitue les lignes PHYSIQUES du scan, alors que la
+    conversion Markdown des autres pages reflue en paragraphes. Sans normalisation, un
+    meme document melange deux mises en forme, et tout traitement en aval qui segmente
+    en phrases — dont le modele de pseudonymisation — voit des phrases tronquees la ou
+    il n'y en a pas.
+    """
+    sortie: list[str] = []
+    for ligne in texte.splitlines():
+        courante = ligne.rstrip()
+        if (
+            sortie
+            and sortie[-1].strip()
+            and courante.strip()
+            and not RE_FIN_DE_PHRASE.search(sortie[-1])
+            and not RE_DEBUT_PARAGRAPHE.match(courante)
+        ):
+            sortie[-1] = f"{sortie[-1]} {courante.lstrip()}"
+        else:
+            sortie.append(courante)
+    return "\n".join(sortie)
+
+
 def _corps_depuis_formule(texte: str) -> str | None:
     """
     Couper le document a la formule d'appel, si elle apparait dans sa premiere moitie.
@@ -762,6 +795,10 @@ def extract(pdf_path: str | Path) -> ExtractionResult:
         body = "\n".join(lignes[:fin]).strip()
 
     body = RE_CLOTURE_ORPHELINE.sub("", body).strip()
+    # Uniformiser la mise en forme : des paragraphes, jamais de coupure en milieu de
+    # phrase, quelle que soit la page d'origine.
+    body = rejoindre_lignes(body)
+    cleaned = rejoindre_lignes(cleaned)
 
     if not body.strip():
         body = cleaned
