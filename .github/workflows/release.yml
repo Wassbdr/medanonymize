@@ -93,9 +93,13 @@ jobs:
           check "medanonymize/static/index.html" "verifier l'entree datas 'medanonymize/static'"
 
           # Garde-fou : aucun poids du modèle protégé ne doit se retrouver ici.
-          if [ -e "$root/models/eds-pseudo" ]; then
-            echo "::error::le modele eds-pseudo ne doit pas etre embarque"
+          weights=$(find "$root" \( -path "*eds-pseudo*" -o -iname "*.safetensors" \
+            -o -iname "pytorch_model.bin" -o -iname "*.ckpt" \) -print | head -5)
+          if [ -n "$weights" ]; then
+            echo "::error::poids de modele embarques (interdit dans un artefact public) : $weights"
             fail=1
+          else
+            echo "OK  aucun poids de modele embarque"
           fi
 
           exit $fail
