@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Reconstruit tout le dossier showcase/ depuis un clone propre, graines fixes.
+#
+# Outils requis :
+#   - Python >= 3.11 (avec venv)
+#   - Tesseract OCR + langue française  (apt install tesseract-ocr tesseract-ocr-fra)
+#   - ffmpeg avec libx264               (apt install ffmpeg)
+#   - Chromium pour Playwright           (installé ci-dessous : playwright install chromium)
+# Aucun GPU, aucun réseau pendant le traitement, aucun accès Hugging Face :
+# tout tourne en mode règles seules sur des comptes rendus fictifs (graine 2026).
+#
+# Produit : benchmark/results.{json,md}, showcase/poster.png, showcase/demo.mp4,
+#           showcase/demo.gif, showcase/showcase.json
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+PY=${PYTHON:-python3}
+
+if [ -z "${VIRTUAL_ENV:-}" ] && [ -z "${SKIP_INSTALL:-}" ]; then
+  [ -d .venv ] || "$PY" -m venv .venv
+  # shellcheck disable=SC1091
+  source .venv/bin/activate
+  PY=python
+fi
+if [ -z "${SKIP_INSTALL:-}" ]; then
+  "$PY" -m pip install -q -e ".[showcase]"
+  "$PY" -m playwright install chromium
+fi
+
+for tool in tesseract ffmpeg; do
+  command -v "$tool" >/dev/null || { echo "outil manquant : $tool" >&2; exit 1; }
+done
+
+echo "== 1/5 benchmark (20 CR fictifs, texte + scan, mode règles)"
+"$PY" scripts/benchmark.py --mode rules --n 20 --seed 2026 --out benchmark
+
+echo "== 2/5 affiche"
+"$PY" showcase/poster.py
+
+echo "== 3/5 démo Playwright (interface locale, mode règles)"
+"$PY" showcase/record_demo.py
+
+echo "== 4/5 conversions vidéo"
+ffmpeg -loglevel error -y -i showcase/demo.webm -an -c:v libx264 -pix_fmt yuv420p \
+  -crf 26 -preset slow -movflags +faststart showcase/demo.mp4
+ffmpeg -loglevel error -y -i showcase/demo.mp4 -vf \
+  "fps=8,scale=1280:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" \
+  showcase/demo.gif
+rm -f showcase/demo.webm
+
+echo "== 5/5 showcase.json"
+"$PY" showcase/build_json.py
+
+ls -la showcase/demo.gif showcase/demo.mp4 showcase/poster.png showcase/showcase.json

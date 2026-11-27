@@ -52,3 +52,6 @@ extraction_ano.txt
 extraction_actuelle.txt
 sortie_actuelle.txt
 *_extraction*.txt
+
+# Showcase (vidéo intermédiaire Playwright)
+showcase/demo.webm
