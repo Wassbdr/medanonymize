@@ -111,7 +111,7 @@ def _read_key(path: Path) -> bytes:
     return key
 
 
-def _local_key() -> bytes:
+def load_local_key() -> bytes:
     configured = os.environ.get("MEDANONYMIZE_KEY_FILE")
     try:
         path = (Path(configured).expanduser() if configured
@@ -134,12 +134,12 @@ def _local_key() -> bytes:
         finally:
             Path(temporary).unlink()
     except (OSError, RuntimeError, ValueError):
-        raise MedAnonymizeError("Impossible de charger la clé locale de décalage des dates.") from None
+        raise MedAnonymizeError("Impossible de charger la clé locale de pseudonymisation.") from None
 
 
 def patient_offset(patient_key: str) -> int:
     """Calculer un décalage non nul à partir de la clé locale."""
-    digest = hmac.digest(_local_key(), b"date-shift\0" + patient_key.encode(), "sha256")
+    digest = hmac.digest(load_local_key(), b"date-shift\0" + patient_key.encode(), "sha256")
     magnitude = int.from_bytes(digest[:4], "big") % SHIFT_RANGE_DAYS
     sign = -1 if digest[4] % 2 else 1
     return sign * (magnitude + 1)

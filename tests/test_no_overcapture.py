@@ -52,7 +52,7 @@ def test_name_propagation_does_not_mask_eponym():
 
     src = "Patient : Jules Parkinson. Parkinson signale une fatigue. Maladie de Parkinson."
     out = anonymize_text(src, require_model=False)
-    assert out == "Patient : <NOM>. <NOM> signale une fatigue. Maladie de Parkinson."
+    assert out == "Patient : <NOM_1>. <NOM_1> signale une fatigue. Maladie de Parkinson."
 
 
 def test_propagation_respects_clinical_use_not_just_the_surname():
@@ -63,10 +63,10 @@ def test_propagation_respects_clinical_use_not_just_the_surname():
         "Patient : Jules Dupont. Dupont stable."
     )
     assert anonymize(src) == (
-        "Patient : <NOM>. <NOM> se plaint peu. Petit épanchement pleural.\n"
-        "Patient : <NOM>. Parkinson stable. Signe de Parkinson.\n"
-        "Patient : <NOM>. Lymphome de Hodgkin.\n"
-        "Patient : <NOM>. <NOM> stable."
+        "Patient : <NOM_1>. <NOM_1> se plaint peu. Petit épanchement pleural.\n"
+        "Patient : <NOM_2>. Parkinson stable. Signe de Parkinson.\n"
+        "Patient : <NOM_3>. Lymphome de Hodgkin.\n"
+        "Patient : <NOM_4>. <NOM_4> stable."
     )
 
 
@@ -149,12 +149,12 @@ def test_table_rules_preserve_cells_and_use_original_offsets():
     )
     assert anonymize(source) == (
         "Données d'identité :\r\n"
-        "| **Nom** | <NOM> | Prénom | <NOM> |\r\n"
+        "| **Nom** | <NOM_1> | Prénom | <PRENOM_1> |\r\n"
         "| Né(e) le|<DATE_NAISSANCE>|Sexe|F|\n"
         "IPP|<IPP>|Séjour|<NDA>\n"
         "| INS | <NIR> | Chambre | <CHAMBRE> |\n"
         "| profession | <PROFESSION> | Adresse|<ADRESSE>|Ville|<VILLE>|\n"
-        "| validé par | <NOM> | Courriel | <EMAIL> |"
+        "| validé par | <NOM_2> | Courriel | <EMAIL> |"
     )
 
 
@@ -168,7 +168,7 @@ def test_table_labels_work_in_glued_rows_without_crossing_empty_cells_or_lines()
         "|Papier|"
     )
     assert anonymize(source) == (
-        "|patient|<NOM>||| |IPP|<IPP>| |Séjour|<NDA>|\n"
+        "|patient|<NOM_1>||| |IPP|<IPP>| |Séjour|<NDA>|\n"
         "|Nom|Prénom|\n"
         "|Nom||IPP|\n"
         "|---|---|\n"
@@ -229,7 +229,7 @@ def test_admin_context_handles_particles_and_ocr_contact_formats():
     src = ("Validé par Anaïs de La Rivière.\nTéléphone : +33 (0)6 12 34 56 78.\n"
            "Courriel : anais.service @ example.org.\nIBAN FRO5 0819 6727 3177 8486 4887 663.")
     out = anonymize_text(src, require_model=False)
-    assert "<NOM>" in out and "Rivière" not in out
+    assert "<NOM_1>" in out and "Rivière" not in out
     assert "<TELEPHONE>" in out and "12 34" not in out
     assert "<EMAIL>" in out and "example.org" not in out
     assert "<IBAN>" in out and "4887" not in out

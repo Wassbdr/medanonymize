@@ -25,7 +25,7 @@ def test_mode_regles_ecrit_la_sortie(pdf_factory, tmp_path):
     assert main([str(pdf_factory(CR)), "-o", str(sortie), "--mode", "rules"]) == 0
     texte = sortie.read_text(encoding="utf-8")
     assert "DUPONT" not in texte and "08812345" not in texte
-    assert "<NOM>" in texte and "Huntington" in texte
+    assert "<NOM_1>" in texte and "Huntington" in texte
 
 
 def test_ancienne_option_pdf_toujours_acceptee(pdf_factory, tmp_path):

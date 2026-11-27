@@ -56,8 +56,8 @@ def test_lowercase_propagation_leaves_clinical_collisions():
         "Mme petit revient. petit a téléphoné. petit épanchement. "
         "Mme parkinson a répondu. parkinson stable.", require_model=False,
     ) == (
-        "Mme <NOM> revient. <NOM> a téléphoné. petit épanchement. "
-        "Mme <NOM> a répondu. parkinson stable."
+        "Mme <NOM_1> revient. <NOM_1> a téléphoné. petit épanchement. "
+        "Mme <NOM_2> a répondu. parkinson stable."
     )
 
 

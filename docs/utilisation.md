@@ -26,6 +26,12 @@ Le décalage est stable par patient (IPP, NIR/INS ou date de naissance et nom).
 Sans identité exploitable, un décalage pseudo-aléatoire dépend du contenu du PDF,
 pas de son nom. L'année des dates partielles est déduite de la date du courrier
 ou de la date de soins complète la plus proche ; sinon la date est balisée.
+
+Les noms reçoivent par défaut des balises numérotées (`<NOM_1>`,
+`<PRENOM_1>`). Dans un lot, les formes non ambiguës du même nom partagent le
+même numéro. Le numérotage repart à chaque lot ou envoi via l'API. Utilisez
+`--tags plain` pour revenir aux balises sans numéro, ou envoyez le champ
+`tags=plain` à l'API.
 La clé reste dans `~/.config/medanonymize/key` (mode 0600 sur POSIX), ou au
 chemin défini par `MEDANONYMIZE_KEY_FILE`.
 

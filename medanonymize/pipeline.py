@@ -40,6 +40,7 @@ from medanonymize.dates import DateMode, letter_date, parse_date, patient_offset
 from medanonymize.errors import ExtractionError, MedAnonymizeError, ModelUnavailableError
 from medanonymize.extraction import ExtractionResult, extract
 from medanonymize.generalisation import generalise, generalise_age
+from medanonymize.name_tags import DEFAULT_TAG_MODE, NUMBERED_TAG, NameTags, TagMode
 from medanonymize.phi_ner import GlinerNER, guarded_ner_spans, load_ner, union_with_rules
 from medanonymize.phi_rules import NOT_A_NAME, date_shift_identity, find_ocr_phi, find_phi
 from medanonymize.spans import PhiSpan, merge_spans
@@ -71,6 +72,7 @@ PHI_TAGS: dict[str, str] = {
     "PROFESSION": "<PROFESSION>",
     "AGE": "<AGE>",
 }
+_OUTPUT_TAG = re.compile("|".join([NUMBERED_TAG, *map(re.escape, sorted(set(PHI_TAGS.values())))]))
 
 #: Labels dont une fuite est la plus grave — surveillés par les tests bloquants.
 CRITICAL_LABELS = ("NOM", "PRENOM", "SECU", "IPP", "NDA")
@@ -200,6 +202,7 @@ def _render(
     spans: list[PhiSpan],
     replacements: dict[int, str],
     *,
+    name_tags: NameTags | None = None,
     generalise_mode: bool = False,
     birth_precision: str = "year",
 ) -> str:
@@ -210,8 +213,11 @@ def _render(
     exploitable (code postal -> département, établissement -> type) la reçoit plutôt
     qu'une balise opaque.
     """
+    spans = merge_spans(spans)
+    if name_tags is not None:
+        replacements = replacements | name_tags.replacements(text, spans)
     out = text
-    for span in sorted(merge_spans(spans), reverse=True):
+    for span in reversed(spans):
         literal = replacements.get(span.start)
         if literal is None and generalise_mode:
             literal = generalise(
@@ -360,6 +366,7 @@ def anonymize_text(
     seed: str | None = None,
     entity_types: Collection[str] | None = None,
     ocr: bool = False,
+    tags: TagMode = DEFAULT_TAG_MODE,
 ) -> str:
     """
     Pseudonymiser un texte en remplaçant chaque entité identifiante par sa balise.
@@ -386,6 +393,7 @@ def anonymize_text(
         text,
         spans,
         replacements,
+        name_tags=NameTags() if tags == "numbered" else None,
         generalise_mode=generalise_mode,
         birth_precision=birth_precision,
     )
@@ -394,13 +402,9 @@ def anonymize_text(
 def count_phi(anonymized: str) -> tuple[int, dict[str, int]]:
     """Compter les balises PHI présentes dans un texte pseudonymisé."""
     stats: dict[str, int] = {}
-    total = 0
-    for tag in sorted(set(PHI_TAGS.values())):
-        count = len(re.findall(re.escape(tag), anonymized))
-        if count:
-            stats[tag] = count
-            total += count
-    return total, stats
+    for tag in _OUTPUT_TAG.findall(anonymized):
+        stats[tag] = stats.get(tag, 0) + 1
+    return sum(stats.values()), dict(sorted(stats.items()))
 
 
 def process_pdf_pipeline(
@@ -416,6 +420,7 @@ def process_pdf_pipeline(
     generalise_mode: bool = False,
     birth_precision: str = "year",
     entity_types: Collection[str] | None = None,
+    tags: TagMode = DEFAULT_TAG_MODE,
 ) -> str:
     """
     Extraction PDF -> pseudonymisation -> Markdown anonymisé.
@@ -444,6 +449,7 @@ def process_pdf_pipeline(
         source,
         spans,
         replacements,
+        name_tags=NameTags() if tags == "numbered" else None,
         generalise_mode=generalise_mode,
         birth_precision=birth_precision,
     )
@@ -469,6 +475,9 @@ def process_pdf_detailed(
     birth_precision: str = "year",
     anonymize: bool = True,
     entity_types: Collection[str] | None = None,
+    tags: TagMode = DEFAULT_TAG_MODE,
+    name_tags: NameTags | None = None,
+    include_sections: bool = True,
 ) -> dict:
     """
     Variante retournant les sections anonymisées et les statistiques.
@@ -479,6 +488,7 @@ def process_pdf_detailed(
     """
     result: ExtractionResult = extract(input_pdf)
     source = result.body if body_only else result.markdown
+    name_tags = (name_tags or NameTags()) if tags == "numbered" else None
 
     if nlp is None and require_model:
         nlp = build_nlp_pipeline()
@@ -498,6 +508,7 @@ def process_pdf_detailed(
             text,
             spans,
             replacements,
+            name_tags=name_tags,
             generalise_mode=generalise_mode,
             birth_precision=birth_precision,
         )
@@ -505,16 +516,18 @@ def process_pdf_detailed(
     if not anonymize:
         # Revue manuelle : texte brut + entités localisées, pour que l'interface
         # puisse proposer, corriger ou poser des balises à la main.
+        spans = find_all_phi(source, nlp, entity_types=entity_types, ocr=result.ocr_used)
+        replacements = name_tags.replacements(source, spans) if name_tags is not None else {}
         detected = [
             {
                 "start": span.start,
                 "end": span.end,
                 "label": span.label,
-                "tag": PHI_TAGS.get(span.label, f"<{span.label}>"),
+                "tag": replacements.get(span.start, PHI_TAGS.get(span.label, f"<{span.label}>")),
                 "text": source[span.start : span.end],
                 "source": span.source,
             }
-            for span in find_all_phi(source, nlp, entity_types=entity_types, ocr=result.ocr_used)
+            for span in spans
         ]
         return {
             "anonymized": source,
@@ -559,7 +572,7 @@ def process_pdf_detailed(
         "discarded_phi": ecartes,
         "detected": [],
         "anonymized_mode": True,
-        "sections": {name: treat(text) for name, text in result.sections.items()},
+        "sections": {name: treat(text) for name, text in result.sections.items()} if include_sections else {},
         "pages": result.pages,
         "ocr_used": result.ocr_used,
         "removed_lines": len(result.removed_lines),
@@ -649,6 +662,10 @@ def _build_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--tags", choices=("numbered", "plain"), default=DEFAULT_TAG_MODE,
+        help="Balises de noms numérotées par lot (défaut) ou balises sans numéro",
+    )
+    parser.add_argument(
         "--birth-precision",
         choices=("year", "month"),
         default="year",
@@ -691,6 +708,7 @@ def _write_private_text(path: Path, content: str) -> None:
 
 def _process_cli_file(
     source: Path, output: Path | None, args: argparse.Namespace, nlp, index: int,
+    name_tags: NameTags | None = None,
 ) -> int:
     try:
         if output is not None and output.resolve() == source.resolve():
@@ -706,6 +724,9 @@ def _process_cli_file(
             generalise_mode=args.generalise,
             birth_precision=args.birth_precision,
             entity_types=args.entities,
+            tags=args.tags,
+            name_tags=name_tags,
+            include_sections=args.sections and output is None,
         )
         if output is not None:
             _write_private_text(output, detailed["anonymized"])
@@ -790,9 +811,10 @@ def main(argv: list[str] | None = None) -> int:
     manifest = io.StringIO(newline="")
     writer = csv.writer(manifest)
     writer.writerow(("input_path", "output_name"))
+    name_tags = NameTags() if args.tags == "numbered" else None
     for index, pdf in enumerate(inputs, 1):
         destination = output / f"doc_{index:04d}.txt"
-        result = _process_cli_file(pdf, destination, args, nlp, index)
+        result = _process_cli_file(pdf, destination, args, nlp, index, name_tags)
         if result:
             status = result
         else:

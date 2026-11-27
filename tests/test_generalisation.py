@@ -95,7 +95,7 @@ def test_pas_de_generalisation_pour_les_identifiants_directs():
     """Un NIR ou un nom n'a pas de forme intermédiaire qui garde du sens."""
     sortie = _gen("NIR: 2 58 04 75 116 001 42 - Patient: DUPONT Marie\n")
     assert "<NIR>" in sortie
-    assert "<NOM>" in sortie
+    assert "<NOM_1>" in sortie
 
 
 def test_generalisation_desactivee_par_defaut():

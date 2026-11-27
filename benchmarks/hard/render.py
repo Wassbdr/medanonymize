@@ -50,6 +50,7 @@ def _copy_block(b: Builder, report: Report, block: dict) -> None:
     for source, dest in ((report.entities, b.entities), (report.keep, b.keep)):
         dest.extend({**span, "start": span["start"] + delta, "end": span["end"] + delta}
                     for span in source if start <= span["start"] < end)
+    b.person_at.update({pos + delta: person for pos, person in report.person_at.items() if start <= pos < end})
 
 
 def _paged(report: Report) -> Report:
@@ -57,6 +58,7 @@ def _paged(report: Report) -> Report:
     meta = report.meta
     for i, blocks in enumerate((report.blocks[:3], report.blocks[3:]), start=1):
         b.block("banner")
+        b.person_at[b.size] = meta["patient"]
         b.e("NOM", meta["patient"], "name_nocue").t(" - né(e) le ")
         b.e("DATE", meta["birth_date"], "date_birth").t(" - IPP ")
         b.e("IPP", meta["ipp"], "id_std").t("\n")

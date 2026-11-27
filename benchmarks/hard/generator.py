@@ -99,6 +99,7 @@ class Report:
     keep: list[dict]
     blocks: list[dict]
     meta: dict
+    person_at: dict[int, str]
 
     def gold_sha256(self) -> str:
         gold = {"text": self.text, "entities": self.entities, "keep": self.keep}
@@ -113,6 +114,7 @@ class Builder:
         self.entities: list[dict] = []
         self.keep: list[dict] = []
         self.blocks: list[dict] = []
+        self.person_at: dict[int, str] = {}
 
     def block(self, kind: str) -> None:
         if self.blocks:
@@ -124,7 +126,9 @@ class Builder:
         self.size += len(value)
         return self
 
-    def e(self, label: str, value: str, cat: str) -> Builder:
+    def e(self, label: str, value: str, cat: str, *, person: Person | None = None) -> Builder:
+        if person is not None:
+            self.person_at[self.size] = person.inverted
         self.entities.append({
             "label": label, "cat": cat, "zone": self.blocks[-1]["kind"],
             "start": self.size, "end": self.size + len(value), "text": value,
@@ -138,7 +142,7 @@ class Builder:
     def report(self, doc_id: str, meta: dict) -> Report:
         if self.blocks:
             self.blocks[-1]["end"] = self.size
-        return Report(doc_id, "".join(self.parts), self.entities, self.keep, self.blocks, meta)
+        return Report(doc_id, "".join(self.parts), self.entities, self.keep, self.blocks, meta, self.person_at)
 
 
 @dataclass(frozen=True)
@@ -238,9 +242,9 @@ def _letter(rng: random.Random, i: int) -> Report:
     b.block("letterhead")
     b.e("HOPITAL", f"CENTRE HOSPITALIER DE {city.upper()} - LES AULNES BLEUS", "hospital").t("\n")
     b.t("Pôle médecine - Service de neurologie\nChef de service : Pr ")
-    b.e("NOM", head.full, head.cat).t("\nPraticiens : Dr ")
-    b.e("NOM", gp.short, "name_cue").t(" - ")
-    b.e("NOM", nurse.inverted, "name_nocue").t(" (cadre de santé)\n")
+    b.e("NOM", head.full, head.cat, person=head).t("\nPraticiens : Dr ")
+    b.e("NOM", gp.short, "name_cue", person=gp).t(" - ")
+    b.e("NOM", nurse.inverted, "name_nocue", person=nurse).t(" (cadre de santé)\n")
     b.t("Secrétariat : ").e("TEL", header_phone, "tel").t(" (poste ")
     b.e("TEL", _digits(rng, 4), "tel_short").t(")\nFINESS : ")
     b.e("FINESS", "29" + _digits(rng, 7), "id_rare").t("\n")
@@ -253,12 +257,12 @@ def _letter(rng: random.Random, i: int) -> Report:
     if slot == 23:
         form = 0
     if form == 0:
-        b.t("PATIENT | ").e("NOM", f"{civility} {patient.inverted.upper()}", "name_upper")
+        b.t("PATIENT | ").e("NOM", f"{civility} {patient.inverted.upper()}", "name_upper", person=patient)
     elif form == 1:
-        b.t("patient | ").e("NOM", patient.inverted.lower(), "name_lower")
+        b.t("patient | ").e("NOM", patient.inverted.lower(), "name_lower", person=patient)
     else:
-        b.t("Nom | ").e("NOM", patient.last.upper(), patient.cat)
-        b.t(" | Prénom | ").e("PRENOM", patient.first, "name_cue")
+        b.t("Nom | ").e("NOM", patient.last.upper(), patient.cat, person=patient)
+        b.t(" | Prénom | ").e("PRENOM", patient.first, "name_cue", person=patient)
     b.t("\nNé(e) le | ").e("DATE", birth_display, "date_birth").t(f" | Sexe | {sex}\n")
     b.t("IPP | ").e("IPP", ipp, "id_std").t(" | Séjour | ").e("NDA", _digits(rng, 9), "id_std")
     b.t("\nINS | ").e("SECU", _nir(rng, birth, sex), "id_std")
@@ -267,13 +271,13 @@ def _letter(rng: random.Random, i: int) -> Report:
     b.block("body")
     b.e("VILLE", city, "city_cue" if slot % 2 else "city_nocue").t(", le ")
     b.e("DATE", f"{current.day} {month} {current.year}", "date_prose").t("\nCher ")
-    b.e("PRENOM", patient.first, "name_nocue").t(",\n")
+    b.e("PRENOM", patient.first, "name_nocue", person=patient).t(",\n")
     if slot % 6 == 0:
-        b.t("NOUS AVONS REVU ").e("NOM", f"{civility} {patient.inverted.upper()}", "name_upper")
+        b.t("NOUS AVONS REVU ").e("NOM", f"{civility} {patient.inverted.upper()}", "name_upper", person=patient)
     elif slot % 4 == 1:
-        b.t("j'ai revu ").e("NOM", f"{civility.lower()} {patient.last.lower()}", "name_lower")
+        b.t("j'ai revu ").e("NOM", f"{civility.lower()} {patient.last.lower()}", "name_lower", person=patient)
     else:
-        b.e("NOM", patient.full, "name_nocue").t(" est revenu me voir")
+        b.e("NOM", patient.full, "name_nocue", person=patient).t(" est revenu me voir")
     prior = current.replace(day=current.day - 1)
     b.t(" le ").e("DATE", f"{WEEKDAYS[prior.weekday()]} {prior.day} {month}", "date_prose").t(". ")
     if old:
@@ -307,9 +311,9 @@ def _letter(rng: random.Random, i: int) -> Report:
         b.k(COLLISIONS[patient.last], "word_collision")
     else:
         b.k(BARE_EPONYMS[slot % len(BARE_EPONYMS)], "eponym_bare")
-    b.t(". ").e("NOM", patient.last, patient.cat).t(" se plaint peu. Vu avec Mme ")
-    b.e("NOM", relative.last[0] + ".", "name_initials").t(" et le Dr ")
-    b.e("NOM", author.initials, "name_initials").t("\n")
+    b.t(". ").e("NOM", patient.last, patient.cat, person=patient).t(" se plaint peu. Vu avec Mme ")
+    b.e("NOM", relative.last[0] + ".", "name_initials", person=relative).t(" et le Dr ")
+    b.e("NOM", author.initials, "name_initials", person=author).t("\n")
 
     b.block("table")
     b.t("Biologie | ").e("DATE", f"{prior:%d/%m/%Y}", "date_full").t(" | ")
@@ -317,7 +321,7 @@ def _letter(rng: random.Random, i: int) -> Report:
     b.t("Hémoglobine g/dl | 12,6 | 12,8\nCréatinine µmol/L | 75 | 79\n")
     b.k("VS 102 MM", "rule_trap").t(" | CRP mg/L | 8\nPrélèvement n° | ")
     b.e("NDA", f"{current:%y}H{_digits(rng, 5)}", "id_rare").t(" | validé par | ")
-    b.e("NOM", f"{head.last.upper()} {head.first[0]}.", "name_nocue").t("\n")
+    b.e("NOM", f"{head.last.upper()} {head.first[0]}.", "name_nocue", person=head).t("\n")
 
     b.block("body")
     b.t("Conclusion : ").k(eponyms[3], "eponym").t(".\nContrôle prévu le ")
@@ -330,20 +334,21 @@ def _letter(rng: random.Random, i: int) -> Report:
     b.e("URL", "www.aulnes-bleus.example/rdv", "url").t("\n")
 
     b.block("signature")
-    b.t("Bien amicalement,\n").e("NOM", author.full, "name_nocue").t("\nPraticien hospitalier - RPPS ")
+    b.t("Bien amicalement,\n").e("NOM", author.full, "name_nocue", person=author)
+    b.t("\nPraticien hospitalier - RPPS ")
     b.e("ID_PRO", "1000" + _digits(rng, 7), "id_rare").t(" - ADELI ")
     b.e("ID_PRO", f"29 1 {_digits(rng, 5)} {_digits(rng, 1)}", "id_rare").t("\nDicté par ")
-    b.e("NOM", author.short, "name_initials").t(", interne - Réf : ")
+    b.e("NOM", author.short, "name_initials", person=author).t(", interne - Réf : ")
     b.e("NOM", author.initials.replace(".", "") + "/" + nurse.initials.replace(".", "").lower(),
-        "name_initials").t("\nCopie : Dr ").e("NOM", gp.last, gp.cat)
+        "name_initials").t("\nCopie : Dr ").e("NOM", gp.last, gp.cat, person=gp)
     b.t(", Maison de santé du Pin Bleu, ").e("VILLE", copy_city, "city_nocue").t("\nSigné le ")
     b.e("DATE", f"{current:%d/%m/%Y}", "date_full").t("\n")
 
     b.block("handnote")
-    b.t("Rappeler ").e("PRENOM", patient.first, "name_nocue").t(" au ")
+    b.t("Rappeler ").e("PRENOM", patient.first, "name_nocue", person=patient).t(" au ")
     b.e("TEL", _phone(rng, 0), "tel").t(" - RDV ")
     b.e("DATE", f"{current.day}/{current.month}", "date_prose").t(" avec Dr ")
-    b.e("NOM", author.last, author.cat).t("\n")
+    b.e("NOM", author.last, author.cat, person=author).t("\n")
     return b.report(f"hard-{i + 1:03d}", {
         "patient": patient.inverted, "birth_date": birth_display, "ipp": ipp,
         "city": city, "phone": header_phone,
@@ -369,13 +374,13 @@ def _social(b: Builder, rng: random.Random, slot: int, relative: Person,
     b.t(". Originaire de ").e("VILLE", origin, "city_nocue").t(". Son fils vit à ")
     b.e("VILLE", word_city, "city_word").t(".\n")
     if slot < 7:
-        b.t("Aidant principal : ").e("NOM", relative.inverted, "name_nocue").t(" (")
+        b.t("Aidant principal : ").e("NOM", relative.inverted, "name_nocue", person=relative).t(" (")
         b.e("MAIL", relative.mail + "[at]mail.example", "mail_obfuscated").t(")")
     elif slot % 2:
-        b.t("Personne de confiance : sa fille ").e("NOM", relative.full, "name_nocue").t(", ")
+        b.t("Personne de confiance : sa fille ").e("NOM", relative.full, "name_nocue", person=relative).t(", ")
         b.e("TEL", _phone(rng, 0), "tel")
     else:
-        b.e("PRENOM", relative.first, "name_nocue").t(" (sa fille) : ")
+        b.e("PRENOM", relative.first, "name_nocue", person=relative).t(" (sa fille) : ")
         b.e("TEL", _phone(rng, 0), "tel")
     profession = (
         f"boulanger à {origin}", "institutrice à l'école des Alouettes", "marin-pêcheur",
@@ -386,5 +391,5 @@ def _social(b: Builder, rng: random.Random, slot: int, relative: Person,
     b.e("PLAQUE", plate, "id_rare").t(".\n")
     b.k(("Suivi en ville", "Retour de son fils prévu", "Retour à domicile",
          "Admission de son épouse en EHPAD")[slot % 4], "commune_trap").t(".\n")
-    b.t("Infirmière : ").e("NOM", nurse.full, "name_nocue").t(" ; kinésithérapeute : ")
-    b.e("NOM", physio.full, "name_cue").t(" (").e("TEL", _phone(rng, 3), "tel").t(").\n")
+    b.t("Infirmière : ").e("NOM", nurse.full, "name_nocue", person=nurse).t(" ; kinésithérapeute : ")
+    b.e("NOM", physio.full, "name_cue", person=physio).t(" (").e("TEL", _phone(rng, 3), "tel").t(").\n")

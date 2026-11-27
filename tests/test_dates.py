@@ -96,7 +96,7 @@ def test_shift_uses_local_hmac_key(key_file):
 
 
 def test_shift_creates_key_on_demand_and_refuses_invalid_key(key_file):
-    assert _anonymize(TEXTE, "tag")
+    assert _anonymize(TEXTE, "tag", tags="plain")
     assert _anonymize("", "shift") == ""
     assert not key_file.exists()
     one = _anonymize(TEXTE, "shift")

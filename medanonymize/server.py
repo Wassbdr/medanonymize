@@ -31,6 +31,7 @@ from medanonymize.errors import (
     ModelUnavailableError,
     ScannedPdfError,
 )
+from medanonymize.name_tags import DEFAULT_TAG_MODE, TagMode
 from medanonymize.pipeline import (
     DEFAULT_AGE_MODE,
     DEFAULT_DATE_MODE,
@@ -221,6 +222,7 @@ async def api_anonymize(
     date_mode: str = Form(DEFAULT_DATE_MODE),
     age_mode: str = Form(DEFAULT_AGE_MODE),
     generalise: bool = Form(False),
+    tags: str = Form(DEFAULT_TAG_MODE),
 ) -> JSONResponse:
     """
     Extraire le corps du compte rendu, et le pseudonymiser sauf demande contraire.
@@ -243,6 +245,9 @@ async def api_anonymize(
     if age_mode not in ("keep", "tag", "generalise"):
         raise HTTPException(status_code=400, detail="Politique d'age inconnue.")
 
+    if tags not in ("numbered", "plain"):
+        raise HTTPException(status_code=400, detail="Mode de balises inconnu.")
+
     if state["nlp"] is None and state["mode"] in ("model", "rules+ner"):
         raise HTTPException(
             status_code=503,
@@ -261,6 +266,7 @@ async def api_anonymize(
             date_mode=cast(DateMode, date_mode),
             age_mode=cast(AgeMode, age_mode),
             generalise_mode=generalise,
+            tags=cast(TagMode, tags),
         )
     except EncryptedPdfError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -295,7 +301,8 @@ async def api_anonymize(
             "suspicions": detailed["suspicions"],
             "anonymized_mode": detailed["anonymized_mode"],
             "detected": detailed["detected"],
-            "tags": sorted(set(PHI_TAGS.values())),
+            "tags": sorted(set(PHI_TAGS.values()) | detailed["stats"].keys()
+                           | {entity["tag"] for entity in detailed["detected"]}),
             "mode": state["mode"],
         }
     )

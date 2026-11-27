@@ -17,7 +17,7 @@ DPO (délégué à la protection des données) à toute mise en production.
 | Obligations | Base légale, information des patients, sécurité, registre, AIPD le cas échéant | Aucune sur le résultat |
 
 MedAnonymize remplace les identifiants **directs** (noms, numéros, coordonnées, dates) par
-des balises (`<NOM>`, `<IPP>`…) ou des valeurs décalées. Il laisse intact le contenu
+des balises (`<NOM_1>`, `<IPP>`…) ou des valeurs décalées. Il laisse intact le contenu
 clinique. Or ce contenu, combiné à d'autres informations (âge,
 service, période, pathologie rare), peut suffire à ré-identifier une personne. Le CEPD
 (ex-G29, avis 05/2014) et la CNIL rappellent que le simple masquage d'identifiants
@@ -48,6 +48,10 @@ librement ou envoyé à un service tiers au motif qu'il serait
   si le modèle local ne peut pas être chargé. Le mode `model` refuse le traitement.
 - **Dates balisées par défaut** : la politique couvre les dates détectées, y compris
   les dates de naissance. Le choix explicite `keep` laisse les dates en clair et avertit.
+- **Noms numérotés par lot** : la correspondance repose sur la clé locale de
+  pseudonymisation et reste en mémoire. Les balises rendent les mentions d'une
+  même personne reconnaissables dans le lot, même si le nom d'origine n'est pas
+  visible. `--tags plain` désactive ce lien.
 - **Sorties locales protégées** : sous POSIX, les fichiers sont en mode 0600 et
   les nouveaux dossiers de sortie en 0700. Les noms de sortie d'un lot sont neutres,
   mais son `index.csv` contient les chemins d'origine et reste sensible. Gardez-le

@@ -35,7 +35,7 @@ const editor = $('editor');
  * lisant toujours le texte via `textContent` — qui restitue exactement la chaîne
  * d'origine, y compris si l'utilisateur a édité librement.
  */
-const TAG_PATTERN = /&lt;[A-Z_]{2,24}&gt;/g;
+const TAG_PATTERN = /&lt;(?:[A-Z_]{2,24}|(?:NOM|PRENOM)_[1-9][0-9]*)&gt;/g;
 
 function escapeHtml(text) {
   return text

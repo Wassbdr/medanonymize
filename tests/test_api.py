@@ -216,7 +216,24 @@ def test_mode_anonymise_ne_renvoie_pas_les_entites_en_clair(client, pdf_factory)
 def test_palette_de_balises_fournie(client, pdf_factory):
     payload = _upload(client, pdf_factory(CR_PAGE_1)).json()
     assert "<NOM>" in payload["tags"]
+    assert "<NOM_1>" in payload["tags"]
+    assert payload["stats"]["<NOM_1>"] >= 1
+    assert payload["total_phi"] == sum(payload["stats"].values())
     assert "<NIR>" in payload["tags"]
+
+
+def test_balises_sans_numero_sur_demande(client, pdf_factory):
+    path = pdf_factory(CR_PAGE_1)
+    with path.open("rb") as handle:
+        response = client.post("/api/anonymize", files={"file": (path.name, handle, "application/pdf")},
+                               data={"tags": "plain"})
+    assert response.status_code == 200
+    payload = response.json()
+    assert "<NOM>" in payload["anonymized_markdown"] and "<NOM_1>" not in payload["tags"]
+    with path.open("rb") as handle:
+        response = client.post("/api/anonymize", files={"file": (path.name, handle, "application/pdf")},
+                               data={"tags": "incorrect"})
+    assert response.status_code == 400
 
 
 def test_date_mode_transmis(client, pdf_factory):

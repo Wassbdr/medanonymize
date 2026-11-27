@@ -78,7 +78,7 @@ def test_rules_ner_explicit_mode_adds_spans_and_keeps_rules(monkeypatch):
     monkeypatch.setattr(pipeline, "load_ner", lambda: model)
     assert pipeline.select_detection_mode("rules+ner") == ("rules+ner", model)
     text = "Le courrier cite Élise Faucon. IPP : A12345678."
-    assert pipeline.anonymize_text(text, model) == "Le courrier cite <NOM>. IPP : <IPP>."
+    assert pipeline.anonymize_text(text, model) == "Le courrier cite <NOM_1>. IPP : <IPP>."
     monkeypatch.setattr(pipeline, "find_spec", lambda _: None)
     assert pipeline.select_detection_mode("auto") == ("rules", None)
 

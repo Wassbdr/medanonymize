@@ -105,7 +105,7 @@ def main() -> int:
                 [payload, pdf.name],
             )
             page.wait_for_selector("#editor-section:not([hidden])", timeout=60000)
-            page.wait_for_function("document.getElementById('editor').innerText.includes('<NOM>')")
+            page.wait_for_function("/<NOM_[1-9][0-9]*>/.test(document.getElementById('editor').innerText)")
             page.locator("#stats-bar").scroll_into_view_if_needed()
             caption(page, "2 · Identifiants balisés sur le poste : noms, dates, NIR, IBAN…")
             page.wait_for_timeout(2500)

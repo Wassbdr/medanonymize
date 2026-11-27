@@ -1,3 +1,4 @@
+from collections import Counter
 from pathlib import Path
 
 import pymupdf
@@ -5,7 +6,15 @@ import pytest
 
 from benchmarks.hard import generate, render_pdf, scan
 from benchmarks.hard.render import LAYOUTS, PROFILES
-from benchmarks.hard.score import OUTPUT, REPORTS_PER_SPLIT, SPLITS, _new_group, score_document
+from benchmarks.hard.score import (
+    OUTPUT,
+    REPORTS_PER_SPLIT,
+    SPLITS,
+    _new_group,
+    score_document,
+    score_person_tags,
+)
+from medanonymize.spans import PhiSpan
 from scripts.comparison import align
 
 
@@ -102,3 +111,19 @@ def test_scoring_breakdowns_and_document_coverage():
     assert group["fully_redacted"] == 1
     assert group["by_category"]["tel_short"]["unaligned"] == 1
     assert group["by_keep_category"]["rule_trap"]["unaligned"] == 7
+
+
+def test_person_metric_uses_tag_indices_and_counts_unaligned_people_in_denominator():
+    text = "Faucon Lucie Morel"
+    gold = [({"start": start}, start, end) for start, end in ((0, 6), (7, 12), (13, 18))]
+    gold.append(({"start": 19}, None, None))
+    people = {0: "a", 7: "a", 13: "b", 19: "c"}
+    spans = [PhiSpan(0, 6, "NOM"), PhiSpan(7, 12, "PRENOM"), PhiSpan(13, 18, "NOM")]
+    result = Counter()
+    score_person_tags(result, text, gold, people, spans, {0: "<NOM_1>", 7: "<PRENOM_1>", 13: "<NOM_2>"})
+    assert result == {
+        "persons": 3, "plain_distinguished": 1, "numbered_distinguished": 2, "repeated": 1, "consistent": 1,
+    }
+    result.clear()
+    score_person_tags(result, "", [], {}, [], {})
+    assert result.total() == 0

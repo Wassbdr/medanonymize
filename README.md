@@ -63,6 +63,14 @@ full care date to infer a year; if that is not possible, they are tagged.
 `--entities NOM,PRENOM,IPP` restricts which types are masked; unselected types
 remain visible.
 
+Names use neutral numbered tags such as `<NOM_1>` and `<PRENOM_1>` by
+default. Numbers follow first appearance within a CLI batch, and unambiguous
+variants of a name share a number across its files. The same local key is used
+for an HMAC of the normalized name, with a separate purpose from date shifting.
+The lookup stays in memory and is reset for each run or API upload. Use
+`--tags plain` to restore unnumbered tags. Review homonyms and incomplete names
+manually; numbering is not proof of identity.
+
 For opt-in CPU named entity recognition without gated weights, see the
 [local GLiNER setup](docs/NER.md) for `--mode rules+ner`.
 

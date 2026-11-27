@@ -14,8 +14,10 @@ from importlib.metadata import version
 from pathlib import Path
 
 from medanonymize.extraction import ExtractionResult, extract
+from medanonymize.name_tags import NAME_LABELS, NameTags
 from medanonymize.ocr import ocr_language_available, ocr_version
 from medanonymize.pipeline import find_all_phi
+from medanonymize.spans import PhiSpan
 from scripts.comparison import Detector, align, measure, new_result, normalized, pct
 
 from .generator import generate
@@ -86,6 +88,33 @@ def _edit_distance(left: str, right: str) -> int:
     return row[-1]
 
 
+def score_person_tags(result: Counter, text: str, gold: list, person_at: Mapping[int, str],
+                      spans: list[PhiSpan], tags: Mapping[int, str]) -> None:
+    plain: dict[str, Counter] = defaultdict(Counter)
+    numbered: dict[str, Counter] = defaultdict(Counter)
+    repeats: Counter = Counter()
+    tagged_positions: dict[int, str] = {}
+    for span in spans:
+        if span.label in NAME_LABELS and span.start in tags:
+            index = tags[span.start].rsplit("_", 1)[-1][:-1]
+            tagged_positions.update(dict.fromkeys(range(span.start, span.end), index))
+    for item, start, end in gold:
+        person = person_at.get(item["start"])
+        if person is None or start is None:
+            continue
+        chars = [i for i in range(start, end) if text[i].isalnum()]
+        if chars and all(i in tagged_positions for i in chars):
+            plain[person]["NOM"] += 1
+            numbered[person].update(dict.fromkeys(tagged_positions[i] for i in chars).keys())
+            repeats[person] += 1
+    result["persons"] += len(set(person_at.values()))
+    result["plain_distinguished"] += len({counts.most_common(1)[0][0] for counts in plain.values()})
+    result["numbered_distinguished"] += len({counts.most_common(1)[0][0] for counts in numbered.values()})
+    repeated = [counts for person, counts in numbered.items() if repeats[person] > 1]
+    result["repeated"] += len(repeated)
+    result["consistent"] += sum(len(counts) == 1 for counts in repeated)
+
+
 def _setup() -> dict:
     cpu = platform.processor() or platform.machine()
     cpuinfo = Path("/proc/cpuinfo")
@@ -123,7 +152,8 @@ def evaluate(splits: Mapping[str, int], detectors: Mapping[str, Detector], *,
         for split, seed in splits.items():
             reports = generate(REPORTS_PER_SPLIT, seed)
             groups = {}
-            results["splits"][split] = {"seed": seed, "variants": groups}
+            person_tags: Counter = Counter()
+            results["splits"][split] = {"seed": seed, "variants": groups, "person_tags": person_tags}
             for layout, profile in variants[:1] if quick else variants:
                 variant = f"scan/{layout}-{profile}" if profile else f"text/{layout}"
                 group = {name: _new_group() for name in detectors}
@@ -142,6 +172,10 @@ def evaluate(splits: Mapping[str, int], detectors: Mapping[str, Detector], *,
                         raise RuntimeError(f"{split}/{variant}/{report.doc_id} did not exercise OCR")
                     text = extraction.markdown
                     gold, terms = align(rendered, text)
+                    if variant == "text/letter":
+                        name_spans = find_all_phi(text)
+                        tags = NameTags().replacements(text, name_spans)
+                        score_person_tags(person_tags, text, gold, rendered.person_at, name_spans, tags)
                     for name, detect in detectors.items():
                         start = time.perf_counter()
                         detect_cpu_start = _cpu_seconds() if cpu_timing else 0.0
@@ -242,6 +276,19 @@ def markdown(results: dict) -> str:
             ("Keep phrases touched by category", "by_keep_category", "touched", "Category"),
         ):
             lines += ["", f"### {heading}", "", *_detail(variants, key, outcome, label)]
+        if tags := data.get("person_tags"):
+            total = tags["persons"]
+            plain, numbered = tags["plain_distinguished"], tags["numbered_distinguished"]
+            lines += [
+                "", "### Persons distinguished (rules, text/letter)", "",
+                "Use each gold person's most frequent identifier among fully masked name mentions. "
+                "Count distinct identifiers per letter, summed over letters; unmatched persons "
+                "remain in the denominator. NOM and PRENOM with the same index count as one.",
+                "",
+                f"Plain: {plain}/{total} ({pct(plain, total)}); "
+                f"numbered: {numbered}/{total} ({pct(numbered, total)}). "
+                f"Repeated persons with exactly one index: {tags['consistent']}/{tags['repeated']}.",
+            ]
         lines.append("")
     return "\n".join(lines)
 
