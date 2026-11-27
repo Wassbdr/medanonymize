@@ -33,6 +33,8 @@ librement ou envoyé à un service tiers au motif qu'il serait
   Aucune requête réseau n'est émise pendant le traitement d'un document. Le seul accès
   réseau est le téléchargement unique du modèle `AP-HP/eds-pseudo-public`, déclenché
   explicitement par l'utilisateur.
+  La télémétrie ONNX Runtime est désactivée au démarrage et la CI vérifie qu'un lot
+  de PDF fictifs se traite dans la CLI et l'interface sans connexion externe.
 - **Écoute locale uniquement** : l'interface web écoute sur `127.0.0.1` et refuse
   d'écouter sur le réseau sans `MEDANONYMIZE_ALLOW_REMOTE=1` (elle n'a pas
   d'authentification).

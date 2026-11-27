@@ -18,5 +18,14 @@
   "3. Score IBANs with OCR-altered check digits": [
     ["Align changed check digits by the unchanged country code and account digits; no rule change", "Recall: main scan", "95.8%", "+0.2 pp"],
     ["Score the two previously unaligned IBANs", "Unaligned structured annotations: main / held-out (text + scan)", "0 / 0", "-2 / 0"]
+  ],
+  "Hard set baseline": [
+    ["MedAnonymize rules; dev (7001) / held-out (7919)", "text/letter recall; keep touched", "731/1584 (46.1%) / 735/1584 (46.4%); 224/492 / 222/492", "baseline"],
+    ["MedAnonymize rules; dev (7001) / held-out (7919)", "scan/letter-office recall; keep touched", "669/1584 (42.2%) / 667/1584 (42.1%); 201/492 / 201/492", "baseline"],
+    ["MedAnonymize rules; dev (7001) / held-out (7919)", "scan/letter-noisy recall; keep touched", "600/1584 (37.9%) / 611/1584 (38.6%); 167/492 / 175/492", "baseline"]
+  ],
+  "Round 3, item 2: Locality": [
+    ["Disable ONNX Runtime telemetry and test offline processing (20 fictitious PDFs, rules only)", "Non-loopback connect attempts: AF_INET / AF_INET6", "3 / 0 before; 0 / 0 after", "-3 / 0"],
+    ["Same input, CLI and dependencies under strace", "All connect attempts: AF_INET / AF_INET6", "9 / 0 before; 0 / 0 after", "-9 / 0"]
   ]
 }

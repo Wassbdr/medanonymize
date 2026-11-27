@@ -1,3 +1,3 @@
-# Les dépendances sont déclarées dans pyproject.toml. Équivalent de :
-#   pip install ".[model]"
+# Dépendances d'exécution verrouillées, avec l'extra modèle en installation locale.
+-r requirements.lock
 -e .[model]
