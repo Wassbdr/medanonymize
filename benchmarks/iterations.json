@@ -48,5 +48,14 @@
     ["Same rules, office scans", "Hard dev scan/letter-office: recall; keep touched", "707/1584 -> 808/1584; 0/492 -> 0/492", "+101 identifiers / 0 keep touched"],
     ["Hard dev text/letter", "Recall: id_rare / id_std / tel_short / all name annotations in table zones", "71/192 -> 192/192; 25/72 -> 72/72; 0/24 -> 24/24; 0/55 -> 52/55", "+121 / +47 / +24 / +52"],
     ["Existing benchmark, rules only", "Recall: main text / scan; held-out text / scan; clinical terms touched; aligned structured leaks", "1038/1043 (99.5%) / 999/1043 (95.8%); 1065/1071 (99.4%) / 1027/1071 (95.9%); 0/324 and 0 aligned structured leaks in each variant", "unchanged"]
+  ],
+  "Round 3, item 6: Partial dates and keyed shifts": [
+    ["Detect prose dates, day ranges and guarded numeric partials", "Hard held-out text/letter: recall; date_prose; keep touched", "1081/1584 -> 1185/1584; 64/168 -> 168/168; 0/492 -> 0/492", "+104 identifiers / 0 keep touched"],
+    ["Same rules, office scans", "Hard held-out scan/letter-office: recall; date_prose; keep touched", "803/1584 -> 904/1584; 66/168 -> 167/168; 0/492 -> 0/492", "+101 identifiers / 0 keep touched"],
+    ["Tune on dev only", "Hard dev text/letter: recall; date_prose; keep touched", "1074/1584 -> 1178/1584; 64/168 -> 168/168; 0/492 -> 0/492", "+104 identifiers / 0 keep touched"],
+    ["Same rules, office scans", "Hard dev scan/letter-office: recall; date_prose; keep touched", "808/1584 -> 912/1584; 64/168 -> 168/168; 0/492 -> 0/492", "+104 identifiers / 0 keep touched"],
+    ["Hard text and office scan, both splits", "Keep touched: score_fraction / relative_date", "0/72 -> 0/72; 0/48 -> 0/48 in every variant", "unchanged"],
+    ["Keyed patient shifts on the same 24 hard dev text/letter extracts; case-insensitive date values checked with whitespace normalization", "Gold values in clear in shift output: date_prose / date_full / date_birth", "144/168 -> 0/168; 0/120 -> 0/120; 0/24 -> 0/24", "-144 clear date values"],
+    ["Existing benchmark, rules only", "Recall: main text / scan; held-out text / scan; clinical terms touched; aligned structured leaks", "1038/1043 (99.5%) / 999/1043 (95.8%); 1065/1071 (99.4%) / 1027/1071 (95.9%); 0/324 and 0 aligned structured leaks in each variant", "unchanged"]
   ]
 }

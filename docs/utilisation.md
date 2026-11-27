@@ -22,6 +22,12 @@ Le PDF n'est jamais réécrit.
 visibles. Par défaut, `--date-mode tag` balise les dates détectées, y compris
 les dates de naissance. `--date-mode keep` les conserve en clair avec un
 avertissement ; `--date-mode shift` conserve les écarts entre dates complètes.
+Le décalage est stable par patient (IPP, NIR/INS ou date de naissance et nom).
+Sans identité exploitable, un décalage pseudo-aléatoire dépend du contenu du PDF,
+pas de son nom. L'année des dates partielles est déduite de la date du courrier
+ou de la date de soins complète la plus proche ; sinon la date est balisée.
+La clé reste dans `~/.config/medanonymize/key` (mode 0600 sur POSIX), ou au
+chemin défini par `MEDANONYMIZE_KEY_FILE`.
 
 La CLI et le serveur utilisent le mode `auto` par défaut : avec edsnlp et les
 poids locaux, le modèle est chargé ; sinon, le traitement continue avec les

@@ -17,16 +17,23 @@ Le module ne dépend ni d'edsnlp ni de spaCy : il est testable seul et instantan
 from __future__ import annotations
 
 import re
+import unicodedata
 
 from medanonymize.communes import find_communes
-from medanonymize.dates import MONTH_PATTERN, NUMERIC_DATE_PATTERN
+from medanonymize.dates import (
+    FULL_PROSE_DATE,
+    NUMERIC_DATE_PATTERN,
+    RE_FULL_DATE,
+    RE_MONTH_DATE,
+    RE_PARTIAL_NUMERIC_DATE,
+    RE_PROSE_DATE,
+    parse_date,
+)
 from medanonymize.spans import PhiSpan
 
 # --------------------------------------------------------------------------------------
 # Vocabulaires
 # --------------------------------------------------------------------------------------
-
-MONTHS = MONTH_PATTERN
 
 CIVILITES = (
     r"M\.|MM\.|Mr\.?|Mme\.?|Mmes\.?|Mlle\.?|Melle\.?|Madame|Monsieur|Mademoiselle|"
@@ -106,26 +113,18 @@ def _clean(token: str) -> str:
 # Motifs
 # --------------------------------------------------------------------------------------
 
-RE_DATE_NUM = re.compile(rf"\b{NUMERIC_DATE_PATTERN}\b")
-
-# Date littérale complète : « 15 mars 2024 », « 1er janvier 2023 ».
-RE_DATE_TXT = re.compile(
-    rf"\b\d{{1,2}}(?:er)?[ \t]+(?:{MONTHS})\.?[ \t]+\d{{2,4}}\b"
-    r"(?![ \t]*(?:ans?|années?)\b)", re.IGNORECASE
-)
-
-# Date littérale PARTIELLE : « vu le 3 mai », « depuis mars 2024 ». Ces formes
-# fuyaient entièrement puisque `eds.dates` écrivait dans `doc.spans["dates"]`,
-# jamais relu par l'ancien code.
-RE_DATE_PARTIELLE = re.compile(
-    rf"\b(?:\d{{1,2}}(?:er)?[ \t]+(?:{MONTHS})|(?:{MONTHS})[ \t]+\d{{4}})\b",
-    re.IGNORECASE,
-)
-
 RE_DATE_NAISSANCE = re.compile(
     r"\b(?:n[ée]{1,2}\(?e?\)?[ \t]*(?:le)?|date[ \t]+de[ \t]+naissance|ddn)"
-    rf"[ \t]*:?[ \t]*({NUMERIC_DATE_PATTERN}"
-    rf"|\d{{1,2}}(?:er)?[ \t]+(?:{MONTHS})\.?[ \t]+\d{{2,4}})",
+    rf"[ \t]*:?[ \t]*({NUMERIC_DATE_PATTERN}\b|{FULL_PROSE_DATE})",
+    re.IGNORECASE,
+)
+_CLINICAL_SCORE = r"TA|PA|EVA|MMS"
+RE_SCORE_CONTEXT = re.compile(
+    rf"\b(?:{_CLINICAL_SCORE}|score(?:[ \t]+de[ \t]+[^\W\d_]+)?|"
+    r"pression[ \t]+art[ée]rielle)[ \t:=]*(?:\([ \t]*)?$", re.IGNORECASE,
+)
+RE_PARTIAL_DATE_CUE = re.compile(
+    r"\b(?:le|du|au|depuis|jusqu'au|RDV|date)[ \t:=]*(?:\([ \t]*)?$",
     re.IGNORECASE,
 )
 
@@ -252,6 +251,7 @@ _CLINICAL_UNIT = (
     r"UI|IU|U|mUI|Giga|bpm|Hz|kPa|kcal|ans?|unit[ée]s?|cellules?|comprim[ée]s?)\b|%"
 )
 RE_REFERENCE_UNIT = re.compile(rf"\d+[ \t]*(?:\|[ \t]*)?(?:{_CLINICAL_UNIT})", re.IGNORECASE)
+RE_DATE_UNIT = re.compile(rf"[ \t]*(?:{_CLINICAL_UNIT})", re.IGNORECASE)
 RE_REFERENCE_MEASUREMENT = re.compile(r"(?:[.,/]\d|[ \t]*[%/])")
 RE_CLINICAL_REFERENCE_CUE = re.compile(
     r"\b(?:dose|posologie|concentration|valeur|r[ée]sultat|glyc[ée]mie|"
@@ -292,7 +292,7 @@ RE_EXAMEN = re.compile(r"\bexamen[ \t]+$", re.IGNORECASE)
 RE_ETAB_CLINICAL = re.compile(
     r"\b(?:norm(?:al(?:e?s)?|aux)|anorm(?:al(?:e?s)?|aux)|"
     r"rassurant(?:e?s)?|pathologiques?|stables?|neurologiques?|cardiaques?|"
-    r"respiratoires?|objectifs?|objectives?|inchang[ée]e?s?|TA|EVA|MMS|SpO2|FC)\b",
+    rf"respiratoires?|objectifs?|objectives?|inchang[ée]e?s?|{_CLINICAL_SCORE}|SpO2|FC)\b",
     re.IGNORECASE,
 )
 RE_WEAK_CITY_CUE = re.compile(r"\b(?:en|de|du|des)[ \t]*$", re.IGNORECASE)
@@ -378,7 +378,8 @@ RE_NOM_MAJUSCULES = re.compile(
 # Les libellés les plus spécifiques d'abord : « nom de naissance » doit être essayé
 # avant « nom », sinon l'alternance s'arrête sur le préfixe court.
 _NAME_LABELS = (
-    r"nom[ \t]+de[ \t]+naissance|nom[ \t]+d'usage|nom[ \t]+de[ \t]+jeune[ \t]+fille|"
+    r"nom[ \t]+de[ \t]+naissance|nom[ \t]+du[ \t]+patient|nom[ \t]+d'usage|"
+    r"nom[ \t]+de[ \t]+jeune[ \t]+fille|"
     r"patiente|patient|pr[ée]nom|nom|b[ée]n[ée]ficiaire|assur[ée]e?|adress[ée]e?[ \t]+par|"
     r"demandeur|prescripteur|op[ée]rateur|r[ée]dacteur|signataire|correspondant|destinataire|"
     r"[àa][ \t]+l['’]attention[ \t]+de|sign[ée]e?[ \t]+par|valid[ée]e?[ \t]+par|"
@@ -394,6 +395,15 @@ RE_TABLE_NAME = re.compile(
 )
 RE_NAME_LABEL = re.compile(_NAME_LABELS, re.IGNORECASE)
 RE_TABLE_PIPE = re.compile(r"(?<!\\)\|")
+RE_PATIENT_SURNAME = re.compile(
+    r"\bnom(?:[ \t]+(?:du[ \t]+patient|de[ \t]+naissance|d['’]usage))?[ \t]*[:|][ \t]*$",
+    re.IGNORECASE,
+)
+RE_PATIENT_NAME = re.compile(
+    r"\bpatient[e]?[ \t]*[:|][ \t]*(?:" + CIVILITES + r")[ \t]+$|"
+    r"\bpatient[e]?[ \t]*[:|][ \t]*$", re.IGNORECASE,
+)
+RE_NAME_CIVILITY_PREFIX = re.compile(rf"^(?:{CIVILITES}|M)[ \t]+", re.IGNORECASE)
 
 # Longueur maximale acceptée pour un empan issu des règles : garde-fou contre toute
 # sur-capture résiduelle qui effacerait du contenu clinique.
@@ -568,6 +578,48 @@ def _find_table_phi(text: str) -> list[PhiSpan]:
     return spans
 
 
+def date_shift_identity(text: str) -> str | None:
+    """Choisir une identité patient à partir des libellés administratifs."""
+    spans = sorted(_find_labelled_phi(text) + _find_table_phi(text))
+    for label in ("IPP", "SECU"):
+        for span in spans:
+            if span.label != label:
+                continue
+            raw = text[span.start:span.end]
+            if label == "SECU" and len(_digits(raw)) in (13, 15):
+                return "nir:" + _digits(raw)[:13]
+            if label == "IPP":
+                return "ipp:" + "".join(char for char in raw.casefold() if char.isalnum())
+    for match in RE_SECU_CANDIDAT.finditer(text):
+        digits = _digits(match[0])
+        if len(digits) in (13, 15):
+            return "nir:" + digits[:13]
+
+    birth = next((parsed[0] for span in spans if span.label == "DATE_NAISSANCE"
+                  and (parsed := parse_date(text[span.start:span.end]))), None)
+    if birth is None:
+        return None
+    for span in spans:
+        if span.label != "NOM":
+            continue
+        before = text[max(0, span.start - 48):span.start]
+        raw = text[span.start:span.end]
+        if RE_PATIENT_SURNAME.search(before):
+            surname = raw
+            break
+        if RE_PATIENT_NAME.search(before):
+            words = RE_NAME_CIVILITY_PREFIX.sub("", raw).split()
+            caps = [word for word in words if word.isupper()]
+            if len(words) == 1 or (caps and len(caps) < len(words)):
+                surname = " ".join(caps or words)
+                break
+    else:
+        return None
+    normalized = unicodedata.normalize("NFKC", surname.casefold())
+    surname_key = "".join(char for char in normalized if char.isalnum())
+    return f"birth:{birth.isoformat()}:{surname_key}" if surname_key else None
+
+
 def find_phi(text: str) -> list[PhiSpan]:
     """Localiser toutes les entités identifiantes détectables par règles."""
     spans = _find_labelled_phi(text)
@@ -577,12 +629,20 @@ def find_phi(text: str) -> list[PhiSpan]:
     for regex, label in (
         (RE_MAIL, "MAIL"),
         (RE_IBAN, "IBAN"),
-        (RE_DATE_NUM, "DATE"),
-        (RE_DATE_TXT, "DATE"),
-        (RE_DATE_PARTIELLE, "DATE"),
+        (RE_FULL_DATE, "DATE"),
+        (RE_PROSE_DATE, "DATE"),
+        (RE_MONTH_DATE, "DATE"),
     ):
         for match in regex.finditer(text):
             _add(spans, match.start(), match.end(), label)
+
+    for match in RE_PARTIAL_NUMERIC_DATE.finditer(text):
+        before = text[max(0, match.start() - 48):match.start()]
+        if RE_SCORE_CONTEXT.search(before) or RE_DATE_UNIT.match(text, match.end()):
+            continue
+        if match["month"] == "10" and match["sep"] == "/" and not RE_PARTIAL_DATE_CUE.search(before):
+            continue
+        _add(spans, *match.span(), "DATE")
 
     for regex in (RE_TEL, RE_TEL_ETRANGER):
         for match in regex.finditer(text):

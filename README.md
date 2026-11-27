@@ -53,8 +53,13 @@ medanonymize input/ -o review/ --full
 
 By default, the CLI returns the clinical body and replaces detected dates,
 including dates of birth, with tags. Pass `--full` to include extractable headers
-and signatures. `--date-mode shift` shifts complete dates while retaining their
-intervals; `--date-mode keep` leaves dates visible and logs a warning.
+and signatures. `--date-mode shift` shifts dates by a secret, stable offset per
+patient. It uses the IPP, then NIR/INS, then birth date and patient surname, or
+a pseudorandom offset specific to the PDF contents if none is available. The key
+stays local at `~/.config/medanonymize/key` (POSIX mode 0600); override the path
+with `MEDANONYMIZE_KEY_FILE`. Partial dates use the letter date or the nearest
+full care date to infer a year; if that is not possible, they are tagged.
+`--date-mode keep` leaves dates visible and logs a warning.
 `--entities NOM,PRENOM,IPP` restricts which types are masked; unselected types
 remain visible.
 

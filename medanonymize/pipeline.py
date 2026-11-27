@@ -16,22 +16,24 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import io
 import json
 import logging
 import os
 import re
 import sys
-from collections.abc import Collection
+from collections.abc import Callable, Collection
+from datetime import date
 from importlib.util import find_spec
 from pathlib import Path
 from typing import Literal
 
-from medanonymize.dates import DateMode, document_offset, shift_date
+from medanonymize.dates import DateMode, letter_date, parse_date, patient_offset, shift_date
 from medanonymize.errors import ExtractionError, MedAnonymizeError, ModelUnavailableError
 from medanonymize.extraction import ExtractionResult, extract
 from medanonymize.generalisation import generalise, generalise_age
-from medanonymize.phi_rules import NOT_A_NAME, find_phi
+from medanonymize.phi_rules import NOT_A_NAME, date_shift_identity, find_phi
 from medanonymize.spans import PhiSpan, merge_spans
 
 logger = logging.getLogger(__name__)
@@ -111,7 +113,8 @@ def _resolve_dates(
     *,
     date_mode: DateMode,
     birthdate_mode: DateMode | None,
-    seed: str,
+    identity_text: str,
+    fallback_seed: Callable[[], str],
 ) -> tuple[list[PhiSpan], dict[int, str]]:
     """
     Appliquer la politique de dates.
@@ -121,9 +124,10 @@ def _resolve_dates(
     """
     kept: list[PhiSpan] = []
     replacements: dict[int, str] = {}
-    # Un unique décalage par document : c'est ce qui préserve les intervalles entre
-    # toutes les dates, y compris entre la naissance et les dates de soins.
-    offset = document_offset(seed)
+    offset: int | None = None
+    preferred_anchor: date | None = None
+    anchors: list[tuple[int, date]] = []
+    origin = 0
 
     for span in spans:
         if span.label not in DATE_LABELS:
@@ -142,11 +146,28 @@ def _resolve_dates(
             kept.append(span)
             continue
 
-        shifted = shift_date(text[span.start : span.end], offset)
-        if shifted is None:
-            # Date partielle (« 3 mai ») : le décalage n'est pas défini sans année.
-            continue
-        replacements[span.start] = shifted
+        if offset is None:
+            identity = date_shift_identity(identity_text)
+            offset = patient_offset(identity or "file:" + fallback_seed())
+            preferred_anchor = letter_date(identity_text)
+            if preferred_anchor is None:
+                anchor_text = text
+                anchor_spans = spans
+                if identity_text != text and (position := identity_text.find(text)) >= 0:
+                    origin = position
+                    anchor_text = identity_text
+                    anchor_spans = merge_spans([
+                        s for s in find_phi(identity_text) if s.label in DATE_LABELS
+                    ])
+                anchors = [
+                    (s.start, parsed[0]) for s in anchor_spans
+                    if s.label == "DATE" and (parsed := parse_date(anchor_text[s.start:s.end]))
+                ]
+        anchor = preferred_anchor
+        if anchor is None and anchors:
+            anchor = min(anchors, key=lambda candidate: abs(candidate[0] - origin - span.start))[1]
+        shifted = shift_date(text[span.start:span.end], offset, anchor=anchor)
+        replacements[span.start] = shifted if shifted is not None else PHI_TAGS[span.label]
         kept.append(span)
 
     return kept, replacements
@@ -155,6 +176,14 @@ def _resolve_dates(
 def _warn_if_keeping_dates(date_mode: DateMode, birthdate_mode: DateMode | None) -> None:
     if date_mode == "keep" or birthdate_mode == "keep":
         logger.warning("Conservation explicite des dates : des dates peuvent rester identifiantes.")
+
+
+def _pdf_date_seed(input_pdf: str | Path) -> str:
+    try:
+        with Path(input_pdf).open("rb") as stream:
+            return hashlib.file_digest(stream, "sha256").hexdigest()
+    except OSError:
+        raise ExtractionError("Impossible de relire le PDF pour décaler les dates.") from None
 
 
 def _render(
@@ -347,7 +376,8 @@ def anonymize_text(
         find_all_phi(text, nlp, entity_types=entity_types),
         date_mode=date_mode,
         birthdate_mode=birthdate_mode,
-        seed=seed if seed is not None else text[:512],
+        identity_text=text,
+        fallback_seed=lambda: hashlib.sha256((text if seed is None else seed).encode()).hexdigest(),
     )
     spans, remplacements_age = _resolve_ages(text, spans, age_mode=age_mode)
     replacements |= remplacements_age
@@ -399,15 +429,13 @@ def process_pdf_pipeline(
     if nlp is None and require_model:
         nlp = build_nlp_pipeline()
 
-    # Le décalage de dates est indexé sur le nom du fichier : toutes les dates d'un
-    # même document subissent le même décalage, et un retraitement redonne le
-    # même résultat.
     spans, replacements = _resolve_dates(
         source,
         find_all_phi(source, nlp, entity_types=entity_types),
         date_mode=date_mode,
         birthdate_mode=birthdate_mode,
-        seed=Path(input_pdf).name,
+        identity_text=result.markdown,
+        fallback_seed=lambda: _pdf_date_seed(input_pdf),
     )
     spans, remplacements_age = _resolve_ages(source, spans, age_mode=age_mode)
     replacements |= remplacements_age
@@ -450,7 +478,6 @@ def process_pdf_detailed(
     """
     result: ExtractionResult = extract(input_pdf)
     source = result.body if body_only else result.markdown
-    seed = Path(input_pdf).name
 
     if nlp is None and require_model:
         nlp = build_nlp_pipeline()
@@ -461,7 +488,8 @@ def process_pdf_detailed(
             find_all_phi(text, nlp, entity_types=entity_types),
             date_mode=date_mode,
             birthdate_mode=birthdate_mode,
-            seed=seed,
+            identity_text=result.markdown,
+            fallback_seed=lambda: _pdf_date_seed(input_pdf),
         )
         spans, remplacements_age = _resolve_ages(text, spans, age_mode=age_mode)
         replacements |= remplacements_age
@@ -591,7 +619,7 @@ def _build_parser() -> argparse.ArgumentParser:
         help=(
             "Politique de dates : tag = remplacer par une balise (défaut) ; "
             "keep = conserver en clair (risque de ré-identification) ; "
-            "shift = décalage constant par document (préserve les intervalles)"
+            "shift = décalage secret par patient (préserve les intervalles)"
         ),
     )
     parser.add_argument(

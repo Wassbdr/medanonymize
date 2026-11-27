@@ -67,8 +67,10 @@ librement ou envoyé à un service tiers au motif qu'il serait
    codes-barres ne sont pas vérifiés.
 5. **Métadonnées du PDF** (auteur, titre, annotations) : l'outil les signale mais ne
    modifie jamais le fichier d'origine, qui reste entièrement identifiant.
-6. **Décalage de dates** (`--date-mode shift`) : il préserve les intervalles ; une
-   seule date réelle connue par ailleurs permet de retrouver le décalage du document.
+6. **Décalage de dates** (`--date-mode shift`) : il préserve les intervalles
+   entre dates précises. Une date réelle connue et sa valeur décalée permettent
+   de retrouver le décalage du patient. Gardez la clé locale séparée des sorties
+   et utilisez `--date-mode tag` si vous ne voulez pas conserver les intervalles.
 7. **Sur-masquage** (faux positifs) : un éponyme (« maladie de Crohn ») ou un
    médicament masqué à tort dégrade la valeur clinique du texte. Le benchmark le
    mesure séparément.
