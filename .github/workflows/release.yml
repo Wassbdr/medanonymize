@@ -131,7 +131,7 @@ jobs:
           ./dist/MedAnonymize/MedAnonymize.exe --smoke smoke.pdf > smoke_out.txt 2>&1 || true
           cat smoke_out.txt
 
-          grep -q "<NOM>" smoke_out.txt || { echo "::error::nom non masque"; exit 1; }
+          grep -Eq "<NOM_[0-9]+>" smoke_out.txt || { echo "::error::nom non masque"; exit 1; }
           grep -q "<IPP>" smoke_out.txt || { echo "::error::IPP non masque"; exit 1; }
           grep -q "Huntington" smoke_out.txt || { echo "::error::contenu clinique detruit"; exit 1; }
           echo "Smoke test OK"

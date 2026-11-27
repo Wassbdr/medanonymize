@@ -45,7 +45,7 @@ jobs:
         run: |
           python scripts/benchmark.py --make-sample sample.pdf
           medanonymize sample.pdf -o sample.txt --mode rules
-          grep -q "<NOM>" sample.txt
+          grep -Eq "<NOM_[0-9]+>" sample.txt
 
       - name: Offline batch in network namespace
         env:
