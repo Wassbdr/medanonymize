@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 import sys
 
-from common import ROOT
+from common import EXISTING_COMMAND, HARD_COMMAND, NER, ROOT, RULES
 
 HERE = ROOT / "showcase"
 
@@ -16,14 +16,19 @@ def recall(result: dict) -> str:
 
 
 def main() -> int:
+    hard = json.loads((ROOT / "benchmarks" / "hard" / "results.json").read_text(encoding="utf-8"))
+    heldout = hard["splits"]["heldout"]
+    letter = heldout["variants"]["text/letter"]
+    hard_setup = (f"{letter[RULES]['docs']} lettres fictives, jeu difficile de test, graine "
+                  f"{heldout['seed']}, CPU {hard['setup']['cpu']}, sans GPU")
     results = json.loads((ROOT / "benchmarks" / "results.json").read_text(encoding="utf-8"))
     setup = results["setup"]
     groups = results["groups"]
-    t, s = [groups[f"main / {variant}"]["MedAnonymize"] for variant in ("text", "scan")]
-    base = (f"{t['docs']} CR fictifs par variante du jeu principal, graines "
+    t, s = [groups[f"heldout / {variant}"][RULES] for variant in ("text", "scan")]
+    base = (f"{t['docs']} CR fictifs par variante du jeu existant de test, graines "
             f"{', '.join(map(str, setup['seeds']))}, mode règles, CPU {setup['cpu']} "
             f"({setup['cores']} vCPU), sans GPU")
-    cmd = "make bench"
+    cmd = EXISTING_COMMAND
     data = {
         "slug": "classify_extract",
         "title": "MedAnonymize",
@@ -48,15 +53,20 @@ def main() -> int:
                        "masquage d'un âge pendant la relecture, puis export Markdown.",
         },
         "reproduce": [
-            "bash showcase/make_showcase.sh",
-            "make bench",
+            "SKIP_BENCH=1 bash showcase/make_showcase.sh",
+            HARD_COMMAND,
+            EXISTING_COMMAND,
             "medanonymize compte_rendu.pdf -o sortie.txt --mode rules",
         ],
         "results": [
-            {"label": "Rappel des identifiants, PDF texte", "value": recall(t),
+            {"label": "Rappel, lettres texte du jeu difficile de test (règles)",
+             "value": recall(letter[RULES]), "command": HARD_COMMAND, "setup": hard_setup},
+            {"label": "Rappel, lettres texte du jeu difficile de test (règles + NER)",
+             "value": recall(letter[NER]), "command": HARD_COMMAND, "setup": hard_setup},
+            {"label": "Rappel des identifiants, PDF texte du jeu existant", "value": recall(t),
              "command": cmd, "setup": base},
-            {"label": "Rappel des identifiants, PDF scanné (OCR)", "value": recall(s),
-             "command": cmd, "setup": base + f", scan 180 dpi, {setup['ocr']}"},
+            {"label": "Rappel des identifiants, scan du jeu existant (OCR)", "value": recall(s),
+             "command": cmd, "setup": base + f", scan 160 dpi, {setup['tesseract']}"},
             {"label": "Termes cliniques sur-masqués",
              "value": f"{t['over_masked']} / {t['keep_total']}",
              "command": cmd, "setup": base},
@@ -71,9 +81,10 @@ def main() -> int:
         "limits": [
             "Pseudonymisation, pas anonymisation : la sortie reste une donnée de santé (RGPD).",
             "En mode règles seules, les noms et les lieux sans contexte identifiable peuvent passer.",
-            "Mode modèle non mesuré sur le benchmark : poids protégés, non disponibles ici.",
-            "Benchmark sur documents fictifs générés : ne prédit pas la performance sur de "
-            "vrais comptes rendus.",
+            "eds-pseudo n'a pas été exécuté pour cette comparaison.",
+            "Le jeu difficile change de graines, pas de famille de modèles de courrier. "
+            "Il ne prédit pas les performances sur de nouveaux courriers.",
+            "Les fax restent difficiles : relire chaque document.",
             "Les signatures manuscrites, tampons et images ne sont pas vérifiés.",
         ],
         "role": "Sole developer. Integrates the AP-HP eds-pseudo model (not trained by me) "

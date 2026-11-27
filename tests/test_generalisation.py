@@ -53,11 +53,11 @@ def test_age_plafonne(brut, attendu):
 @pytest.mark.parametrize(
     "brut,attendu",
     [
-        ("CHU de Bordeaux", "<CHU>"),
-        ("Clinique Pasteur", "<CLINIQUE>"),
-        ("Hôpital Necker", "<HOPITAL>"),
-        ("EHPAD Les Tilleuls", "<EHPAD>"),
-        ("Institut Gustave Roussy", "<INSTITUT>"),
+        ("CHU des Saules Bleus", "<CHU>"),
+        ("Clinique Cormoran", "<CLINIQUE>"),
+        ("Hôpital Aurorelune", "<HOPITAL>"),
+        ("EHPAD Les Tilleuls Mauves", "<EHPAD>"),
+        ("Institut des Aurores d'Argile", "<INSTITUT>"),
     ],
 )
 def test_hopital_vers_type(brut, attendu):
@@ -77,7 +77,7 @@ def test_date_incomplete_reste_masquee():
 def test_pipeline_generalise():
     texte = (
         "Patiente DUPONT Marie, née le 12/04/1958, âgée de 97 ans.\n"
-        "Domiciliée 75002 Paris. Transfert au CHU de Bordeaux.\n"
+        "Domiciliée 75002 Paris. Transfert au CHU des Saules Bleus.\n"
     )
     sortie = _gen(texte, birthdate_mode="tag")
 

@@ -252,12 +252,12 @@ def test_termes_a_conserver(case):
 
 def test_hopital_ne_mange_pas_la_ligne_suivante():
     texte = (
-        "CENTRE HOSPITALIER UNIVERSITAIRE DE NANTES\n"
+        "CENTRE HOSPITALIER UNIVERSITAIRE DE SABLELUNE\n"
         "Le patient présente une insuffisance cardiaque stade III.\n"
     )
     sortie = anonymize(texte)
     assert "insuffisance cardiaque stade III" in sortie
-    assert "NANTES" not in sortie
+    assert "SABLELUNE" not in sortie
 
 
 def test_ne_le_non_happe_par_le_nom():

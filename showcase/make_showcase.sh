@@ -6,10 +6,11 @@
 #   - Tesseract OCR + langue française  (apt install tesseract-ocr tesseract-ocr-fra)
 #   - ffmpeg avec libx264               (apt install ffmpeg)
 #   - Chromium pour Playwright           (installé ci-dessous : playwright install chromium)
-# Aucun GPU, aucun réseau pendant le traitement, aucun accès Hugging Face :
-# tout tourne en mode règles seules sur des comptes rendus fictifs (graine 2026).
+# Aucun GPU ni réseau pendant le traitement. La démo utilise les règles seules
+# sur un compte rendu fictif. Pour remesurer, installer le NER CPU et ses poids
+# locaux à l'avance ; SKIP_BENCH=1 réutilise les mesures versionnées.
 #
-# Produit : benchmarks/results.{json,md}, showcase/poster.png, showcase/demo.mp4,
+# Produit : les rapports de mesure (sauf SKIP_BENCH=1), showcase/poster.png, showcase/demo.mp4,
 #           showcase/demo.gif, showcase/showcase.json
 set -euo pipefail
 
@@ -31,8 +32,10 @@ if [ -z "${VIRTUAL_ENV:-}" ] && [ -z "${SKIP_INSTALL:-}" ]; then
 fi
 if [ -z "${SKIP_INSTALL:-}" ]; then
   "$PY" -m pip install -q -e ".[showcase]"
-  make bench-setup PYTHON="$PY"
   "$PY" -m playwright install chromium
+  if [ -z "${SKIP_BENCH:-}" ]; then
+    make bench-setup PYTHON="$PY"
+  fi
 fi
 
 for tool in tesseract ffmpeg; do
@@ -41,9 +44,12 @@ done
 
 echo "== 1/5 comparaison sur PDF fictifs"
 if [ -z "${SKIP_BENCH:-}" ]; then
-  make bench PYTHON="$PY"
+  export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+  make bench-hard PYTHON="$PY" BENCH_HARD_FLAGS="--all-systems --jobs 5"
+  make bench PYTHON="$PY" BENCH_FLAGS="--all-systems --jobs 3"
 else
   test -s benchmarks/results.json
+  test -s benchmarks/hard/results.json
 fi
 
 echo "== 2/5 affiche"

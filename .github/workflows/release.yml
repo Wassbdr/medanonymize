@@ -89,7 +89,7 @@ jobs:
           cat > LICENSE-THIRD-PARTY.txt <<'EOF'
           MedAnonymize embarque des composants tiers :
 
-          - EDS-NLP (AP-HP), licence BSD-3-Clause
+          - EDS-NLP, licence BSD-3-Clause
           - Tesseract OCR, licence Apache 2.0
           - PyMuPDF, licence AGPL-3.0
           - PyTorch, licence BSD-3-Clause
@@ -150,7 +150,7 @@ jobs:
           page = doc.new_page()
           page.insert_textbox(
               pymupdf.Rect(50, 50, 545, 780),
-              "CENTRE HOSPITALIER DE MELUN\n"
+              "CENTRE HOSPITALIER DE SABLELUNE\n"
               "Patient: Mme DUPONT Marie\n"
               "IPP: 08812345\n"
               "Motif de consultation:\n"

@@ -30,9 +30,8 @@ librement ou envoyé à un service tiers au motif qu'il serait
 ## 2. Ce que garantit l'architecture
 
 - **Traitement 100 % local** : extraction, OCR, règles et modèle tournent sur le poste.
-  Aucune requête réseau n'est émise pendant le traitement d'un document. Le seul accès
-  réseau est le téléchargement unique du modèle `AP-HP/eds-pseudo-public`, déclenché
-  explicitement par l'utilisateur.
+  Aucune requête réseau n'est émise pendant le traitement d'un document. Les
+  téléchargements de poids pour eds-pseudo ou le NER local sont explicites.
   La télémétrie ONNX Runtime est désactivée au démarrage et la CI vérifie qu'un lot
   de PDF fictifs se traite dans la CLI et l'interface sans connexion externe.
 - **Écoute locale uniquement** : l'interface web écoute sur `127.0.0.1` et refuse
@@ -45,7 +44,9 @@ librement ou envoyé à un service tiers au motif qu'il serait
 - **Aucune ressource distante** dans l'interface (polices, CDN) : rien ne signale à un
   tiers qu'un document est en cours de traitement.
 - **Pas de repli silencieux** : le mode `auto` avertit avant de passer aux règles
-  si le modèle local ne peut pas être chargé. Le mode `model` refuse le traitement.
+  si le modèle local ne peut pas être chargé. Le mode `model` refuse le traitement
+  dans ce cas. Le mode facultatif `rules+ner` exige ses propres poids locaux et
+  n'est jamais activé par `auto`.
 - **Dates balisées par défaut** : la politique couvre les dates détectées, y compris
   les dates de naissance. Le choix explicite `keep` laisse les dates en clair et avertit.
 - **Noms numérotés par lot** : la correspondance repose sur la clé locale de
@@ -61,8 +62,8 @@ librement ou envoyé à un service tiers au motif qu'il serait
 
 1. **Identifiants manqués** (faux négatifs). Le benchmark fictif du README en montre
    la nature : en mode règles seules, des noms et des villes sans contexte identifiable
-   peuvent passer. Le mode modèle réduit ce risque sans
-   l'annuler. **Aucun taux de rappel ne vaut garantie** sur vos documents.
+   peuvent passer. Le NER local en récupère certains sans éliminer le risque.
+   **Aucun taux de rappel ne vaut garantie** sur vos documents.
 2. **Erreurs d'OCR** : sur un scan, un nom mal lu (« Fontalne ») échappe aux règles et
    au modèle, puis reste lisible pour un humain.
 3. **Quasi-identifiants cliniques** : pathologie rare, combinaison âge + service +
@@ -81,9 +82,12 @@ librement ou envoyé à un service tiers au motif qu'il serait
 
 ## 4. Valider l'outil sur vos documents
 
-Les chiffres du README portent sur des comptes rendus **fictifs** et générés : ils
-montrent le fonctionnement de l'outil, ils ne prédisent pas sa performance sur vos
-documents. Avant tout usage :
+Les chiffres du README portent sur des comptes rendus **fictifs**. Le jeu
+difficile utilise une même famille de modèles de courrier pour la mise au point
+et le test, avec des graines différentes. Même à 99,0 % de rappel, le mode
+`rules+ner` a couvert toutes les annotations de seulement 10 lettres texte
+sur 24 et d'aucun des 24 fax. Ces chiffres ne prédisent pas la performance sur
+vos documents. Avant tout usage :
 
 1. **Cadre** : vérifiez la base légale et la finalité avec votre DPO ; travaillez sur
    un poste autorisé à traiter ces données. Rien ne sort du poste, mais les fichiers
@@ -93,7 +97,7 @@ documents. Avant tout usage :
 3. **Annotation de référence** : deux personnes surlignent indépendamment tous les
    identifiants (y compris dans les en-têtes et signatures) ; arbitrez les
    désaccords.
-4. **Mesure** : traitez l'échantillon (`medanonymize cr.pdf -o cr.txt --mode model`) et
+4. **Mesure** : traitez l'échantillon dans le mode que vous comptez utiliser et
    comptez pour chaque document les identifiants encore lisibles (fuites) et les termes
    cliniques masqués à tort. La structure de `scripts/comparison.py` peut servir de
    modèle : remplacez le générateur par vos annotations, en restant sur le poste.

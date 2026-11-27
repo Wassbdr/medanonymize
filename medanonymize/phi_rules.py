@@ -6,7 +6,7 @@ Deux invariants gouvernent ce module :
 1. **Aucun motif ne franchit un saut de ligne.** On utilise `[ \\t]` et jamais `\\s`,
    et les quantificateurs sont bornés. C'est la correction du bug qui faisait avaler
    le nom du patient par le motif hôpital :
-   `CENTRE HOSPITALIER SAINT-ANTOINE\\nDUPONT Marie` -> `<HOPITAL>`.
+   `CENTRE HOSPITALIER RIVE-OPALE\\nDUPONT Marie` -> `<HOPITAL>`.
 2. **`IGNORECASE` est réservé aux libellés non ambigus.** `CH|CHU|CHR` restent
    sensibles à la casse et bornés par `\\b`, sinon `CH` mord dans `CHIRURGIE`,
    `CHOREE`, `CHOLESTEROL`.
@@ -55,7 +55,7 @@ ETABLISSEMENTS_LONGS = (
 
 # Abréviations : sensibles à la casse et ancrées, pour ne pas mordre dans les mots
 # cliniques (CHIRURGIE, CHOREE...).
-ETABLISSEMENTS_ABBR = r"CHU|CHRU|CHR|CHI|GHU|GHT|APHP|AP-HP|CH|HIA|SSR"
+ETABLISSEMENTS_ABBR = r"CHU|CHRU|CHR|CHI|GHU|GHT|AP-?HP|CH|HIA|SSR"
 
 VOIES = (
     r"rue|avenue|av\.|boulevard|bd\.?|impasse|place|all[ée]e|chemin|route|quai|"
@@ -286,7 +286,7 @@ RE_ADRESSE = re.compile(
 
 # Établissements — la partie identifiante est le NOM, pas le type d'établissement.
 # On exige donc au moins un token de nom propre : « CLINIQUE » nu (dans « EXAMEN
-# CLINIQUE ») ne matche plus, « Clinique Pasteur » si.
+# CLINIQUE ») ne matche plus, « Clinique Cormoran » si.
 _ETAB_PARTICLE = r"(?:(?i:de|du|des|la|le|les|au|aux)[ \t]+|(?i:d|l)['’])"
 _ETAB_CAPITAL = r"[A-ZÀ-Ÿ][^\W\d_]{1,24}(?:['’\-][^\W\d_]+)*"
 _MOT_ETAB = rf"(?:{_ETAB_PARTICLE}){{0,2}}{_ETAB_CAPITAL}"

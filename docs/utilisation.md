@@ -9,7 +9,9 @@ medanonymize /local/entree -o /local/relecture --full
 medanonymize serve
 ```
 
-La commande écrit `doc_0001.txt`, etc., sans parcourir les sous-dossiers.
+La commande écrit `doc_0001.txt`, etc., sans parcourir les sous-dossiers sauf avec
+`--recursive`. `--jobs N` traite le lot en parallèle sans modifier les noms
+de sortie ni les numéros des balises.
 L'index local `index.csv` associe le chemin source au nom neutre. Il est sensible :
 ne le partagez pas. Pour un PDF seul, `-o` conserve le nom choisi. Sous POSIX,
 les fichiers sont en mode 0600 et les nouveaux dossiers de sortie en mode 0700.
@@ -42,6 +44,12 @@ sur [AP-HP/eds-pseudo-public](https://huggingface.co/AP-HP/eds-pseudo-public),
 installez Torch CPU et `pip install '.[model]'`, puis lancez
 `medanonymize download-model` après `hf auth login`. Les poids ne sont pas
 inclus dans le paquet, l'installeur ni l'image Docker.
+Pour ajouter le [NER local](NER.md) aux règles, installez l'extra `ner`, lancez
+`medanonymize download-ner` une fois puis choisissez `--mode rules+ner`.
+Ce mode n'est jamais activé par `auto`.
+
+Les [résultats fictifs](../benchmarks/hard/results.md) ne garantissent pas le
+masquage de tous les identifiants. Relisez chaque document, surtout les fax.
 
 Avant de traiter des données réelles, suivez la
 [procédure de validation](PRIVACY.md). Les fichiers produits doivent rester

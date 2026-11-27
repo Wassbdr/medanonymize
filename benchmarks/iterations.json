@@ -124,5 +124,8 @@
     ["GLiNER alone, hard dev text/letter", "Old prompts vs full PII prompts, then full PII with shorter windows", "685 -> 952 -> 1052/1584; 7 -> 17 -> 21/492 keep touches", "+267 detections with full prompts, +100 with shorter windows; published comparison uses preset windows"],
     ["Guarded NER vs rules, existing held-out scan", "Recall, clinical terms touched, and aligned structured leaks", "1039 -> 1041/1071; 0/324 clinical terms and 0 aligned structured leaks for both", "+2 detections; other existing rows unchanged"],
     ["Runtime", "Wall time for all seven systems", "Hard set: 1645.8 s with five workers; existing set: 674.2 s with three workers", "Runs overlapped; about 1662 s elapsed in total"]
+  ],
+  "12b. Docs and showcase": [
+    ["Existing-set fixture refresh", "Identifier recall after replacing facility names in the fictitious generator; held-out text / held-out scan / main text / main scan", "Rules: +2 / +2 / -1 / -2; rules+NER: +2 / +2 / -1 / 0", "0/324 clinical terms touched and 0 aligned structured leaks for both modes in every variant; 501.3 s with three workers"]
   ]
 }

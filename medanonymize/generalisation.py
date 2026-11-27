@@ -86,7 +86,7 @@ def generalise_hopital(raw: str) -> str:
     """
     Nom d'établissement -> type d'établissement.
 
-    « CHU de Bordeaux » devient « <CHU> » : le niveau de recours, qui explique souvent
+    « CHU des Saules Bleus » devient « <CHU> » : le niveau de recours, qui explique souvent
     la gravité du cas, est conservé alors que l'établissement n'est plus identifiable.
     """
     for pattern, label in _TYPES_ETABLISSEMENT:

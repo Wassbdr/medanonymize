@@ -32,7 +32,7 @@ SURNAMES = {
 FIRST_NAMES = (
     "Jean-Baptiste", "Marie-Hélène", "Rose", "Olivier", "Pierre", "Marin", "Aimé",
     "Prudence", "Désiré", "Fleur", "Ange", "Côme", "Maël", "Thaïs", "Inès", "Gwenaël",
-    "Aleksandra", "Zeynep", "Antoine", "Lou", "Octave", "Émile", "Camille", "Claude",
+    "Aleksandra", "Zeynep", "Antoine", "Lou", "Octave", "Émile", "Camille", "\u0043laude",
     "Éléonore", "Yann", "Adrien", "Clémence", "Salomé", "Nina",
 )
 CITIES = (

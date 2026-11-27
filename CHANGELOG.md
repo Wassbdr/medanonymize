@@ -7,6 +7,10 @@
 - Batch outputs are named `doc_0001.txt`, etc., with a sensitive local `index.csv`. Single-file output names are unchanged, and INFO logs omit source names and paths.
 - On POSIX, output files are 0600 and newly created output directories are 0700.
 - The local server rejects untrusted Host headers, adds security headers and no longer echoes uploaded filenames.
+- Name tags are numbered within a batch by default (for example, `<NOM_1>`); `--tags plain` retains unnumbered tags.
+- `--jobs` adds parallel batch processing without changing output names or tag numbers. Subdirectories are included only with `--recursive`.
+- `--mode rules+ner` adds opt-in local NER. It does not change the `auto` default.
+- Publish the held-out hard-set and existing-set comparisons. On fictitious held-out text letters, rules+NER reached 99.0% identifier recall and fully covered 10/24 letters; it fully covered 0/24 fax scans.
 
 ## 2.1.0
 

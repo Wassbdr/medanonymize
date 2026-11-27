@@ -2,11 +2,10 @@ PYTHON ?= python
 
 .PHONY: bench bench-hard bench-setup test lint
 bench:
-	OMP_THREAD_LIMIT=1 $(PYTHON) -m scripts.comparison
-	$(MAKE) bench-hard
+	OMP_THREAD_LIMIT=1 $(PYTHON) -m scripts.comparison $(BENCH_FLAGS)
 
 bench-hard:
-	OMP_THREAD_LIMIT=1 $(PYTHON) -m benchmarks.hard
+	OMP_THREAD_LIMIT=1 $(PYTHON) -m benchmarks.hard $(BENCH_HARD_FLAGS)
 
 bench-setup:
 	$(PYTHON) -m pip install '.[benchmark]' \

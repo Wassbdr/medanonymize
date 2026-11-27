@@ -74,8 +74,8 @@ SPECIALITES = {
     },
 }
 
-ETABLISSEMENTS = ["Centre hospitalier de {ville}", "CHU de {ville}", "Clinique Sainte-Odile",
-                  "Hôpital Saint-Joseph", "Clinique du Parc"]
+ETABLISSEMENTS = ["Centre hospitalier Rive-Opale de {ville}", "CHU des Saules Bleus de {ville}",
+                  "Clinique du Cormoran Mauve", "Hôpital des Aurores d'Argile", "Clinique du Galet Bleu"]
 
 
 @dataclass

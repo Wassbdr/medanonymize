@@ -3,7 +3,7 @@
 Affiche 1280x720 : CR fictif original | sortie pseudonymisée, entités en couleur.
 
 La sortie est calculée ici même par le pipeline (mode règles), et les chiffres du
-bandeau sont lus dans `benchmarks/results.json` produit par `make bench`.
+bandeau sont lus dans `benchmarks/hard/results.json` produit par `make bench-hard`.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ import tempfile
 import textwrap
 from pathlib import Path
 
-from common import ROOT, demo_pdf, demo_report
+from common import NER, ROOT, RULES, demo_pdf, demo_report
 from matplotlib import font_manager
 from PIL import Image, ImageDraw, ImageFont
 
@@ -92,7 +92,8 @@ def main() -> int:
         if found:
             cursor = found[1]
             marks.append((*found, ent["label"]))
-    out_marks = [(m.start(), m.end(), m.group(1)) for m in re.finditer(r"<([A-Z_]+)>", output)]
+    out_marks = [(m.start(), m.end(), m.group(1))
+                 for m in re.finditer(r"<([A-Z_]+?)(?:_\d+)?>", output)]
 
     img = Image.new("RGB", (W, H), "#eef1f6")
     d = ImageDraw.Draw(img)
@@ -111,17 +112,15 @@ def main() -> int:
         d.text((lx + 22, 589), name, font=font(14), fill="#1f2a44")
         lx += 34 + font(14).getlength(name) + 12
 
-    results = json.loads((ROOT / "benchmarks" / "results.json").read_text(encoding="utf-8"))
-    t = results["groups"]["main / text"]["MedAnonymize"]
-    s = results["groups"]["main / scan"]["MedAnonymize"]
-    recall = [100 * sum(r["caught"].values()) / sum(r["gold"].values()) for r in (t, s)]
-    line1 = (f"Rappel {recall[0]:.1f} % (PDF texte) · {recall[1]:.1f} % (scan, OCR)"
-             f"   ·   {t['over_masked']}/{t['keep_total']} termes cliniques sur-masqués"
-             f"   ·   {(t['extract_seconds'] + t['detect_seconds']) / t['docs']:.2f} s/CR")
-    setup = results["setup"]
-    line2 = (f"Jeu principal : {t['docs']} CR fictifs par variante, graines "
-             f"{', '.join(map(str, setup['seeds']))}, règles seules, "
-             f"CPU {setup['cpu']} ({setup['cores']} vCPU) · make bench")
+    results = json.loads((ROOT / "benchmarks" / "hard" / "results.json").read_text(encoding="utf-8"))
+    heldout = results["splits"]["heldout"]
+    letter = heldout["variants"]["text/letter"]
+    rules, ner = letter[RULES], letter[NER]
+    recall = [100 * sum(r["caught"].values()) / sum(r["gold"].values()) for r in (rules, ner)]
+    line1 = (f"Rappel sur lettres texte : {recall[0]:.1f} % (règles) · {recall[1]:.1f} % (règles + NER)"
+             f" · Lettres entièrement masquées : {rules['fully_redacted']}/{rules['docs']}"
+             f" et {ner['fully_redacted']}/{ner['docs']}")
+    line2 = f"Jeu difficile de test, graine {heldout['seed']} · Commande et détails dans le README"
     d.text((40, 626), line1, font=font(19, True), fill="#1f2a44")
     d.text((40, 658), line2, font=font(13), fill="#3b4660")
     d.text((40, 682), "Données 100 % fictives. Pseudonymisation ≠ anonymisation : relecture humaine requise.",

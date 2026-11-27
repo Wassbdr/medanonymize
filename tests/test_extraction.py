@@ -13,8 +13,8 @@ from medanonymize.errors import CorruptedPdfError, EncryptedPdfError, ScannedPdf
 from medanonymize.extraction import extract, extract_text
 
 CR_PAGE_1 = (
-    "CENTRE HOSPITALIER DE MELUN\n"
-    "2 rue Freteau de Peny - 77000 MELUN\n"
+    "CENTRE HOSPITALIER DE SABLELUNE\n"
+    "2 rue des Galets Mauves - 77000 SABLELUNE\n"
     "COMPTE RENDU DE CONSULTATION\n"
     "Patient: DUPONT Marie\n"
     "Motif de consultation:\n"
@@ -25,8 +25,8 @@ CR_PAGE_1 = (
 )
 
 CR_PAGE_2 = (
-    "CENTRE HOSPITALIER DE MELUN\n"
-    "2 rue Freteau de Peny - 77000 MELUN\n"
+    "CENTRE HOSPITALIER DE SABLELUNE\n"
+    "2 rue des Galets Mauves - 77000 SABLELUNE\n"
     "Conclusion:\n"
     "Traitement reevalue, majoration de la tetrabenazine.\n"
     "Confraternellement,\n"
@@ -44,8 +44,8 @@ def test_pagination_supprimee(pdf_factory):
 def test_entete_repete_supprime(pdf_factory):
     """Une ligne présente sur les deux pages est un en-tête, pas du contenu."""
     result = extract(pdf_factory([CR_PAGE_1, CR_PAGE_2]))
-    assert result.markdown.count("CENTRE HOSPITALIER DE MELUN") <= 1
-    assert "Freteau de Peny" not in result.markdown
+    assert result.markdown.count("CENTRE HOSPITALIER DE SABLELUNE") <= 1
+    assert "Galets Mauves" not in result.markdown
 
 
 def test_contenu_clinique_preserve(pdf_factory):

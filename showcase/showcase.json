@@ -23,47 +23,61 @@
     "caption": "Dépôt d'un PDF fictif dans l'interface locale, balises automatiques, masquage d'un âge pendant la relecture, puis export Markdown."
   },
   "reproduce": [
-    "bash showcase/make_showcase.sh",
-    "make bench",
+    "SKIP_BENCH=1 bash showcase/make_showcase.sh",
+    "OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 make bench-hard BENCH_HARD_FLAGS=\"--all-systems --jobs 5\"",
+    "OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 make bench BENCH_FLAGS=\"--all-systems --jobs 3\"",
     "medanonymize compte_rendu.pdf -o sortie.txt --mode rules"
   ],
   "results": [
     {
-      "label": "Rappel des identifiants, PDF texte",
-      "value": "99.5 %",
-      "command": "make bench",
-      "setup": "36 CR fictifs par variante du jeu principal, graines 2026, 2027, 2028, mode règles, CPU Intel(R) Xeon(R) Processor (8 vCPU), sans GPU"
+      "label": "Rappel, lettres texte du jeu difficile de test (règles)",
+      "value": "97.5 %",
+      "command": "OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 make bench-hard BENCH_HARD_FLAGS=\"--all-systems --jobs 5\"",
+      "setup": "24 lettres fictives, jeu difficile de test, graine 7919, CPU Intel(R) Xeon(R) Processor, sans GPU"
     },
     {
-      "label": "Rappel des identifiants, PDF scanné (OCR)",
-      "value": "95.8 %",
-      "command": "make bench",
-      "setup": "36 CR fictifs par variante du jeu principal, graines 2026, 2027, 2028, mode règles, CPU Intel(R) Xeon(R) Processor (8 vCPU), sans GPU, scan 180 dpi, tesseract 4.1.1"
+      "label": "Rappel, lettres texte du jeu difficile de test (règles + NER)",
+      "value": "99.0 %",
+      "command": "OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 make bench-hard BENCH_HARD_FLAGS=\"--all-systems --jobs 5\"",
+      "setup": "24 lettres fictives, jeu difficile de test, graine 7919, CPU Intel(R) Xeon(R) Processor, sans GPU"
+    },
+    {
+      "label": "Rappel des identifiants, PDF texte du jeu existant",
+      "value": "99.6 %",
+      "command": "OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 make bench BENCH_FLAGS=\"--all-systems --jobs 3\"",
+      "setup": "36 CR fictifs par variante du jeu existant de test, graines 2026, 2027, 2028, mode règles, CPU Intel(R) Xeon(R) Processor (8 vCPU), sans GPU"
+    },
+    {
+      "label": "Rappel des identifiants, scan du jeu existant (OCR)",
+      "value": "97.2 %",
+      "command": "OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 make bench BENCH_FLAGS=\"--all-systems --jobs 3\"",
+      "setup": "36 CR fictifs par variante du jeu existant de test, graines 2026, 2027, 2028, mode règles, CPU Intel(R) Xeon(R) Processor (8 vCPU), sans GPU, scan 160 dpi, tesseract 4.1.1"
     },
     {
       "label": "Termes cliniques sur-masqués",
       "value": "0 / 324",
-      "command": "make bench",
-      "setup": "36 CR fictifs par variante du jeu principal, graines 2026, 2027, 2028, mode règles, CPU Intel(R) Xeon(R) Processor (8 vCPU), sans GPU"
+      "command": "OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 make bench BENCH_FLAGS=\"--all-systems --jobs 3\"",
+      "setup": "36 CR fictifs par variante du jeu existant de test, graines 2026, 2027, 2028, mode règles, CPU Intel(R) Xeon(R) Processor (8 vCPU), sans GPU"
     },
     {
       "label": "Identifiants structurés alignés non masqués (texte / scan)",
       "value": "0 / 0",
-      "command": "make bench",
-      "setup": "36 CR fictifs par variante du jeu principal, graines 2026, 2027, 2028, mode règles, CPU Intel(R) Xeon(R) Processor (8 vCPU), sans GPU"
+      "command": "OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 make bench BENCH_FLAGS=\"--all-systems --jobs 3\"",
+      "setup": "36 CR fictifs par variante du jeu existant de test, graines 2026, 2027, 2028, mode règles, CPU Intel(R) Xeon(R) Processor (8 vCPU), sans GPU"
     },
     {
       "label": "Temps par CR (texte / scan)",
-      "value": "0.19 s / 1.23 s",
-      "command": "make bench",
-      "setup": "36 CR fictifs par variante du jeu principal, graines 2026, 2027, 2028, mode règles, CPU Intel(R) Xeon(R) Processor (8 vCPU), sans GPU"
+      "value": "0.25 s / 1.29 s",
+      "command": "OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 make bench BENCH_FLAGS=\"--all-systems --jobs 3\"",
+      "setup": "36 CR fictifs par variante du jeu existant de test, graines 2026, 2027, 2028, mode règles, CPU Intel(R) Xeon(R) Processor (8 vCPU), sans GPU"
     }
   ],
   "limits": [
     "Pseudonymisation, pas anonymisation : la sortie reste une donnée de santé (RGPD).",
     "En mode règles seules, les noms et les lieux sans contexte identifiable peuvent passer.",
-    "Mode modèle non mesuré sur le benchmark : poids protégés, non disponibles ici.",
-    "Benchmark sur documents fictifs générés : ne prédit pas la performance sur de vrais comptes rendus.",
+    "eds-pseudo n'a pas été exécuté pour cette comparaison.",
+    "Le jeu difficile change de graines, pas de famille de modèles de courrier. Il ne prédit pas les performances sur de nouveaux courriers.",
+    "Les fax restent difficiles : relire chaque document.",
     "Les signatures manuscrites, tampons et images ne sont pas vérifiés."
   ],
   "role": "Sole developer. Integrates the AP-HP eds-pseudo model (not trained by me) with my own rule layer, review UI, benchmark and packaging.",

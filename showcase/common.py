@@ -10,6 +10,10 @@ sys.path.insert(0, str(ROOT))
 
 SEED = 2026
 DEMO_INDEX = 0
+HARD_COMMAND = 'OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 make bench-hard BENCH_HARD_FLAGS="--all-systems --jobs 5"'
+EXISTING_COMMAND = 'OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 make bench BENCH_FLAGS="--all-systems --jobs 3"'
+RULES = "MedAnonymize rules"
+NER = "MedAnonymize rules+NER"
 
 
 def demo_report():

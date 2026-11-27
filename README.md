@@ -12,18 +12,37 @@ python scripts/benchmark.py --make-sample sample.pdf
 medanonymize sample.pdf -o review.txt --mode rules --full --date-mode tag
 ```
 
-| Tool | Main recall, text / scan | Held-out recall, text / scan | Structured leaks, all | Clinical terms masked, all |
-| --- | ---: | ---: | ---: | ---: |
-| **MedAnonymize (rules only)** | **99.5% / 95.8%** | **99.4% / 95.9%** | **0** | **0 / 1,296** |
-| Presidio (French) | 64.5% / 62.3% | 60.6% / 61.6% | 496 | 508 / 1,296 |
-| spaCy `fr_core_news_lg` | 43.6% / 41.8% | 44.8% / 45.9% | 865 | 508 / 1,296 |
-| Philter (English default) | 59.2% / 56.8% | 58.0% / 55.5% | 412 | 1,080 / 1,296 |
+### Held-out hard set
 
-`make bench`: 36 fictitious reports per layout and modality, seeds 2026, 2027 and
-2028, Tesseract 4.1.1, Intel Xeon Processor (8 vCPU, no GPU). The rules run takes
-0.195 s per text report and 1.233 s per scan on the main layout. All 1,060
-structured annotations aligned. A leak counts an aligned occurrence left wholly
-or partly visible. See the [per-type results and iterations](benchmarks/results.md).
+Recall for all systems. The two MedAnonymize columns also give **keep phrases touched / 492** and **fully redacted documents / 24**. Time is extract + detect in seconds per document, rules / rules+NER.
+
+| Variant | Rules | Rules+NER | Presidio repo | Presidio-FR | spaCy | Philter | GLiNER alone | s/doc |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Text / letter | 97.5%; 0/492; 6/24 | **99.0%**; 0/492; 10/24 | 49.9% | 84.5% | 33.5% | 50.5% | 61.6% | 0.486 / 6.730 |
+| Scan / office | 95.2%; 0/492; 1/24 | **96.9%**; 0/492; 3/24 | 50.1% | 84.2% | 33.8% | 49.5% | 60.4% | 1.978 / 7.807 |
+| Scan / noisy | 90.2%; 0/492; 2/24 | **93.2%**; 0/492; 2/24 | 49.6% | 80.6% | 34.2% | 48.5% | 59.0% | 2.491 / 8.825 |
+| Scan / fax | 63.1%; 2/492; 0/24 | **68.4%**; 2/492; 0/24 | 44.1% | 61.8% | 31.8% | 42.0% | 44.6% | 2.320 / 7.399 |
+| Text / paged | 90.4%; 0/492; 0/24 | **91.7%**; 0/492; 0/24 | 46.2% | 77.5% | 31.9% | 48.1% | 58.3% | 0.679 / 6.475 |
+| Scan / paged noisy | 87.0%; 0/492; 0/24 | **90.3%**; 0/492; 0/24 | 51.3% | 77.5% | 34.5% | 49.3% | 58.8% | 3.251 / 8.488 |
+
+`OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 make bench-hard BENCH_HARD_FLAGS="--all-systems --jobs 5"`. Both runs used an Intel Xeon (8 cores), 31.3 GiB RAM, no GPU, Python 3.11.18, Tesseract 4.1.1. The [hard-set report](benchmarks/hard/results.md) includes dev results, all variants and detect-only times. Presidio-FR was written within a 2-hour budget from French ID formats, not from `phi_rules.py`.
+
+### Existing set
+
+| System | Held-out recall, text / scan | Main recall, text / scan | Clinical terms touched and aligned structured leaks | Held-out s/doc, text / scan |
+| --- | ---: | ---: | --- | ---: |
+| Rules | 99.6% / 97.2% | 99.4% / 96.7% | 0/324 terms and 0 leaks per variant | 0.247 / 1.292 |
+| Rules+NER | 99.6% / 97.4% | 99.4% / 96.9% | 0/324 terms and 0 leaks per variant | 2.940 / 4.044 |
+
+`OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 make bench BENCH_FLAGS="--all-systems --jobs 3"`. See the [existing-set report](benchmarks/results.md) for all systems and timings.
+
+| External model | Micro precision | Micro recall | Micro F1 | Redact | Redact Full |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [eds-pseudo](https://huggingface.co/AP-HP/eds-pseudo-public) (model card, not run here) | 97.0% | 97.8% | 97.4% | 98.8% | 63.1% |
+
+The audit quotes these model-card scores on a different test set. They are not comparable to the measurements above.
+
+**Limits:** The hard-set generator was written after reading the rules, and its author tuned the rules on the dev split. Held-out uses different seeds from the same generator and template family: it measures generalisation across seeds, not across writers. Treat these numbers as an optimistic upper bound for field performance, not a guarantee. Even at 99.0% recall, only 10/24 held-out text letters were fully redacted with rules+NER. Fax is weak: neither MedAnonymize mode fully redacted any of the 24 fax scans.
 
 **Private by design:** Documents, text and tags stay on the workstation. The
 output is pseudonymized text, not an anonymized PDF. Review it before sharing.
@@ -142,29 +161,13 @@ rules. Weights are not distributed in the package, container or Windows installe
 
 ```sh
 make bench-setup
-make bench
-bash showcase/make_showcase.sh
+SKIP_BENCH=1 bash showcase/make_showcase.sh
 ```
 
-Install French Tesseract for the benchmark and FFmpeg for the recording. The
-main and held-out layouts use different wording, scan skew and image quality.
-The comparison runs the same text through each tool. It reports complete
-identifier masking and clinical term preservation, not re-identification risk.
+Install French Tesseract for the two benchmark commands above and FFmpeg for the
+recording. Install the [CPU NER extra and local weights](docs/NER.md) for the
+seven-system runs. The showcase command above reuses the saved measurements.
 Use `make test` and `make lint` for local checks.
-
-`make bench` also runs the [hard-set comparison](benchmarks/hard/results.md).
-Run only that comparison with `make bench-hard`, or use
-`OMP_THREAD_LIMIT=1 python -m benchmarks.hard --quick --split dev` for text-only
-development checks. The development seed is 7001; the held-out seed is 7919 and
-its 24 letters were frozen before detector changes.
-
-The hard set reconstructs the audit's template from its written specification,
-not the original PDFs or generator code. The audit hard-set author read the
-rules and chose some phrases to trigger them. The held-out split uses new
-values with the same template family, so it is not an independent clinical or
-template-family validation. The report separates regex traps from other keep
-phrases. On systems without DejaVu Sans, text uses Helvetica; the note uses
-Times Italic with a slanted baseline instead of a handwriting font.
 
 ## Roadmap and known limitations
 
