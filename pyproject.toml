@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,7 +7,8 @@ name = "medanonymize"
 dynamic = ["version"]
 description = "Extraction et pseudonymisation locales de comptes rendus médicaux PDF en français (OCR, règles, eds-pseudo AP-HP)."
 readme = "README.md"
-license = { file = "LICENSE" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "Wassim Badraoui" }]
 requires-python = ">=3.11"
 keywords = ["pseudonymisation", "de-identification", "medical", "french", "pdf", "ocr", "nlp", "rgpd"]
@@ -15,10 +16,11 @@ classifiers = [
   "Development Status :: 4 - Beta",
   "Intended Audience :: Healthcare Industry",
   "Intended Audience :: Developers",
-  "License :: OSI Approved :: MIT License",
   "Natural Language :: French",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Operating System :: OS Independent",
   "Topic :: Scientific/Engineering :: Medical Science Apps.",
   "Topic :: Text Processing :: Linguistic",
 ]
@@ -61,7 +63,10 @@ medanonymize = "medanonymize.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/Wassbdr/classify_extract"
+Documentation = "https://github.com/Wassbdr/classify_extract/blob/master/docs/tutorial.md"
 Issues = "https://github.com/Wassbdr/classify_extract/issues"
+Source = "https://github.com/Wassbdr/classify_extract"
+Changelog = "https://github.com/Wassbdr/classify_extract/blob/master/CHANGELOG.md"
 
 [tool.setuptools.dynamic]
 version = { attr = "medanonymize.__version__" }

@@ -1,4 +1,4 @@
-name: Windows Release
+name: Release distributions
 
 # Installeur public : le modèle eds-pseudo (accès HuggingFace protégé) n'y est PAS
 # embarqué. Il est téléchargé au premier lancement avec le jeton de l'utilisateur.
@@ -13,6 +13,39 @@ permissions:
   contents: write
 
 jobs:
+  build-dists:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build and check wheel and source distribution
+        run: |
+          python -m pip install build twine
+          python -m build
+          python -m twine check --strict dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: python-distributions
+          path: dist/
+
+  publish-pypi:
+    if: startsWith(github.ref, 'refs/tags/v') && vars.ENABLE_PYPI_PUBLISH == 'true'
+    needs: build-dists
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-distributions
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
   build-windows:
     runs-on: windows-latest
     steps:

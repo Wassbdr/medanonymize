@@ -35,20 +35,52 @@ flowchart LR
     C --> D[Review and export text]
 ```
 
+## Install
+
+Use Python 3.11 or newer. Once a release is available on PyPI, install it
+with `python -m pip install medanonymize`. Until then, install from source:
+
+```sh
+git clone https://github.com/Wassbdr/classify_extract.git
+cd classify_extract
+python -m pip install .
+```
+
+For a pinned source install, first run
+`python -m pip install -r requirements.lock`, then
+`python -m pip install --no-deps .`. Contributors can also install
+`requirements-dev.lock`.
+
+Native PDFs do not require OCR. For scans, install Tesseract and its French
+language data:
+
+- Debian or Ubuntu: `sudo apt install tesseract-ocr tesseract-ocr-fra`.
+- macOS: `brew install tesseract tesseract-lang`.
+- Windows: use the source install commands above and install Tesseract with
+  `fra.traineddata` in its `tessdata` directory, or use the prebuilt
+  [Windows installer](https://github.com/Wassbdr/classify_extract/releases),
+  which includes French OCR. For a nonstandard Tesseract install, point
+  `MEDANONYMIZE_TESSERACT_DIR` at the directory containing the executable and
+  `tessdata`.
+
+Optional extras are `.[ner]` for [local GLiNER](docs/NER.md) and `.[model]`
+for the [optional local model](#optional-model). Use `medanonymize[ner]` or
+`medanonymize[model]` once the package is published. Follow the linked guides
+for the CPU PyTorch install and the one-time model download.
+
 ## Use it
 
 - [English tutorial with Docker and Python examples](docs/tutorial.md)
 - [Guide en français](docs/utilisation.md)
 - [Privacy and validation checklist](docs/PRIVACY.md) · [Architecture](docs/architecture.md)
 
-Install `tesseract-ocr` and `tesseract-ocr-fra` for scans on Debian or Ubuntu.
-Native PDFs do not require OCR. To review a single file in the browser, run
+To review a single file in the browser, run
 `medanonymize serve` and open [127.0.0.1:8050](http://127.0.0.1:8050).
 
 For batch processing, give the CLI a directory and a separate output directory:
 
 ```sh
-medanonymize input/ -o review/ --full
+medanonymize input/ -o review/ --full --recursive --jobs 4 --report review/report.json
 ```
 
 By default, the CLI returns the clinical body and replaces detected dates,
@@ -74,10 +106,20 @@ manually; numbering is not proof of identity.
 For opt-in CPU named entity recognition without gated weights, see the
 [local GLiNER setup](docs/NER.md) for `--mode rules+ner`.
 
-Batch outputs use neutral names (`doc_0001.txt`, etc.). The local `index.csv`
-maps original paths to output names and is sensitive: do not share it. A
-single-file output keeps the name passed to `-o`. On POSIX systems, files
-are written with mode 0600 and newly created output directories have mode 0700.
+Batch outputs use neutral names (`doc_0001.txt`, etc.). `--jobs N` runs PDF
+extraction and detection in up to N worker processes, each with its own model
+instance if applicable. It preserves output order and pseudonyms. The local
+`index.csv` maps original paths to output names and is sensitive: do not share
+it. With `--recursive`, paths in the index are relative to the input directory.
+A single-file output keeps the name passed to `-o`.
+
+`--format json` outputs pseudonymized text and replacement spans as
+`{start, end, label}` objects. Offsets are zero-based Unicode character
+positions in the output text, with an exclusive end. `--report FILE` writes
+per-file output names, page and OCR information, counts by label, warning
+codes, and processing time, without input paths or identifier values. On
+POSIX, output files and reports have mode 0600 and new output directories
+have mode 0700.
 
 ## Optional model
 
