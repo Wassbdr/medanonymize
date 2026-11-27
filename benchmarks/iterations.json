@@ -70,5 +70,19 @@
     ["Guarded local GLiNER with rules", "Hard dev scan/letter-office: recall; keep touched", "912/1584 (57.6%) -> 1111/1584 (70.1%); 0/492 -> 0/492", "+199 identifiers / 0 keep touched"],
     ["Guarded local GLiNER with rules", "Hard dev scan/letter-noisy: recall; keep touched", "848/1584 (53.5%) -> 1070/1584 (67.6%); 0/492 -> 1/492", "+222 identifiers / +1 commune trap touched"],
     ["Existing benchmark, rules vs rules+NER", "Recall: main text / scan; held-out text / scan; clinical terms touched; aligned structured leaks", "1038/1043 (99.5%) / 999/1043 (95.8%); 1065/1071 (99.4%) / 1027/1071 (95.9%); 0/324 and 0 aligned structured leaks in each variant", "unchanged"]
+  ],
+  "8. Cue-less names, cities and quasi-identifiers": [
+    ["Rules", "Hard held-out text/letter: recall; keep touched", "1185/1584 (74.8%) -> 1544/1584 (97.5%); 0/492 -> 0/492", "+359 identifiers / 0 keep touched"],
+    ["Rules+NER", "Hard held-out text/letter: recall; keep touched", "1437/1584 (90.7%) -> 1568/1584 (99.0%); 0/492 -> 0/492", "+131 identifiers / 0 keep touched"],
+    ["Rules", "Hard held-out scan/letter-office: recall; keep touched", "904/1584 (57.1%) -> 1205/1584 (76.1%); 0/492 -> 0/492", "+301 identifiers / 0 keep touched"],
+    ["Rules+NER", "Hard held-out scan/letter-office: recall; keep touched", "1116/1584 (70.5%) -> 1255/1584 (79.2%); 0/492 -> 0/492", "+139 identifiers / 0 keep touched"],
+    ["Rules", "Hard dev text/letter: recall; keep touched", "1178/1584 (74.4%) -> 1540/1584 (97.2%); 0/492 -> 0/492", "+362 identifiers / 0 keep touched"],
+    ["Rules+NER", "Hard dev text/letter: recall; keep touched", "1421/1584 (89.7%) -> 1564/1584 (98.7%); 0/492 -> 0/492", "+143 identifiers / 0 keep touched"],
+    ["Rules", "Hard dev scan/letter-office: recall; keep touched", "912/1584 (57.6%) -> 1224/1584 (77.3%); 0/492 -> 0/492", "+312 identifiers / 0 keep touched"],
+    ["Rules+NER", "Hard dev scan/letter-office: recall; keep touched", "1111/1584 (70.1%) -> 1272/1584 (80.3%); 0/492 -> 0/492", "+161 identifiers / 0 keep touched"],
+    ["Rules and rules+NER", "Unaligned hard keep phrases: held-out text / office scan; dev text / office scan", "15 / 33; 21 / 38", "unchanged"],
+    ["Existing benchmark, both modes", "Recall: main text / scan; held-out text / scan; clinical terms touched; aligned structured leaks", "1038/1043 (99.5%) / 999/1043 (95.8%); 1065/1071 (99.4%) / 1029/1071 (96.1%); 0/324 and 0 aligned structured leaks in each variant", "+2 names on held-out scan; other counts unchanged"],
+    ["Common-word communes", "Tours, Nice, Sens, Vienne, Orange, Gap, Die, Dole", "0/492 matching annotated keep phrases per hard split; 0/324 matching clinical terms per existing split; 8/8 detected with a residence cue and 0/8 touched in unrelated contexts", "no measured collisions; benchmarks contain no exact keep examples of these eight spellings"],
+    ["Rules, hard dev text/letter", "Leave-one-family-out ablation: extra identifiers / extra keep touched", "Name contexts 69/0; title initials 3/0; city contexts 80/0; older ages 12/0; former professions 25/0; partial addresses 38/0; care-site cues 16/0; long facilities 34/0; case-insensitive propagation 44/0; obfuscated mail 7/0", "none rejected; ablation deltas are not additive"]
   ]
 }

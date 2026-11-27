@@ -55,9 +55,13 @@ def generalise_zip(raw: str) -> str:
 
 def generalise_age(raw: str) -> str:
     """Âge -> classe ouverte au-delà du plafond."""
+    if raw.casefold().rstrip("s") in {"nonagénaire", "nonagenaire", "centenaire"}:
+        return f"{AGE_CEILING + 1}+"
     try:
         value = int(re.sub(r"\D", "", raw))
     except ValueError:
+        return "<AGE>"
+    if value >= 1000:
         return "<AGE>"
     return f"{AGE_CEILING + 1}+" if value > AGE_CEILING else str(value)
 

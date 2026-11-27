@@ -165,7 +165,7 @@ def test_table_labels_work_in_glued_rows_without_crossing_empty_cells_or_lines()
         "|Nom||IPP|\n"
         "|---|---|\n"
         "|Patiente|sous Inexium|\n"
-        "|Fable|"
+        "|Papier|"
     )
     assert anonymize(source) == (
         "|patient|<NOM>||| |IPP|<IPP>| |Séjour|<NDA>|\n"
@@ -173,7 +173,7 @@ def test_table_labels_work_in_glued_rows_without_crossing_empty_cells_or_lines()
         "|Nom||IPP|\n"
         "|---|---|\n"
         "|Patiente|sous Inexium|\n"
-        "|Fable|"
+        "|Papier|"
     )
 
 

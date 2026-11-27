@@ -277,7 +277,7 @@ def propager_noms(text: str, spans: list[PhiSpan]) -> list[PhiSpan]:
     peut donc manquer un nom qu'il a pourtant reconnu trois lignes plus haut. Mesure
     sur un courrier reel : « Melanie » etait detecte 12 fois sur 13.
 
-    La casse, la longueur et le contexte clinique limitent les collisions entre
+    La longueur et le contexte clinique limitent les collisions entre
     les patronymes, les mots courants et les éponymes.
     """
     # Chaque mot d'un nom composé est propagé séparément : « Hélène Fontaine »
@@ -292,24 +292,23 @@ def propager_noms(text: str, spans: list[PhiSpan]) -> list[PhiSpan]:
         nom
         for nom in noms
         if len(nom) >= MIN_LONGUEUR_PROPAGATION
-        and nom[:1].isupper()
         and nom.casefold() not in NOT_A_NAME
-        and nom.replace("-", "").replace("'", "").isalpha()
+        and nom.replace("-", "").replace("'", "").replace("’", "").isalpha()
     }
     candidats.update(m[0] for source in sources for m in RE_PARTICULE_NOM.finditer(source))
     if not candidats:
         return spans
 
     ajoutes = list(spans)
-    for nom in candidats:
-        for occurrence in re.finditer(rf"\b{re.escape(nom)}\b", text):
+    for nom in {value.casefold() for value in candidats}:
+        for occurrence in re.finditer(rf"\b{re.escape(nom)}\b", text, re.IGNORECASE):
             if RE_EPONYME.search(text[max(0, occurrence.start() - 40):occurrence.start()]):
                 continue
             if (nom.casefold() in SURNAME_EPONYMS
-                    and RE_CLINICAL_EPONYM_SUFFIX.match(text, occurrence.end())):
+                    and RE_CLINICAL_EPONYM_SUFFIX.match(text[occurrence.end():].casefold())):
                 continue
             if (nom.casefold() in COMMON_SURNAME_ADJECTIVES
-                    and RE_CLINICAL_NOUN.match(text, occurrence.end())):
+                    and RE_CLINICAL_NOUN.match(text[occurrence.end():].casefold())):
                 continue
             ajoutes.append(
                 PhiSpan(occurrence.start(), occurrence.end(), "NOM", source="propagation")
