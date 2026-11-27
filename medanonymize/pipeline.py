@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import re
 import sys
 from pathlib import Path
@@ -474,9 +475,24 @@ def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="medanonymize",
         description="Extraction et pseudonymisation locale de comptes rendus médicaux PDF.",
+        epilog=(
+            "Autres commandes : `medanonymize serve` (interface locale sur "
+            "http://127.0.0.1:8050) et `medanonymize download-model` (télécharge "
+            "eds-pseudo avec votre accès HuggingFace)."
+        ),
     )
-    parser.add_argument("--pdf", required=True, help="Chemin du fichier PDF d'entrée")
-    parser.add_argument("--output", help="Chemin du fichier Markdown anonymisé de sortie")
+    parser.add_argument("pdf", nargs="?", help="Chemin du fichier PDF d'entrée")
+    parser.add_argument("--pdf", dest="pdf_option", help=argparse.SUPPRESS)
+    parser.add_argument("-o", "--output", help="Fichier texte pseudonymisé de sortie")
+    parser.add_argument(
+        "--mode",
+        choices=("model", "rules"),
+        default=os.environ.get("MEDANONYMIZE_MODE", "model"),
+        help=(
+            "model = eds-pseudo (AP-HP) + règles (défaut, recommandé) ; rules = règles "
+            "seules, sans téléchargement (rappel réduit sur les noms en texte libre)"
+        ),
+    )
     parser.add_argument(
         "--full",
         action="store_true",
@@ -531,29 +547,36 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--no-model",
         action="store_true",
-        help="Règles seules, sans le modèle eds-pseudo (DÉGRADÉ : tests uniquement)",
+        help=argparse.SUPPRESS,
     )
     parser.add_argument("--quiet", action="store_true", help="Réduire la verbosité des logs")
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = _build_parser().parse_args(argv)
+    parser = _build_parser()
+    args = parser.parse_args(argv)
+    args.pdf = args.pdf or args.pdf_option
+    if not args.pdf:
+        parser.error("indiquez le PDF à traiter : medanonymize compte_rendu.pdf -o sortie.txt")
+    if args.no_model:
+        args.mode = "rules"
     logging.basicConfig(
         level=logging.WARNING if args.quiet else logging.INFO,
         format="%(asctime)s - %(levelname)s - %(message)s",
     )
 
-    if args.no_model:
+    if args.mode == "rules":
         logger.warning(
-            "--no-model : rappel fortement réduit, ne pas utiliser sur des données réelles"
+            "Mode règles seules : les noms en texte libre sans civilité peuvent passer. "
+            "Relecture humaine obligatoire."
         )
 
     try:
         detailed = process_pdf_detailed(
             args.pdf,
             body_only=not args.full,
-            require_model=not args.no_model,
+            require_model=args.mode == "model",
             date_mode=args.date_mode,
             birthdate_mode=args.birthdate_mode,
             age_mode=args.age_mode,

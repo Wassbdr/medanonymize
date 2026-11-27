@@ -1,0 +1,70 @@
+"""
+Point d'entrée `medanonymize`.
+
+    medanonymize compte_rendu.pdf -o sortie.txt --mode rules|model
+    medanonymize serve                      # interface locale http://127.0.0.1:8050
+    medanonymize download-model             # télécharge eds-pseudo (accès HF requis)
+"""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import os
+import sys
+
+
+def _download_model(argv: list[str]) -> int:
+    from medanonymize.errors import ModelUnavailableError
+    from medanonymize.phi_model import MODEL_ID, download_model, user_model_dir
+
+    parser = argparse.ArgumentParser(
+        prog="medanonymize download-model",
+        description=(
+            f"Télécharger {MODEL_ID} avec votre accès HuggingFace. Acceptez d'abord les "
+            f"conditions sur https://huggingface.co/{MODEL_ID}."
+        ),
+    )
+    parser.add_argument("--token", help="Jeton HuggingFace (défaut : HF_TOKEN ou huggingface-cli login)")
+    parser.add_argument("--target", help=f"Dossier de destination (défaut : {user_model_dir()})")
+    args = parser.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s - %(message)s")
+
+    from pathlib import Path
+
+    try:
+        target = download_model(
+            token=args.token or os.environ.get("HF_TOKEN"),
+            target=Path(args.target) if args.target else None,
+        )
+    except ModelUnavailableError as exc:
+        print(exc, file=sys.stderr)
+        return 4
+    print(f"Modèle installé : {target}")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] == ["serve"]:
+        from medanonymize.server import run
+
+        for arg in argv[1:]:
+            if arg in ("--mode=rules", "rules"):
+                os.environ["MEDANONYMIZE_MODE"] = "rules"
+        run()
+        return 0
+    if argv[:1] == ["download-model"]:
+        return _download_model(argv[1:])
+    if argv[:1] == ["--smoke"] and len(argv) >= 2:
+        from medanonymize.server import smoke
+
+        return smoke(argv[1])
+
+    from medanonymize.pipeline import main as pipeline_main
+
+    return pipeline_main(argv)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
