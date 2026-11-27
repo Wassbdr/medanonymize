@@ -84,13 +84,13 @@ def main() -> int:
         body = extract(demo_pdf(Path(tmp) / "cr_demo.pdf")).body
     output = anonymize_text(body, None, require_model=False, date_mode="tag")
 
-    marks, cursors = [], {}
+    marks, cursor = [], 0
     for ent in report.entities:
         if ent["zone"] != "corps":
             continue
-        found = _locate(ent["text"], body, cursors.get(ent["text"], 0))
+        found = _locate(ent["text"], body, cursor)
         if found:
-            cursors[ent["text"]] = found[1]
+            cursor = found[1]
             marks.append((*found, ent["label"]))
     out_marks = [(m.start(), m.end(), m.group(1)) for m in re.finditer(r"<([A-Z_]+)>", output)]
 

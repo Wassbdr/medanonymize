@@ -30,19 +30,19 @@
   "results": [
     {
       "label": "Rappel des identifiants, PDF texte",
-      "value": "93.5 %",
+      "value": "93.8 %",
       "command": "python scripts/benchmark.py --mode rules",
       "setup": "20 CR fictifs générés (graine 2026), mode règles, dates=tag, CPU Intel(R) Xeon(R) Processor (8 vCPU), sans GPU"
     },
     {
       "label": "Rappel des identifiants, PDF scanné (OCR)",
-      "value": "93.3 %",
+      "value": "93.6 %",
       "command": "python scripts/benchmark.py --mode rules",
-      "setup": "20 CR fictifs générés (graine 2026), mode règles, dates=tag, CPU Intel(R) Xeon(R) Processor (8 vCPU), sans GPU, scan 200 dpi, Tesseract tesseract 4.1.1"
+      "setup": "20 CR fictifs générés (graine 2026), mode règles, dates=tag, CPU Intel(R) Xeon(R) Processor (8 vCPU), sans GPU, scan 200 dpi, OCR tesseract 4.1.1"
     },
     {
       "label": "Précision, PDF texte",
-      "value": "94.8 %",
+      "value": "100.0 %",
       "command": "python scripts/benchmark.py --mode rules",
       "setup": "20 CR fictifs générés (graine 2026), mode règles, dates=tag, CPU Intel(R) Xeon(R) Processor (8 vCPU), sans GPU"
     },
@@ -60,7 +60,7 @@
     },
     {
       "label": "Temps par CR (texte / scan)",
-      "value": "0.18 s / 1.19 s",
+      "value": "0.17 s / 1.11 s",
       "command": "python scripts/benchmark.py --mode rules",
       "setup": "20 CR fictifs générés (graine 2026), mode règles, dates=tag, CPU Intel(R) Xeon(R) Processor (8 vCPU), sans GPU"
     }

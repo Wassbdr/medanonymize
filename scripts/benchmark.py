@@ -105,14 +105,15 @@ def evaluate_document(report, pdf: Path, nlp, mode: str) -> dict:
                             seed=pdf.name)
     elapsed = time.perf_counter() - t0
 
-    gold, cursors = [], defaultdict(int)
+    # Les annotations sont dans l'ordre du texte : un curseur unique évite d'ancrer
+    # « Fontaine » dans « Hélène Fontaine » quelques lignes plus haut.
+    gold, cursor = [], 0
     for entity in report.entities:
         found = None
         if entity["zone"] == "corps":
-            key = (entity["label"], entity["text"])
-            found = _locate(entity["text"], body, cursors[key])
+            found = _locate(entity["text"], body, cursor)
             if found:
-                cursors[key] = found[1]
+                cursor = found[1]
         gold.append({**entity, "found": found})
 
     per = defaultdict(lambda: {"gold": 0, "tp_gold": 0, "pred": 0, "tp_pred": 0})
@@ -192,7 +193,7 @@ def to_markdown(results: dict) -> str:
     lines = [
         f"Setup : {setup['documents']} CR fictifs × 2 variantes (texte, scan 200 dpi), "
         f"graine {setup['seed']}, dates en mode `tag`, CPU {setup['cpu']}, "
-        f"Tesseract {setup['tesseract'] or 'absent'}.",
+        f"OCR {setup['tesseract'] or 'absent'}.",
         "",
     ]
     for mode, variants in results["modes"].items():

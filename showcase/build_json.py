@@ -58,7 +58,7 @@ def main() -> int:
             {"label": "Rappel des identifiants, PDF texte", "value": pct(t["recall"]),
              "command": cmd, "setup": base},
             {"label": "Rappel des identifiants, PDF scanné (OCR)", "value": pct(s["recall"]),
-             "command": cmd, "setup": base + f", scan 200 dpi, Tesseract {setup['tesseract']}"},
+             "command": cmd, "setup": base + f", scan 200 dpi, OCR {setup['tesseract']}"},
             {"label": "Précision, PDF texte", "value": pct(t["precision"]),
              "command": cmd, "setup": base},
             {"label": "Termes cliniques sur-masqués",
