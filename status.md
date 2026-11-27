@@ -1,11 +1,10 @@
 # Statut du projet MedAnonymize
 
-- **Version** : 2.0.0 — refonte complète (fiabilité PHI, corps du CR, distribution)
-- **Détection** : modèle eds-pseudo (AP-HP) + règles durcies, rappel 100 % sur le corpus annoté
+- **Paquet** : `pip install .` → CLI `medanonymize` (traitement, `serve`, `download-model`)
+- **Détection** : règles (cœur) + modèle eds-pseudo (AP-HP) optionnel, téléchargé par l'utilisateur
 - **Extraction** : corps du CR isolé (en-têtes, pagination, signature retirés), OCR pour les scans
-- **Modes** : extraction seule / anonymisation, balisage manuel par glisser-déposer
+- **Modes** : `--mode model` (défaut, échec explicite sans modèle) / `--mode rules`
 - **Dates** : keep (défaut) / shift / tag ; généralisation optionnelle
-- **Tests** : 191 tests (`pytest -q`), métriques via `scripts/eval.py`
-- **CI/CD** : tests bloquants puis build Windows onedir + installeur Inno Setup
-- **Prérequis CI** : secret `HF_TOKEN` (modèle eds-pseudo à accès protégé)
-- **Page de présentation** : `static/` déployé sur Vercel, téléchargement uniquement
+- **Mesures** : `scripts/benchmark.py` (PDF fictifs texte + scan), `scripts/eval.py` (corpus annoté)
+- **CI** : `ci.yml` (lint, tests, CLI, benchmark règles) ; `release.yml` (installeur Windows sans modèle)
+- **Licence** : MIT ; eds-pseudo jamais redistribué
