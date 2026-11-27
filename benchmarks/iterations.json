@@ -1,0 +1,22 @@
+{
+  "Baseline": [
+    ["Existing rules, full extracted Markdown", "Recall: main text / scan", "75.1% / 72.8%", "baseline"],
+    ["Same rules, alternative layout", "Recall: held-out text / scan", "72.6% / 69.5%", "baseline"],
+    ["Existing rules", "Aligned structured leaks: main / held-out (text + scan)", "72 / 146", "baseline"]
+  ],
+  "1. Context and contact formats": [
+    ["INSEE lookup in location phrases; signature and header cues; date and contact formats", "Recall: main text / scan", "92.4% / 90.0%", "+17.4 / +17.3 pp"],
+    ["Same rules, alternative layout", "Recall: held-out text / scan", "92.8% / 89.7%", "+20.2 / +20.3 pp"],
+    ["Same rules; no extraction change", "Aligned structured leaks: main / held-out (text + scan)", "0 / 1", "-72 / -145"]
+  ],
+  "2. Preserve administrative lines and handle OCR noise": [
+    ["Keep RPPS lines and header markers; match OCR-altered IBANs and name particles", "Recall: main text / scan", "99.5% / 95.6%", "+7.1 / +5.5 pp"],
+    ["Same rules and extraction, alternative layout", "Recall: held-out text / scan", "99.4% / 95.9%", "+6.6 / +6.2 pp"],
+    ["No unmasked aligned identifiers", "Aligned structured leaks: main / held-out (text + scan)", "0 / 0", "0 / -1"],
+    ["Preserve professional IDs for scoring and masking", "Unaligned structured annotations: main / held-out (text + scan)", "2 / 0", "-72 / -72"]
+  ],
+  "3. Score IBANs with OCR-altered check digits": [
+    ["Align changed check digits by the unchanged country code and account digits; no rule change", "Recall: main scan", "95.8%", "+0.2 pp"],
+    ["Score the two previously unaligned IBANs", "Unaligned structured annotations: main / held-out (text + scan)", "0 / 0", "-2 / 0"]
+  ]
+}

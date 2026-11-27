@@ -20,6 +20,9 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Literal
+
+Layout = Literal["legacy", "main", "heldout"]
 
 PRENOMS_F = ["Hélène", "Sophie", "Camille", "Nadia", "Brigitte", "Louise", "Inès", "Odile",
              "Maëlle", "Yasmina", "Françoise", "Agathe", "Solène", "Rachida", "Margaux"]
@@ -84,6 +87,7 @@ class Report:
     text: str
     entities: list[dict] = field(default_factory=list)
     keep: list[dict] = field(default_factory=list)
+    layout: Layout = "legacy"
 
 
 class _Builder:
@@ -139,7 +143,7 @@ def _sans_accent(text: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", text) if unicodedata.category(c) != "Mn")
 
 
-def _report(rng: random.Random, index: int) -> Report:
+def _report(rng: random.Random, index: int, layout: Layout) -> Report:
     specialite = rng.choice(sorted(SPECIALITES))
     clinique = SPECIALITES[specialite]
     sexe = rng.choice("FM")
@@ -161,7 +165,8 @@ def _report(rng: random.Random, index: int) -> Report:
     age = 2024 - annee_naiss
     ipp, nda, rpps = _digits(rng, 8), "1" + _digits(rng, 8), "10" + _digits(rng, 9)
     nir = _nir(rng, sexe, annee_naiss, mois_naiss)
-    mail = f"{_sans_accent(prenom).lower()}.{_sans_accent(nom).lower().replace(' ', '')}@messagerie.test"
+    domain = "messagerie.test" if layout == "legacy" else "example.org"
+    mail = f"{_sans_accent(prenom).lower()}.{_sans_accent(nom).lower().replace(' ', '')}@{domain}"
     etab = rng.choice(ETABLISSEMENTS)
     motif, atcd, examen, concl = (rng.sample(clinique[k], 2 if k != "motif" else 1)
                                    for k in ("motif", "atcd", "examen", "concl"))
@@ -178,6 +183,9 @@ def _report(rng: random.Random, index: int) -> Report:
     b.t("Né(e) le : ").e("DATE_NAISSANCE", ddn).t("\n")
     b.t("IPP : ").e("IPP", ipp).t("    NDA : ").e("NDA", nda).t("\n")
     b.t("Date de consultation : ").e("DATE", visite).t("\n\n")
+    if layout != "legacy":
+        b.t("Correspondant : " if layout == "main" else "À l’attention de : ")
+        b.e("NOM", f"{adr_prenom} {adr_nom}").t("\n")
     b.t("COMPTE RENDU DE CONSULTATION\n\n")
 
     b.zone = "corps"
@@ -199,7 +207,9 @@ def _report(rng: random.Random, index: int) -> Report:
     if rng.random() < 0.5:
         b.t("NIR : ").e("SECU", nir).t("\n")
     if rng.random() < 0.3:
-        iban = "FR76 " + " ".join(_digits(rng, 4) for _ in range(5)) + " " + _digits(rng, 3)
+        groups = [_digits(rng, 4) for _ in range(5)] + [_digits(rng, 3)]
+        key = 76 if layout == "legacy" else 98 - int("".join(groups) + "152700") % 97
+        iban = f"FR{key:02d} " + " ".join(groups)
         b.t("Remboursement du transport sur l'IBAN ").e("IBAN", iban).t(".\n")
     b.t("\n")
 
@@ -219,16 +229,36 @@ def _report(rng: random.Random, index: int) -> Report:
     b.t("Dr ").e("NOM", f"{med_prenom} {med_nom.upper()}").t("\n")
     b.t("RPPS : ").e("ID_PRO", rpps).t("\n")
 
+    if layout == "main":
+        b.t("\nDocument signé par ").e("NOM", f"{rng.choice(PRENOMS_F + PRENOMS_M)} "
+                                       f"{rng.choice(['Courtin', 'Belhaj', 'Briand'])}").t(".\n")
+        b.t("Réside à ").e("VILLE", rng.choice([
+            "Aix-en-Provence", "Le Puy-en-Velay", "Bourg-en-Bresse", "La Rochelle",
+        ])).t(" depuis son retour.\n")
+        b.t("Consultation le ").e("DATE", "1er sept. 2024").t(".\n")
+        b.t("Téléphone : ").e("TEL", "+33 (0)6 12 34 56 78").t("\n")
+    elif layout == "heldout":
+        b.t("\nValidé par ").e("NOM", f"{rng.choice(['Anaïs', 'Gabin', 'Hana'])} "
+                                  f"{rng.choice(['de La Rivière', 'du Pré', 'Des Roches'])}").t(".\n")
+        b.t("Retour prévu vers ").e("VILLE", rng.choice([
+            "L'Haÿ-les-Roses", "Nogent-sur-Marne", "Les Sables-d'Olonne", "Saint-Étienne",
+        ])).t(".\n")
+        b.t("Rendez-vous le ").e("DATE", "25 / 04 / 2025").t(".\n")
+        b.t("Identifiant patient : ").e("IPP", f"PT-{_digits(rng, 6)}").t("\n")
+        b.t("Courriel : ").e("MAIL", "anais.service @ example.org").t("\n")
+    if layout != "legacy":
+        b.t("Discussion du ").k("syndrome de Paris").t(" sans signe de gravité.\n")
+
     return Report(
         doc_id=f"cr_{index:03d}", specialite=specialite, text=b.text(),
-        entities=b.entities, keep=b.keep,
+        entities=b.entities, keep=b.keep, layout=layout,
     )
 
 
-def generate_reports(n: int = 20, seed: int = 2026) -> list[Report]:
+def generate_reports(n: int = 20, seed: int = 2026, *, layout: Layout = "legacy") -> list[Report]:
     """`n` comptes rendus fictifs, identiques d'une exécution à l'autre pour une graine."""
     rng = random.Random(seed)
-    return [_report(rng, i) for i in range(n)]
+    return [_report(rng, i, layout) for i in range(n)]
 
 
 def write_text_pdf(report: Report, path: Path) -> Path:
@@ -237,17 +267,35 @@ def write_text_pdf(report: Report, path: Path) -> Path:
 
     doc = pymupdf.open()
     page = doc.new_page()
-    reste = page.insert_textbox(pymupdf.Rect(56, 56, 540, 800), report.text,
-                                fontname="helv", fontsize=10, lineheight=1.25)
-    if reste < 0:
-        raise ValueError(f"{report.doc_id} déborde de la page")
+    if report.layout == "legacy":
+        blocks = [((56, 56, 540, 800), report.text)]
+    else:
+        header, body = report.text.split("COMPTE RENDU DE CONSULTATION\n\n", 1)
+        left, right = body.split("Examen clinique :", 1)
+        blocks = [
+            ((42, 35, 553, 180), header),
+            ((42, 177, 553, 200), "COMPTE RENDU DE CONSULTATION"),
+            ((42, 225, 281, 790), left),
+            ((314, 225, 553, 790), "Examen clinique :" + right),
+        ]
+        page.draw_rect(pymupdf.Rect(36, 29, 559, 170), width=0.5)
+        for y in (69, 107, 147):
+            page.draw_line((36, y), (559, y), width=0.4)
+        page.draw_line((298, 220), (298, 790), width=0.4)
+    for rect, text in blocks:
+        reste = page.insert_textbox(pymupdf.Rect(rect), text, fontname="helv", fontsize=10,
+                                    lineheight=1.25)
+        if reste < 0:
+            raise ValueError(f"{report.doc_id} déborde de la page")
     doc.set_metadata({"title": "Compte rendu fictif", "producer": "medanonymize.synthetic"})
     doc.save(str(path), garbage=3, deflate=True)
     doc.close()
     return path
 
 
-def write_scanned_pdf(text_pdf: Path, path: Path, *, dpi: int = 200, jpeg_quality: int = 70) -> Path:
+def write_scanned_pdf(
+    text_pdf: Path, path: Path, *, dpi: int = 200, jpeg_quality: int = 70, skew: float = 0,
+) -> Path:
     """
     Simuler un scan : rendre la page, la rastériser, ne garder que l'image.
 
@@ -257,9 +305,22 @@ def write_scanned_pdf(text_pdf: Path, path: Path, *, dpi: int = 200, jpeg_qualit
 
     src = pymupdf.open(str(text_pdf))
     out = pymupdf.open()
-    for page in src:
+    for number in range(src.page_count):
+        page = src.load_page(number)
         pix = page.get_pixmap(dpi=dpi, colorspace=pymupdf.csGRAY)
-        image = pix.tobytes("jpeg", jpg_quality=jpeg_quality)
+        if skew:
+            import io
+
+            from PIL import Image
+
+            raster = Image.frombytes("L", (pix.width, pix.height), pix.samples)
+            stream = io.BytesIO()
+            raster.rotate(skew, Image.Resampling.BILINEAR, fillcolor=245).save(
+                stream, format="JPEG", quality=jpeg_quality
+            )
+            image = stream.getvalue()
+        else:
+            image = pix.tobytes("jpeg", jpg_quality=jpeg_quality)
         target = out.new_page(width=page.rect.width, height=page.rect.height)
         target.insert_image(target.rect, stream=image)
     out.save(str(path), garbage=3, deflate=True)
