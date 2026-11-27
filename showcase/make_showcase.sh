@@ -14,7 +14,14 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-PY=${PYTHON:-python3}
+PY=${PYTHON:-}
+if [ -z "$PY" ]; then
+  for candidate in python3.13 python3.12 python3.11 python3; do
+    command -v "$candidate" >/dev/null && PY=$candidate && break
+  done
+fi
+"$PY" -c 'import sys; sys.exit(sys.version_info < (3, 11))' \
+  || { echo "Python >= 3.11 requis (variable PYTHON=...)" >&2; exit 1; }
 
 if [ -z "${VIRTUAL_ENV:-}" ] && [ -z "${SKIP_INSTALL:-}" ]; then
   [ -d .venv ] || "$PY" -m venv .venv
