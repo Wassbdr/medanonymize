@@ -313,6 +313,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, default=Path("benchmarks"))
     parser.add_argument("--layout", choices=("main", "heldout"), action="append")
     parser.add_argument("--rules-only", action="store_true")
+    parser.add_argument("--with-ner", action="store_true", help="include the guarded local NER mode")
     args = parser.parse_args(argv)
     if args.n < 1 or not ocr_language_available():
         parser.error("use --n >= 1 and install tesseract-ocr with French language data")
@@ -330,11 +331,20 @@ def main(argv: list[str] | None = None) -> int:
             ("pymupdf", "pymupdf4llm", "presidio-analyzer", "fr-core-news-lg", "philter-ucsf")
         )),
     }, "groups": {}}
+    if args.with_ner:
+        results["setup"]["versions"] += f", gliner {version('gliner')}, torch {version('torch')}"
     with tempfile.TemporaryDirectory(prefix="medanonymize-bench-") as tmp:
         work = Path(tmp)
         detectors: dict[str, Detector] = {
             TOOLS[0]: lambda text: [(s.start, s.end) for s in find_all_phi(text)],
         }
+        if args.with_ner:
+            from medanonymize.phi_ner import load_ner
+
+            local_ner = load_ner()
+            detectors["MedAnonymize rules+NER"] = (
+                lambda text: [(s.start, s.end) for s in find_all_phi(text, local_ner)]
+            )
         if not args.rules_only:
             detectors.update({TOOLS[1]: presidio(), TOOLS[2]: spacy_ner(), TOOLS[3]: philter(work)})
             if os.environ.get("HF_TOKEN") and model_is_installed():

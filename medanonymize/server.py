@@ -34,6 +34,7 @@ from medanonymize.errors import (
 from medanonymize.pipeline import (
     DEFAULT_AGE_MODE,
     DEFAULT_DATE_MODE,
+    DETECTION_MODES,
     PHI_TAGS,
     AgeMode,
     process_pdf_detailed,
@@ -63,8 +64,10 @@ SECURITY_HEADERS = {
 
 def server_mode() -> str:
     mode = os.environ.get("MEDANONYMIZE_MODE", "auto")
-    if mode not in ("auto", "model", "rules"):
-        raise SystemExit(f"MEDANONYMIZE_MODE invalide : « {mode} » (attendu : auto, model ou rules)")
+    if mode not in DETECTION_MODES:
+        raise SystemExit(
+            f"MEDANONYMIZE_MODE invalide : « {mode} » (attendu : {', '.join(DETECTION_MODES)})"
+        )
     return mode
 
 
@@ -240,7 +243,7 @@ async def api_anonymize(
     if age_mode not in ("keep", "tag", "generalise"):
         raise HTTPException(status_code=400, detail="Politique d'age inconnue.")
 
-    if state["nlp"] is None and state["mode"] == "model":
+    if state["nlp"] is None and state["mode"] in ("model", "rules+ner"):
         raise HTTPException(
             status_code=503,
             detail="Le modèle de pseudonymisation n'est pas chargé, le traitement est "

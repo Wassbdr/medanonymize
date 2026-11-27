@@ -1,9 +1,10 @@
 """
 Point d'entrée `medanonymize`.
 
-    medanonymize compte_rendu.pdf -o sortie.txt --mode rules|model
+    medanonymize compte_rendu.pdf -o sortie.txt --mode rules|model|rules+ner
     medanonymize serve                      # interface locale http://127.0.0.1:8050
     medanonymize download-model             # télécharge eds-pseudo (accès HF requis)
+    medanonymize download-ner               # télécharge GLiNER et son tokenizer publics
 """
 
 from __future__ import annotations
@@ -44,6 +45,24 @@ def _download_model(argv: list[str]) -> int:
     return 0
 
 
+def _download_ner(argv: list[str]) -> int:
+    from medanonymize.errors import ModelUnavailableError
+    from medanonymize.phi_ner import download_ner, user_ner_dir
+
+    parser = argparse.ArgumentParser(
+        prog="medanonymize download-ner",
+        description=f"Télécharger le modèle NER public dans {user_ner_dir()}.",
+    )
+    parser.parse_args(argv)
+    try:
+        path = download_ner()
+    except ModelUnavailableError as exc:
+        print(exc, file=sys.stderr)
+        return 4
+    print(f"Modèle NER installé : {path}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv == ["--version"]:
@@ -52,11 +71,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"medanonymize {__version__}")
         return 0
     if argv[:1] == ["serve"]:
+        from medanonymize.pipeline import DETECTION_MODES
         from medanonymize.server import run
 
         parser = argparse.ArgumentParser(prog="medanonymize serve")
         parser.add_argument("legacy_mode", nargs="?", choices=("rules",), help=argparse.SUPPRESS)
-        parser.add_argument("--mode", choices=("auto", "rules", "model"))
+        parser.add_argument("--mode", choices=DETECTION_MODES)
         args = parser.parse_args(argv[1:])
         if mode := args.mode or args.legacy_mode:
             os.environ["MEDANONYMIZE_MODE"] = mode
@@ -64,6 +84,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if argv[:1] == ["download-model"]:
         return _download_model(argv[1:])
+    if argv[:1] == ["download-ner"]:
+        return _download_ner(argv[1:])
     if argv[:1] == ["--smoke"] and len(argv) >= 2:
         from medanonymize.server import smoke
 

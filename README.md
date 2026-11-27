@@ -63,6 +63,9 @@ full care date to infer a year; if that is not possible, they are tagged.
 `--entities NOM,PRENOM,IPP` restricts which types are masked; unselected types
 remain visible.
 
+For opt-in CPU named entity recognition without gated weights, see the
+[local GLiNER setup](docs/NER.md) for `--mode rules+ner`.
+
 Batch outputs use neutral names (`doc_0001.txt`, etc.). The local `index.csv`
 maps original paths to output names and is sensitive: do not share it. A
 single-file output keeps the name passed to `-o`. On POSIX systems, files

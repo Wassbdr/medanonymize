@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from medanonymize.cli import main
 from medanonymize.ocr import ocr_language_available
+from medanonymize.phi_ner import ner_is_installed
 from medanonymize.server import app, state
 from medanonymize.synthetic import generate_reports, write_scanned_pdf, write_text_pdf
 
@@ -96,20 +97,26 @@ def test_socket_guard_blocks_remote_destinations(blocked_connections: list[objec
     assert socket.getaddrinfo("127.0.0.1", 80)
 
 
+@pytest.mark.parametrize("mode", ("rules", "rules+ner"))
 def test_cli_batch_without_network(batch: list[Path], blocked_connections: list[object],
-                                   tmp_path: Path) -> None:
+                                   tmp_path: Path, mode: str) -> None:
+    if mode == "rules+ner" and not ner_is_installed():
+        pytest.skip("Run medanonymize download-ner for this test")
     out = tmp_path / "out"
-    assert main([str(batch[0].parent), "--mode", "rules", "-o", str(out)]) == 0
+    assert main([str(batch[0].parent), "--mode", mode, "-o", str(out)]) == 0
     outputs = list(out.glob("*.txt"))
     assert len(outputs) == len(batch)
     assert all(path.stat().st_size > 0 for path in outputs)
     assert blocked_connections == []
 
 
+@pytest.mark.parametrize("mode", ("rules", "rules+ner"))
 def test_server_batch_without_network(batch: list[Path], blocked_connections: list[object],
-                                      monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("MEDANONYMIZE_MODE", "rules")
-    monkeypatch.setitem(state, "mode", "rules")
+                                      monkeypatch: pytest.MonkeyPatch, mode: str) -> None:
+    if mode == "rules+ner" and not ner_is_installed():
+        pytest.skip("Run medanonymize download-ner for this test")
+    monkeypatch.setenv("MEDANONYMIZE_MODE", mode)
+    monkeypatch.setitem(state, "mode", mode)
     ocr_documents = 0
     with TestClient(app, base_url="http://127.0.0.1:8050") as client:
         for path in batch:

@@ -57,5 +57,18 @@
     ["Hard text and office scan, both splits", "Keep touched: score_fraction / relative_date", "0/72 -> 0/72; 0/48 -> 0/48 in every variant", "unchanged"],
     ["Keyed patient shifts on the same 24 hard dev text/letter extracts; case-insensitive date values checked with whitespace normalization", "Gold values in clear in shift output: date_prose / date_full / date_birth", "144/168 -> 0/168; 0/120 -> 0/120; 0/24 -> 0/24", "-144 clear date values"],
     ["Existing benchmark, rules only", "Recall: main text / scan; held-out text / scan; clinical terms touched; aligned structured leaks", "1038/1043 (99.5%) / 999/1043 (95.8%); 1065/1071 (99.4%) / 1027/1071 (95.9%); 0/324 and 0 aligned structured leaks in each variant", "unchanged"]
+  ],
+  "Round 3, item 7: Optional local NER": [
+    ["Guarded local GLiNER with rules", "Hard held-out text/letter: recall; keep touched", "1185/1584 (74.8%) -> 1437/1584 (90.7%); 0/492 -> 0/492", "+252 identifiers / 0 keep touched"],
+    ["Guarded local GLiNER with rules", "Hard held-out text/twocol: recall; keep touched", "1100/1584 (69.4%) -> 1368/1584 (86.4%); 0/492 -> 0/492", "+268 identifiers / 0 keep touched"],
+    ["Guarded local GLiNER with rules", "Hard held-out text/paged: recall; keep touched", "1285/1824 (70.4%) -> 1533/1824 (84.0%); 0/492 -> 0/492", "+248 identifiers / 0 keep touched"],
+    ["Guarded local GLiNER with rules", "Hard held-out scan/letter-office: recall; keep touched", "904/1584 (57.1%) -> 1116/1584 (70.5%); 0/492 -> 0/492", "+212 identifiers / 0 keep touched"],
+    ["Guarded local GLiNER with rules", "Hard held-out scan/letter-noisy: recall; keep touched", "854/1584 (53.9%) -> 1086/1584 (68.6%); 0/492 -> 0/492", "+232 identifiers / 0 keep touched"],
+    ["Guarded local GLiNER with rules", "Hard dev text/letter: recall; keep touched", "1178/1584 (74.4%) -> 1421/1584 (89.7%); 0/492 -> 0/492", "+243 identifiers / 0 keep touched"],
+    ["Guarded local GLiNER with rules", "Hard dev text/twocol: recall; keep touched", "1102/1584 (69.6%) -> 1364/1584 (86.1%); 0/492 -> 0/492", "+262 identifiers / 0 keep touched"],
+    ["Guarded local GLiNER with rules", "Hard dev text/paged: recall; keep touched", "1280/1824 (70.2%) -> 1525/1824 (83.6%); 0/492 -> 0/492", "+245 identifiers / 0 keep touched"],
+    ["Guarded local GLiNER with rules", "Hard dev scan/letter-office: recall; keep touched", "912/1584 (57.6%) -> 1111/1584 (70.1%); 0/492 -> 0/492", "+199 identifiers / 0 keep touched"],
+    ["Guarded local GLiNER with rules", "Hard dev scan/letter-noisy: recall; keep touched", "848/1584 (53.5%) -> 1070/1584 (67.6%); 0/492 -> 1/492", "+222 identifiers / +1 commune trap touched"],
+    ["Existing benchmark, rules vs rules+NER", "Recall: main text / scan; held-out text / scan; clinical terms touched; aligned structured leaks", "1038/1043 (99.5%) / 999/1043 (95.8%); 1065/1071 (99.4%) / 1027/1071 (95.9%); 0/324 and 0 aligned structured leaks in each variant", "unchanged"]
   ]
 }

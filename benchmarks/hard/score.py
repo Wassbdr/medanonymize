@@ -29,6 +29,8 @@ VARIANTS = (
     ("letter", "clean"), ("letter", "office"), ("letter", "noisy"),
     ("letter", "fax"), ("paged", "noisy"),
 )
+NER_VARIANTS = (("letter", None), ("twocol", None), ("paged", None),
+                ("letter", "office"), ("letter", "noisy"))
 
 
 def _rules(text: str) -> list[tuple[int, int]]:
@@ -70,6 +72,7 @@ def _setup() -> dict:
     return {
         "n": REPORTS_PER_SPLIT, "cpu": cpu, "logical_cpus": os.cpu_count(),
         "omp_thread_limit": os.environ.get("OMP_THREAD_LIMIT"),
+        "omp_num_threads": os.environ.get("OMP_NUM_THREADS"),
         "platform": platform.platform(), "python": platform.python_version(),
         "tesseract": ocr_version(), "text_font": "DejaVu Sans" if font_path() else "Helvetica",
         "handnote_font": "Times Italic",
@@ -77,8 +80,15 @@ def _setup() -> dict:
     }
 
 
+def _cpu_seconds() -> float:
+    times = os.times()
+    return time.process_time() + times.children_user + times.children_system
+
+
 def evaluate(splits: Mapping[str, int], detectors: Mapping[str, Detector], *,
-             quick: bool = False) -> dict:
+             quick: bool = False,
+             variants: tuple[tuple[str, str | None], ...] = VARIANTS,
+             cpu_timing: bool = False) -> dict:
     """Extract once per variant, then apply each registered detector to identical text."""
     if not detectors:
         raise ValueError("register at least one detector")
@@ -89,7 +99,7 @@ def evaluate(splits: Mapping[str, int], detectors: Mapping[str, Detector], *,
             reports = generate(REPORTS_PER_SPLIT, seed)
             groups = {}
             results["splits"][split] = {"seed": seed, "variants": groups}
-            for layout, profile in VARIANTS[:1] if quick else VARIANTS:
+            for layout, profile in variants[:1] if quick else variants:
                 variant = f"scan/{layout}-{profile}" if profile else f"text/{layout}"
                 group = {name: _new_group() for name in detectors}
                 groups[variant] = group
@@ -99,18 +109,24 @@ def evaluate(splits: Mapping[str, int], detectors: Mapping[str, Detector], *,
                     if profile:
                         pdf = scan(pdf, work / "scan.pdf", profile, seed + i)
                     start = time.perf_counter()
+                    extract_cpu_start = _cpu_seconds() if cpu_timing else 0.0
                     extraction = extract(pdf)
                     extract_time = time.perf_counter() - start
+                    extract_cpu = _cpu_seconds() - extract_cpu_start if cpu_timing else 0.0
                     if profile and not extraction.ocr_used:
                         raise RuntimeError(f"{split}/{variant}/{report.doc_id} did not exercise OCR")
                     text = extraction.markdown
                     gold, terms = align(rendered, text)
                     for name, detect in detectors.items():
                         start = time.perf_counter()
+                        detect_cpu_start = _cpu_seconds() if cpu_timing else 0.0
                         mask = detect(text)
                         result = group[name]
                         result["detect_seconds"] += time.perf_counter() - start
                         result["extract_seconds"] += extract_time
+                        if cpu_timing:
+                            result["cpu_seconds"] = (result.get("cpu_seconds", 0.0) + extract_cpu
+                                                     + _cpu_seconds() - detect_cpu_start)
                         score_document(result, text, gold, terms, mask, report.doc_id)
                 for result in group.values():
                     del result["misses"]
@@ -164,11 +180,14 @@ def markdown(results: dict) -> str:
     for split, data in results["splits"].items():
         title = "Held-out" if split == "heldout" else "Dev"
         variants = data["variants"]
+        cpu_timing = any("cpu_seconds" in r for systems in variants.values() for r in systems.values())
         lines += [
             f"## {title} (seed {data['seed']})", "",
             "| Variant | System | Recall | Unaligned | Recall on aligned | Char precision | "
-            "Keep touched | Non-trap keep touched | Fully redacted | s/doc |",
-            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | ---: |",
+            "Keep touched | Non-trap keep touched | Fully redacted | s/doc |"
+            + (" CPU s/doc |" if cpu_timing else ""),
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | ---: |"
+            + (" ---: |" if cpu_timing else ""),
         ]
         for variant, systems in variants.items():
             for system, r in systems.items():
@@ -184,6 +203,7 @@ def markdown(results: dict) -> str:
                     f"{pct(r['true_chars'], r['predicted_chars'])} | {touched}/{keep_total} | "
                     f"{touched - trap_touched}/{keep_total - traps} | "
                     f"{r['fully_redacted']}/{r['docs']} | {secs:.3f} |"
+                    + (f" {r['cpu_seconds'] / r['docs']:.3f} |" if cpu_timing else "")
                 )
         for heading, key, outcome, label in (
             ("Identifier recall by category", "by_category", "caught", "Category"),
@@ -199,14 +219,30 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--quick", action="store_true", help="score only text/letter")
     parser.add_argument("--split", choices=(*SPLITS, "all"), default="all")
+    parser.add_argument("--with-ner", action="store_true",
+                        help="compare rules, guarded local NER and raw GLiNER on five variants")
     parser.add_argument("--out", type=Path, help="directory for results.json and results.md")
     args = parser.parse_args(argv)
     if not args.quick and not ocr_language_available():
         parser.error("install Tesseract with French language data, or use --quick")
     splits = SPLITS if args.split == "all" else {args.split: SPLITS[args.split]}
-    results = evaluate(splits, DETECTORS, quick=args.quick)
+    detectors = DETECTORS.copy()
+    if args.with_ner:
+        from medanonymize.phi_ner import RAW_DEFAULT_THRESHOLD, GlinerNER, load_ner
+
+        model = load_ner()
+        raw = GlinerNER(model.model, RAW_DEFAULT_THRESHOLD)
+        detectors["MedAnonymize rules+NER"] = (
+            lambda text: [(s.start, s.end) for s in find_all_phi(text, model)]
+        )
+        detectors["GLiNER alone"] = lambda text: [(s.start, s.end) for s in raw(text)]
+    results = evaluate(splits, detectors, quick=args.quick,
+                       variants=NER_VARIANTS if args.with_ner else VARIANTS,
+                       cpu_timing=args.with_ner)
+    if args.with_ner:
+        results["setup"]["versions"].update({name: version(name) for name in ("gliner", "torch")})
     output = args.out
-    if output is None and not args.quick and args.split == "all":
+    if output is None and not args.quick and not args.with_ner and args.split == "all":
         output = OUTPUT
     summary = markdown(results)
     if output is None:

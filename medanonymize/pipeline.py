@@ -29,14 +29,23 @@ from importlib.util import find_spec
 from pathlib import Path
 from typing import Literal
 
+from medanonymize.clinical_guards import (
+    COMMON_SURNAME_ADJECTIVES,
+    RE_CLINICAL_EPONYM_SUFFIX,
+    RE_CLINICAL_NOUN,
+    RE_EPONYME,
+    SURNAME_EPONYMS,
+)
 from medanonymize.dates import DateMode, letter_date, parse_date, patient_offset, shift_date
 from medanonymize.errors import ExtractionError, MedAnonymizeError, ModelUnavailableError
 from medanonymize.extraction import ExtractionResult, extract
 from medanonymize.generalisation import generalise, generalise_age
+from medanonymize.phi_ner import GlinerNER, guarded_ner_spans, load_ner, union_with_rules
 from medanonymize.phi_rules import NOT_A_NAME, date_shift_identity, find_phi
 from medanonymize.spans import PhiSpan, merge_spans
 
 logger = logging.getLogger(__name__)
+DETECTION_MODES = ("auto", "model", "rules", "rules+ner")
 
 #: Balises de remplacement, par label d'entité.
 PHI_TAGS: dict[str, str] = {
@@ -232,6 +241,8 @@ def build_nlp_pipeline(*, require_model: bool = True):
 def select_detection_mode(mode: str):
     if mode == "model":
         return "model", build_nlp_pipeline()
+    if mode == "rules+ner":
+        return "rules+ner", load_ner()
     if mode == "rules":
         logger.warning("Mode règles seules : relisez chaque sortie avant de la partager.")
         return "rules", None
@@ -256,26 +267,6 @@ def select_detection_mode(mode: str):
 #: avec un mot courant devient superieur au gain.
 MIN_LONGUEUR_PROPAGATION = 4
 RE_PARTICULE_NOM = re.compile(r"\b(?:L[ea]|D[ue]|Des)[ \t]+[A-ZÀ-Ÿ][\w'’\-]+\b")
-RE_EPONYME = re.compile(
-    r"\b(?:maladie|syndrome|signe|score|test|m[ée]thode|[ée]chelle|man[oœ]uvre|"
-    r"lymphome|tumeur|montage|anse[ \t]+en[ \t]+Y|r[ée]action)[ \t]+"
-    r"(?:de[ \t]+|d['’])$",
-    re.IGNORECASE,
-)
-COMMON_SURNAME_ADJECTIVES = {"blanc", "court", "grand", "léger", "long", "petit", "rose", "roux"}
-SURNAME_EPONYMS = {
-    "alzheimer", "crohn", "hodgkin", "huntington", "ménière", "parkinson", "raynaud", "roux",
-}
-RE_CLINICAL_NOUN = re.compile(
-    r"[ \t]+(?:[ée]panchement|[ée]pisode|souffle|axe|discours|cutan[ée]|"
-    r"de[ \t]+l['’][oœ]il|foyer|fracture|nodule|œdème|oedème|h[ée]matome|"
-    r"douleur|ulc[èe]re|[ée]ryth[èe]me)\b"
-)
-RE_CLINICAL_EPONYM_SUFFIX = re.compile(
-    r"[ \t]+(?:stable|idiopathique|[ée]volutif|[ée]volutive|"
-    r"au[ \t]+stade|(?:actuellement[ \t]+)?en[ \t]+r[ée]mission|"
-    r"des[ \t]+deux[ \t]+mains|sans[ \t]+crise|est[ \t]+le[ \t]+montage)\b"
-)
 
 
 def propager_noms(text: str, spans: list[PhiSpan]) -> list[PhiSpan]:
@@ -333,8 +324,10 @@ def find_all_phi(
     selected = None if entity_types is None else frozenset(entity_types)
     if selected is not None and (unknown := selected - PHI_TAGS.keys()):
         raise ValueError(f"Types inconnus : {', '.join(sorted(unknown))}. Consulter PHI_TAGS.")
-    spans = find_phi(text)
-    if nlp is not None:
+    rules = find_phi(text)
+    spans = rules.copy()
+    ner = nlp if isinstance(nlp, GlinerNER) else None
+    if nlp is not None and ner is None:
         from medanonymize.phi_model import find_phi_model
 
         spans += find_phi_model(text, nlp)
@@ -342,6 +335,11 @@ def find_all_phi(
         spans = [span for span in spans if span.label in selected]
     if propager:
         spans = propager_noms(text, merge_spans(spans))
+    if ner is not None:
+        ner_spans = guarded_ner_spans(text, ner, rules)
+        if selected is not None:
+            ner_spans = [span for span in ner_spans if span.label in selected]
+        return union_with_rules(merge_spans(spans), ner_spans)
     if selected is not None:
         spans = [span for span in spans if span.label in selected]
     return merge_spans(spans)
@@ -584,8 +582,8 @@ def _build_parser() -> argparse.ArgumentParser:
         description="Extraction et pseudonymisation locale de comptes rendus médicaux PDF.",
         epilog=(
             "Autres commandes : `medanonymize serve` (interface locale sur "
-            "http://127.0.0.1:8050) et `medanonymize download-model` (télécharge "
-            "eds-pseudo avec votre accès HuggingFace)."
+            "http://127.0.0.1:8050), `medanonymize download-ner` (GLiNER public) et "
+            "`medanonymize download-model` (télécharge eds-pseudo avec votre accès HuggingFace)."
         ),
     )
     parser.add_argument("pdf", nargs="?", help="Fichier PDF ou dossier de PDF (non récursif)")
@@ -595,11 +593,11 @@ def _build_parser() -> argparse.ArgumentParser:
                         + ", ".join(sorted(PHI_TAGS)))
     parser.add_argument(
         "--mode",
-        choices=("auto", "model", "rules"),
+        choices=DETECTION_MODES,
         default=os.environ.get("MEDANONYMIZE_MODE", "auto"),
         help=(
             "auto (défaut) = modèle local s'il est disponible, sinon règles ; "
-            "model = modèle obligatoire ; rules = règles seules"
+            "model = modèle obligatoire ; rules = règles seules ; rules+ner = règles et GLiNER local"
         ),
     )
     parser.add_argument(
