@@ -10,7 +10,9 @@ import tempfile
 import time
 from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping
+from concurrent.futures import ProcessPoolExecutor
 from importlib.metadata import version
+from multiprocessing import get_context
 from pathlib import Path
 
 from medanonymize.extraction import ExtractionResult, extract
@@ -44,7 +46,7 @@ DETECTORS: dict[str, Detector] = {"MedAnonymize rules": _rules}
 
 def _new_group() -> dict:
     return {
-        **new_result(), "fully_redacted": 0, "by_category": defaultdict(Counter),
+        **new_result(), "by_category": defaultdict(Counter),
         "by_zone": defaultdict(Counter), "by_keep_category": defaultdict(Counter),
         "pages": 0, "illegible_lines": 0,
         "unmasked_within_two_edits": 0, "unmasked_with_one_or_two_edits": 0,
@@ -196,6 +198,44 @@ def evaluate(splits: Mapping[str, int], detectors: Mapping[str, Detector], *,
     return results
 
 
+def _final_group(job: tuple[str, int, tuple[str, str | None]]) -> tuple[str, dict]:
+    from benchmarks.baselines import final_detectors
+
+    split, seed, variant = job
+    with tempfile.TemporaryDirectory(prefix="medanonymize-hard-baselines-") as directory:
+        detectors, ocr_detectors = final_detectors(Path(directory))
+        scored = evaluate({split: seed}, detectors, variants=(variant,), ocr_detectors=ocr_detectors)
+    return split, scored["splits"][split]
+
+
+def evaluate_final(splits: Mapping[str, int], *, jobs: int, quick: bool = False) -> dict:
+    from benchmarks.baselines import setup
+
+    start = time.perf_counter()
+    tasks = [(split, seed, variant) for split, seed in sorted(splits.items(), key=lambda item: item[0] != "dev")
+             for variant in (VARIANTS[:1] if quick else VARIANTS)]
+    results: dict = {
+        "setup": {**_setup(), **setup(jobs)},
+        "splits": {split: {"seed": seed, "variants": {}, "person_tags": {}} for split, seed in splits.items()},
+    }
+
+    def merge(scored) -> None:
+        for split, values in scored:
+            destination = results["splits"][split]
+            destination["variants"].update(values["variants"])
+            if values["person_tags"]:
+                destination["person_tags"] = values["person_tags"]
+
+    if jobs == 1:
+        merge(map(_final_group, tasks))
+    else:
+        with ProcessPoolExecutor(max_workers=jobs, mp_context=get_context("spawn")) as pool:
+            merge(pool.map(_final_group, tasks))
+    results["setup"]["runtime_seconds"] = time.perf_counter() - start
+    print(f"Hard-set comparison wall time: {results['setup']['runtime_seconds']:.1f} s", flush=True)
+    return results
+
+
 def _table(score: dict, metric: str) -> tuple[int, int]:
     counts = score.get(metric, {})
     return counts.get("touched", 0), sum(counts.values())
@@ -226,19 +266,51 @@ def _detail(variants: dict, key: str, outcome: str, name: str) -> list[str]:
 def markdown(results: dict) -> str:
     setup = results["setup"]
     versions = ", ".join(f"{name} {value}" for name, value in setup["versions"].items())
+    final = "cited_model_card" in setup
+    if final:
+        from benchmarks.baselines import card_line, hardware_line
+
+        environment = hardware_line(setup)
+    else:
+        environment = (
+            f"CPU only: {setup['cpu']} ({setup['logical_cpus']} logical CPUs; OMP thread limit "
+            f"{setup['omp_thread_limit'] or 'unset'}); {setup['platform']}; "
+            f"Python {setup['python']}; Tesseract {setup['tesseract']}."
+        )
     lines = [
         "# Hard-set comparison", "",
-        f"{setup['n']} fictitious letters per split. CPU only: {setup['cpu']} "
-        f"({setup['logical_cpus']} logical CPUs; OMP thread limit "
-        f"{setup['omp_thread_limit'] or 'unset'}); {setup['platform']}; "
-        f"Python {setup['python']}; Tesseract {setup['tesseract']}; {versions}.",
+        f"{setup['n']} fictitious letters per split. {environment} Versions: {versions}.",
         f"Text font: {setup['text_font']}; note font: {setup['handnote_font']}.", "",
         "Unaligned identifiers count as missed, even when extraction removed them from output. "
         "Document coverage means all gold identifiers are covered by detector spans; "
-        "it does not test the final replacement policy. Time includes extraction and detection, "
-        "not rendering, alignment or scoring. All keep phrases are counted, and regex traps "
+        "it does not test the final replacement policy. Timings exclude rendering, alignment "
+        "and scoring. All keep phrases are counted, and regex traps "
         "are also reported separately.", "",
     ]
+    if final:
+        lines += [
+            f"Total run wall time: {setup['runtime_seconds']:.1f} s. "
+            "Per-document timings are elapsed under concurrent benchmark load.", "",
+            "To rerun, use `make bench-setup`, install the CPU NER extra, run "
+            "`medanonymize download-ner`, and then run:", "",
+            "```sh",
+            "OMP_THREAD_LIMIT=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 "
+            f"python -m benchmarks.hard --all-systems --jobs {setup['jobs']}",
+            "```", "",
+            card_line(), "",
+            "Presidio uses French spaCy NER and the repository configuration at threshold 0.35; "
+            "the augmented variant adds contextual identifiers, format rules and commune matching. "
+            "Philter uses the stock English delta profile with compatibility fixes for inline regex "
+            "flags and UTF-8. The seven systems receive identical extracted text.", "",
+            f"GLiNER alone uses `{setup['gliner_model']}` at threshold {setup['gliner_threshold']}, "
+            f"{setup['gliner_chunk_chars']}-character windows with {setup['gliner_overlap_chars']} "
+            "characters of overlap, and no clinical or numeric guards. Prompts: "
+            + ", ".join(setup["gliner_labels"]) + ".", "",
+        ]
+        if diagnostic := setup.get("gliner_diagnostic"):
+            lines += [diagnostic, ""]
+        if effort := setup.get("presidio_fr_effort"):
+            lines += [effort, ""]
     for split, data in results["splits"].items():
         title = "Held-out" if split == "heldout" else "Dev"
         variants = data["variants"]
@@ -246,9 +318,10 @@ def markdown(results: dict) -> str:
         lines += [
             f"## {title} (seed {data['seed']})", "",
             "| Variant | System | Recall | Unaligned | Recall on aligned | Char precision | "
-            "Keep touched | Non-trap keep touched | Fully redacted | Illegible lines | s/page | s/doc |"
+            "Keep touched | Non-trap keep touched | Fully redacted | Illegible lines | s/page | "
+            "Detect only (s/doc) | Extract + detect (s/doc) |"
             + (" CPU s/doc |" if cpu_timing else ""),
-            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | ---: | ---: | ---: |"
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: |"
             + (" ---: |" if cpu_timing else ""),
         ]
         for variant, systems in variants.items():
@@ -267,15 +340,22 @@ def markdown(results: dict) -> str:
                     f"{pct(r['true_chars'], r['predicted_chars'])} | {touched}/{keep_total} | "
                     f"{touched - trap_touched}/{keep_total - traps} | "
                     f"{r['fully_redacted']}/{r['docs']} | {r.get('illegible_lines', 0)} | "
-                    f"{page_seconds:.3f} | {secs:.3f} |"
+                    f"{page_seconds:.3f} | {r['detect_seconds'] / r['docs']:.3f} | {secs:.3f} |"
                     + (f" {r['cpu_seconds'] / r['docs']:.3f} |" if cpu_timing else "")
                 )
-        for heading, key, outcome, label in (
-            ("Identifier recall by category", "by_category", "caught", "Category"),
-            ("Identifier recall by zone", "by_zone", "caught", "Zone"),
-            ("Keep phrases touched by category", "by_keep_category", "touched", "Category"),
-        ):
-            lines += ["", f"### {heading}", "", *_detail(variants, key, outcome, label)]
+        if final:
+            if split == "heldout":
+                for variant in ("text/letter", "scan/letter-office"):
+                    if variant in variants:
+                        lines += ["", f"### Identifier recall by category: {variant}", "",
+                                  *_detail({variant: variants[variant]}, "by_category", "caught", "Category")]
+        else:
+            for heading, key, outcome, label in (
+                ("Identifier recall by category", "by_category", "caught", "Category"),
+                ("Identifier recall by zone", "by_zone", "caught", "Zone"),
+                ("Keep phrases touched by category", "by_keep_category", "touched", "Category"),
+            ):
+                lines += ["", f"### {heading}", "", *_detail(variants, key, outcome, label)]
         if tags := data.get("person_tags"):
             total = tags["persons"]
             plain, numbered = tags["plain_distinguished"], tags["numbered_distinguished"]
@@ -299,28 +379,35 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--split", choices=(*SPLITS, "all"), default="all")
     parser.add_argument("--with-ner", action="store_true",
                         help="compare rules, guarded local NER and raw GLiNER on five variants")
+    parser.add_argument("--all-systems", action="store_true", help="include all seven final comparison systems")
+    parser.add_argument("--jobs", type=int, default=1, help="variant workers for --all-systems")
     parser.add_argument("--out", type=Path, help="directory for results.json and results.md")
     args = parser.parse_args(argv)
+    if args.jobs < 1 or (args.all_systems and args.with_ner):
+        parser.error("use positive --jobs and only one of --all-systems or --with-ner")
     if not args.quick and not ocr_language_available():
         parser.error("install Tesseract with French language data, or use --quick")
     splits = SPLITS if args.split == "all" else {args.split: SPLITS[args.split]}
     detectors = DETECTORS.copy()
     ocr_detectors: dict[str, Detector] = {"MedAnonymize rules": lambda text: _rules(text, ocr=True)}
     if args.with_ner:
-        from medanonymize.phi_ner import RAW_DEFAULT_THRESHOLD, GlinerNER, load_ner
+        from benchmarks.baselines import raw_gliner
+        from medanonymize.phi_ner import load_ner
 
         model = load_ner()
-        raw = GlinerNER(model.model, RAW_DEFAULT_THRESHOLD)
         detectors["MedAnonymize rules+NER"] = (
             lambda text: [(s.start, s.end) for s in find_all_phi(text, model)]
         )
         ocr_detectors["MedAnonymize rules+NER"] = (
             lambda text: [(s.start, s.end) for s in find_all_phi(text, model, ocr=True)]
         )
-        detectors["GLiNER alone"] = lambda text: [(s.start, s.end) for s in raw(text)]
-    results = evaluate(splits, detectors, quick=args.quick,
-                       variants=NER_VARIANTS if args.with_ner else VARIANTS,
-                       cpu_timing=args.with_ner, ocr_detectors=ocr_detectors)
+        detectors["GLiNER alone"] = lambda text: raw_gliner(model.model, text)
+    if args.all_systems:
+        results = evaluate_final(splits, jobs=args.jobs, quick=args.quick)
+    else:
+        results = evaluate(splits, detectors, quick=args.quick,
+                           variants=NER_VARIANTS if args.with_ner else VARIANTS,
+                           cpu_timing=args.with_ner, ocr_detectors=ocr_detectors)
     if args.with_ner:
         results["setup"]["versions"].update({name: version(name) for name in ("gliner", "torch")})
     output = args.out

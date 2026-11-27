@@ -117,5 +117,12 @@
     ["Rules, 100 fictitious hard text letters (generator seed 7001)", "Wall seconds, jobs 1 -> 8", "32.505 -> 30.374", "1.07x; outputs and index byte-identical"],
     ["Rules, office scans of the first 24 of the same letters", "Wall seconds, jobs 1 -> 8", "46.863 -> 6.913", "6.78x; outputs and index byte-identical"],
     ["Measurement setup", "Linux x86-64, 8 logical Intel Xeon CPUs, Python 3.11.18, single OCR thread per process", "CLI --full --mode rules; PDF generation excluded; one run per setting", "Totals for both batches: 79.368 -> 37.287 seconds"]
+  ],
+  "12a. Final comparison": [
+    ["Guarded NER vs rules, hard held-out", "Recall on text/letter, scan/letter-office, scan/letter-noisy, scan/letter-fax, and scan/paged-noisy", "1544 -> 1568/1584; 1508 -> 1535/1584; 1429 -> 1476/1584; 1000 -> 1083/1584; 1586 -> 1647/1824", "+24, +27, +47, +83, +61 detections respectively; no additional keep touches"],
+    ["Presidio repository config vs French recognizers, hard held-out", "Recall and keep touches on text/letter and scan/letter-office", "791 -> 1339/1584 and 794 -> 1333/1584; 333/492 and 349/492 keeps touched unchanged", "+548 and +539 detections; about 4 minutes elapsed to implement and validate"],
+    ["GLiNER alone, hard dev text/letter", "Old prompts vs full PII prompts, then full PII with shorter windows", "685 -> 952 -> 1052/1584; 7 -> 17 -> 21/492 keep touches", "+267 detections with full prompts, +100 with shorter windows; published comparison uses preset windows"],
+    ["Guarded NER vs rules, existing held-out scan", "Recall, clinical terms touched, and aligned structured leaks", "1039 -> 1041/1071; 0/324 clinical terms and 0 aligned structured leaks for both", "+2 detections; other existing rows unchanged"],
+    ["Runtime", "Wall time for all seven systems", "Hard set: 1645.8 s with five workers; existing set: 674.2 s with three workers", "Runs overlapped; about 1662 s elapsed in total"]
   ]
 }
