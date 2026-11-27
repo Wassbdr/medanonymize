@@ -5,7 +5,7 @@ non négociables s'appliquent avant toute considération de code.
 
 ## Règles sur les données
 
-- **Aucun document réel**, jamais — ni dans une PR, ni dans une issue, ni dans une
+- **Aucun document réel**, ni dans une PR, ni dans une issue, ni dans une
   capture d'écran. L'historique git est indélébile.
 - Les cas de test sont **fictifs** : `tests/corpus.py` (corpus annoté) et
   `medanonymize/synthetic.py` (générateur du benchmark, graine fixe). Les noms, numéros
@@ -51,7 +51,7 @@ python scripts/benchmark.py --mode rules   # benchmark PDF fictif
 ## Signaler une fuite
 
 Une fuite d'identifiant est un bug de sécurité. Décrivez-la avec un exemple
-**reconstruit et fictif** qui reproduit la même structure — jamais avec l'extrait
+**reconstruit et fictif** qui reproduit la même structure, sans extrait
 d'origine.
 
 ## Licence

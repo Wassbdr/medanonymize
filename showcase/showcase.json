@@ -2,8 +2,8 @@
   "slug": "classify_extract",
   "title": "MedAnonymize",
   "tagline": "Extraction et pseudonymisation locales de comptes rendus médicaux PDF en français, OCR compris, avec relecture dans une interface web.",
-  "problem": "Les équipes data hospitalières doivent réutiliser des comptes rendus médicaux sans exposer l'identité des patients. Les PDF mêlent en-têtes administratifs, scans et texte libre, et les envoyer à un service en ligne pour les traiter n'est pas une option.",
-  "approach": "Le corps clinique est extrait du PDF (OCR Tesseract pour les scans) et les en-têtes administratifs sont écartés. Des règles couvrent les identifiants structurés (IPP, NDA, NIR, RPPS, IBAN, coordonnées) ; le modèle AP-HP eds-pseudo, téléchargé par l'utilisateur, couvre les noms en texte libre. Les empans qui se chevauchent sont fusionnés (le plus long gagne), puis l'utilisateur corrige à la main avant d'exporter.",
+  "problem": "La réutilisation de comptes rendus médicaux demande de retirer les identifiants des patients. Les PDF mêlent en-têtes administratifs, scans et texte libre, et les envoyer à un service en ligne pour les traiter n'est pas une option.",
+  "approach": "L'extraction utilise Tesseract pour les scans. Des règles détectent les identifiants structurés, les signataires et les communes en contexte. Le modèle AP-HP eds-pseudo est optionnel. L'interface permet de revoir les balises avant l'export Markdown.",
   "stack": [
     "Python",
     "FastAPI",
@@ -20,58 +20,52 @@
     "mp4": "showcase/demo.mp4",
     "poster": "showcase/poster.png",
     "kind": "replay",
-    "caption": "Enregistrement Playwright d'une exécution réelle de l'interface locale (mode règles, CR fictif) : dépôt du PDF, balises posées, correction manuelle d'une ville manquée, export Markdown."
+    "caption": "Dépôt d'un PDF fictif dans l'interface locale, balises automatiques, masquage d'un âge pendant la relecture, puis export Markdown."
   },
   "reproduce": [
-    "pip install '.[showcase]' && playwright install chromium",
     "bash showcase/make_showcase.sh",
+    "make bench",
     "medanonymize compte_rendu.pdf -o sortie.txt --mode rules"
   ],
   "results": [
     {
       "label": "Rappel des identifiants, PDF texte",
-      "value": "93.8 %",
-      "command": "python scripts/benchmark.py --mode rules",
-      "setup": "20 CR fictifs générés (graine 2026), mode règles, dates=tag, CPU Intel(R) Xeon(R) Processor (8 vCPU), sans GPU"
+      "value": "99.5 %",
+      "command": "make bench",
+      "setup": "36 CR fictifs par variante du jeu principal, graines 2026, 2027, 2028, mode règles, CPU Intel(R) Xeon(R) Processor (8 vCPU), sans GPU"
     },
     {
       "label": "Rappel des identifiants, PDF scanné (OCR)",
-      "value": "93.6 %",
-      "command": "python scripts/benchmark.py --mode rules",
-      "setup": "20 CR fictifs générés (graine 2026), mode règles, dates=tag, CPU Intel(R) Xeon(R) Processor (8 vCPU), sans GPU, scan 200 dpi, OCR tesseract 4.1.1"
-    },
-    {
-      "label": "Précision, PDF texte",
-      "value": "100.0 %",
-      "command": "python scripts/benchmark.py --mode rules",
-      "setup": "20 CR fictifs générés (graine 2026), mode règles, dates=tag, CPU Intel(R) Xeon(R) Processor (8 vCPU), sans GPU"
+      "value": "95.8 %",
+      "command": "make bench",
+      "setup": "36 CR fictifs par variante du jeu principal, graines 2026, 2027, 2028, mode règles, CPU Intel(R) Xeon(R) Processor (8 vCPU), sans GPU, scan 180 dpi, tesseract 4.1.1"
     },
     {
       "label": "Termes cliniques sur-masqués",
-      "value": "0 / 160",
-      "command": "python scripts/benchmark.py --mode rules",
-      "setup": "20 CR fictifs générés (graine 2026), mode règles, dates=tag, CPU Intel(R) Xeon(R) Processor (8 vCPU), sans GPU"
+      "value": "0 / 324",
+      "command": "make bench",
+      "setup": "36 CR fictifs par variante du jeu principal, graines 2026, 2027, 2028, mode règles, CPU Intel(R) Xeon(R) Processor (8 vCPU), sans GPU"
     },
     {
-      "label": "Identifiants distincts encore lisibles (texte)",
-      "value": "21 / 375",
-      "command": "python scripts/benchmark.py --mode rules",
-      "setup": "20 CR fictifs générés (graine 2026), mode règles, dates=tag, CPU Intel(R) Xeon(R) Processor (8 vCPU), sans GPU"
+      "label": "Identifiants structurés alignés non masqués (texte / scan)",
+      "value": "0 / 0",
+      "command": "make bench",
+      "setup": "36 CR fictifs par variante du jeu principal, graines 2026, 2027, 2028, mode règles, CPU Intel(R) Xeon(R) Processor (8 vCPU), sans GPU"
     },
     {
       "label": "Temps par CR (texte / scan)",
-      "value": "0.17 s / 1.11 s",
-      "command": "python scripts/benchmark.py --mode rules",
-      "setup": "20 CR fictifs générés (graine 2026), mode règles, dates=tag, CPU Intel(R) Xeon(R) Processor (8 vCPU), sans GPU"
+      "value": "0.19 s / 1.23 s",
+      "command": "make bench",
+      "setup": "36 CR fictifs par variante du jeu principal, graines 2026, 2027, 2028, mode règles, CPU Intel(R) Xeon(R) Processor (8 vCPU), sans GPU"
     }
   ],
   "limits": [
     "Pseudonymisation, pas anonymisation : la sortie reste une donnée de santé (RGPD).",
-    "En mode règles seules, les villes citées hors adresse et les noms sans civilité peuvent passer ; le modèle eds-pseudo (accès Hugging Face requis) réduit ce risque.",
+    "En mode règles seules, les noms et les lieux sans contexte identifiable peuvent passer.",
     "Mode modèle non mesuré sur le benchmark : poids protégés, non disponibles ici.",
     "Benchmark sur documents fictifs générés : ne prédit pas la performance sur de vrais comptes rendus.",
-    "Signatures, tampons et images ne sont pas analysés."
+    "Les signatures manuscrites, tampons et images ne sont pas vérifiés."
   ],
-  "role": "TODO",
+  "role": "Sole developer. Integrates the AP-HP eds-pseudo model (not trained by me) with my own rule layer, review UI, benchmark and packaging.",
   "repo": "https://github.com/Wassbdr/classify_extract"
 }

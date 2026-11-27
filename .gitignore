@@ -55,3 +55,14 @@ sortie_actuelle.txt
 
 # Showcase (vidéo intermédiaire Playwright)
 showcase/demo.webm
+
+CLAUDE.md
+AGENTS.md
+agents.md
+GEMINI.md
+.claude/
+.cursor/
+.cursorrules
+STATUS.md
+PROGRESS.md
+status.md

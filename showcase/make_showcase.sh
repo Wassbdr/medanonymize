@@ -9,7 +9,7 @@
 # Aucun GPU, aucun réseau pendant le traitement, aucun accès Hugging Face :
 # tout tourne en mode règles seules sur des comptes rendus fictifs (graine 2026).
 #
-# Produit : benchmark/results.{json,md}, showcase/poster.png, showcase/demo.mp4,
+# Produit : benchmarks/results.{json,md}, showcase/poster.png, showcase/demo.mp4,
 #           showcase/demo.gif, showcase/showcase.json
 set -euo pipefail
 
@@ -31,6 +31,7 @@ if [ -z "${VIRTUAL_ENV:-}" ] && [ -z "${SKIP_INSTALL:-}" ]; then
 fi
 if [ -z "${SKIP_INSTALL:-}" ]; then
   "$PY" -m pip install -q -e ".[showcase]"
+  make bench-setup PYTHON="$PY"
   "$PY" -m playwright install chromium
 fi
 
@@ -38,8 +39,12 @@ for tool in tesseract ffmpeg; do
   command -v "$tool" >/dev/null || { echo "outil manquant : $tool" >&2; exit 1; }
 done
 
-echo "== 1/5 benchmark (20 CR fictifs, texte + scan, mode règles)"
-"$PY" scripts/benchmark.py --mode rules --n 20 --seed 2026 --out benchmark
+echo "== 1/5 comparaison sur PDF fictifs"
+if [ -z "${SKIP_BENCH:-}" ]; then
+  make bench PYTHON="$PY"
+else
+  test -s benchmarks/results.json
+fi
 
 echo "== 2/5 affiche"
 "$PY" showcase/poster.py

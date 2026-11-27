@@ -26,8 +26,8 @@ from playwright.sync_api import sync_playwright
 HERE = Path(__file__).resolve().parent
 PORT = int(os.environ.get("SHOWCASE_PORT", "8061"))
 URL = f"http://127.0.0.1:{PORT}/"
-CORRECTION = "Arras"   # ville citée sans code postal : les règles la laissent passer
-CORRECTION_TAG = "<VILLE>"
+CORRECTION = "51"
+CORRECTION_TAG = "<AGE>"
 
 OVERLAY = """
 (() => {
@@ -116,7 +116,7 @@ def main() -> int:
             }""")
             page.wait_for_timeout(2500)
 
-            caption(page, f"3 · Correction à la main : « {CORRECTION} » a échappé aux règles")
+            caption(page, "3 · Relecture : masquer aussi l'âge")
             box = page.evaluate(
                 """word => {
                   const walker = document.createTreeWalker(document.getElementById('editor'),
@@ -149,8 +149,8 @@ def main() -> int:
                              chip_box["y"] + chip_box["height"] / 2)
             page.wait_for_timeout(2500)
             text = page.inner_text("#editor")
-            if CORRECTION in text.split("médecin traitant à")[1][:20]:
-                raise SystemExit("la correction manuelle n'a pas été appliquée")
+            if f"âgé de {CORRECTION} ans" in text:
+                raise SystemExit("l'âge n'a pas été masqué")
 
             caption(page, "4 · Exporter le texte pseudonymisé (Markdown)")
             page.locator("#download-btn").scroll_into_view_if_needed()
@@ -161,7 +161,7 @@ def main() -> int:
             exported = tmp / info.value.suggested_filename
             info.value.save_as(exported)
             assert CORRECTION_TAG in exported.read_text(encoding="utf-8")
-            caption(page, f"Exporté : {exported.name} — aucune donnée n'a quitté le poste")
+            caption(page, f"Export local : {exported.name}")
             page.wait_for_timeout(3000)
 
             video = page.video.path()

@@ -18,13 +18,13 @@ DPO (délégué à la protection des données) à toute mise en production.
 
 MedAnonymize remplace les identifiants **directs** (noms, numéros, coordonnées, dates) par
 des balises (`<NOM>`, `<IPP>`…) ou des valeurs décalées. Il laisse intact le contenu
-clinique — c'est son objectif. Or ce contenu, combiné à d'autres informations (âge,
+clinique. Or ce contenu, combiné à d'autres informations (âge,
 service, période, pathologie rare), peut suffire à ré-identifier une personne. Le CEPD
 (ex-G29, avis 05/2014) et la CNIL rappellent que le simple masquage d'identifiants
 directs ne constitue pas une anonymisation.
 
 Conséquence pratique : un texte produit par l'outil ne peut **pas** être publié, partagé
-librement ou envoyé à un service tiers (y compris un LLM en ligne) au motif qu'il serait
+librement ou envoyé à un service tiers au motif qu'il serait
 « anonyme ».
 
 ## 2. Ce que garantit l'architecture
@@ -47,15 +47,15 @@ librement ou envoyé à un service tiers (y compris un LLM en ligne) au motif qu
 ## 3. Risques résiduels
 
 1. **Identifiants manqués** (faux négatifs). Le benchmark fictif du README en montre
-   la nature : en mode règles seules, les noms cités sans civilité ni lien de parenté
-   et les villes hors adresse passent. Le mode modèle réduit ce risque sans
+   la nature : en mode règles seules, des noms et des villes sans contexte identifiable
+   peuvent passer. Le mode modèle réduit ce risque sans
    l'annuler. **Aucun taux de rappel ne vaut garantie** sur vos documents.
 2. **Erreurs d'OCR** : sur un scan, un nom mal lu (« Fontalne ») échappe aux règles et
    au modèle, puis reste lisible pour un humain.
 3. **Quasi-identifiants cliniques** : pathologie rare, combinaison âge + service +
    dates, profession, description d'un accident. L'outil ne les masque pas.
 4. **Éléments non textuels** : signatures manuscrites, tampons, logos, photos,
-   codes-barres ne sont pas extraits — mais ne sont pas non plus vérifiés.
+   codes-barres ne sont pas vérifiés.
 5. **Métadonnées du PDF** (auteur, titre, annotations) : l'outil les signale mais ne
    modifie jamais le fichier d'origine, qui reste entièrement identifiant.
 6. **Décalage de dates** (`--date-mode shift`) : il préserve les intervalles ; une
@@ -80,7 +80,7 @@ documents. Avant tout usage :
    désaccords.
 4. **Mesure** : traitez l'échantillon (`medanonymize cr.pdf -o cr.txt --mode model`) et
    comptez pour chaque document les identifiants encore lisibles (fuites) et les termes
-   cliniques masqués à tort. La structure de `scripts/benchmark.py` peut servir de
+   cliniques masqués à tort. La structure de `scripts/comparison.py` peut servir de
    modèle : remplacez le générateur par vos annotations, en restant sur le poste.
 5. **Critère d'acceptation** : fixez-le **avant** la mesure (par exemple « zéro nom
    de patient lisible sur l'échantillon »). Une seule fuite de nom de patient impose
@@ -94,5 +94,5 @@ documents. Avant tout usage :
 ## 5. Signaler un problème
 
 Une fuite d'identifiant est un bug de sécurité. Signalez-la avec un exemple
-**reconstruit et fictif** reproduisant la même structure — jamais avec l'extrait réel
+**reconstruit et fictif** reproduisant la même structure, sans extrait réel
 (voir `CONTRIBUTING.md`).

@@ -3,7 +3,7 @@
 Affiche 1280x720 : CR fictif original | sortie pseudonymisée, entités en couleur.
 
 La sortie est calculée ici même par le pipeline (mode règles), et les chiffres du
-bandeau sont lus dans `benchmark/results.json` produit par `scripts/benchmark.py`.
+bandeau sont lus dans `benchmarks/results.json` produit par `make bench`.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ import tempfile
 import textwrap
 from pathlib import Path
 
-from common import ROOT, SEED, demo_pdf, demo_report
+from common import ROOT, demo_pdf, demo_report
 from matplotlib import font_manager
 from PIL import Image, ImageDraw, ImageFont
 
@@ -41,8 +41,9 @@ def font(size: int, bold: bool = False):
 
 def layout(text: str, marks: list[tuple[int, int, str]], width_chars: int):
     """Découper en lignes et reporter les marques (offsets) ligne par ligne."""
-    lines, offset = [], 0
-    for para in re.sub(r"\n{2,}", "\n", text).split("\n"):
+    lines = []
+    for paragraph in re.finditer(r"[^\n]+", text):
+        para, offset = paragraph[0], paragraph.start()
         wrapped = textwrap.wrap(para, width_chars, break_long_words=False) or [""]
         cursor = 0
         for line in wrapped:
@@ -51,7 +52,6 @@ def layout(text: str, marks: list[tuple[int, int, str]], width_chars: int):
             a, b = offset + start, offset + start + len(line)
             lm = [(max(s, a) - a, min(e, b) - a, lab) for s, e, lab in marks if s < b and e > a]
             lines.append((line, lm))
-        offset += len(para) + 1
     return lines
 
 
@@ -111,15 +111,17 @@ def main() -> int:
         d.text((lx + 22, 589), name, font=font(14), fill="#1f2a44")
         lx += 34 + font(14).getlength(name) + 12
 
-    results = json.loads((ROOT / "benchmark" / "results.json").read_text(encoding="utf-8"))
-    rules = results["modes"]["rules"]
-    t, s = rules["texte"], rules["scan"]
-    line1 = (f"Rappel {100 * t['recall']:.1f} % (PDF texte) · {100 * s['recall']:.1f} % (scan, OCR)"
-             f"   ·   {len(t['over_masked'])}/{t['keep_total']} terme clinique sur-masqué"
-             f"   ·   {t['seconds_per_doc']:.2f} s/CR")
+    results = json.loads((ROOT / "benchmarks" / "results.json").read_text(encoding="utf-8"))
+    t = results["groups"]["main / text"]["MedAnonymize"]
+    s = results["groups"]["main / scan"]["MedAnonymize"]
+    recall = [100 * sum(r["caught"].values()) / sum(r["gold"].values()) for r in (t, s)]
+    line1 = (f"Rappel {recall[0]:.1f} % (PDF texte) · {recall[1]:.1f} % (scan, OCR)"
+             f"   ·   {t['over_masked']}/{t['keep_total']} termes cliniques sur-masqués"
+             f"   ·   {(t['extract_seconds'] + t['detect_seconds']) / t['docs']:.2f} s/CR")
     setup = results["setup"]
-    line2 = (f"Benchmark : {setup['documents']} CR fictifs × 2 variantes, graine {SEED}, règles seules"
-             f" (sans modèle), CPU {setup['cpu']} — python scripts/benchmark.py")
+    line2 = (f"Jeu principal : {t['docs']} CR fictifs par variante, graines "
+             f"{', '.join(map(str, setup['seeds']))}, règles seules, "
+             f"CPU {setup['cpu']} ({setup['cores']} vCPU) · make bench")
     d.text((40, 626), line1, font=font(19, True), fill="#1f2a44")
     d.text((40, 658), line2, font=font(13), fill="#3b4660")
     d.text((40, 682), "Données 100 % fictives. Pseudonymisation ≠ anonymisation : relecture humaine requise.",
