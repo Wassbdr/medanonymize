@@ -9,6 +9,9 @@ anonymisé devient inexploitable, sans que personne ne s'en aperçoive.
 
 from __future__ import annotations
 
+import random
+from string import ascii_lowercase
+
 import pytest
 
 from medanonymize.phi_rules import find_phi
@@ -50,6 +53,88 @@ def test_name_propagation_does_not_mask_eponym():
     src = "Patient : Jules Parkinson. Parkinson signale une fatigue. Maladie de Parkinson."
     out = anonymize_text(src, require_model=False)
     assert out == "Patient : <NOM>. <NOM> signale une fatigue. Maladie de Parkinson."
+
+
+def test_propagation_respects_clinical_use_not_just_the_surname():
+    src = (
+        "Patient : Jean Petit. Petit se plaint peu. Petit épanchement pleural.\n"
+        "Patient : Jules Parkinson. Parkinson stable. Signe de Parkinson.\n"
+        "Patient : Léa Hodgkin. Lymphome de Hodgkin.\n"
+        "Patient : Jules Dupont. Dupont stable."
+    )
+    assert anonymize(src) == (
+        "Patient : <NOM>. <NOM> se plaint peu. Petit épanchement pleural.\n"
+        "Patient : <NOM>. Parkinson stable. Signe de Parkinson.\n"
+        "Patient : <NOM>. Lymphome de Hodgkin.\n"
+        "Patient : <NOM>. <NOM> stable."
+    )
+
+
+def test_postcodes_never_capture_parts_of_longer_digit_strings():
+    rng = random.Random(620)
+    for _ in range(80):
+        code = f"{rng.randrange(1000, 99000):05d}"
+        digits = "".join(rng.choices("0123456789", k=rng.randint(1, 15)))
+        assert (code, "ZIP") in _hits(f"{code} Paris")
+        for identifier in (digits + code, code + digits, digits + code + digits):
+            assert not any(label == "ZIP" for _, label in _hits(f"{identifier} Paris"))
+
+
+def _hits(text):
+    return {(text[s.start:s.end], s.label) for s in find_phi(text)}
+
+
+def test_lowercase_words_are_not_administrative_values_or_an_implicit_profession():
+    rng = random.Random(619)
+    for _ in range(80):
+        word = "".join(rng.choices(ascii_lowercase, k=rng.randint(3, 15)))
+        for cue, forbidden in (
+            ("lit", "CHAMBRE"), ("chambre", "CHAMBRE"), ("ALD", "ID_ASSURANCE"),
+            ("travaille comme", "PROFESSION"),
+        ):
+            assert not any(label == forbidden for _, label in _hits(f"{cue} {word}"))
+    assert ("B-21", "CHAMBRE") in _hits("Lit B-21")
+    assert ("AXB3-9", "ID_ASSURANCE") in _hits("ALD : AXB3-9")
+    assert ("infirmière", "PROFESSION") in _hits("Travaille comme infirmière depuis mai")
+    assert ("architecte", "PROFESSION") in _hits("Profession : architecte à domicile")
+
+
+@pytest.mark.parametrize("value", ["AB-123-CD", "1234 AB 29", "456 AB 2A"])
+def test_plate_requires_a_nearby_vehicle_cue(value):
+    assert (value, "PLAQUE") in _hits(f"Véhicule immatriculé {value}.")
+    assert (value, "PLAQUE") in _hits(f"{value} (plaque)")
+    assert (value, "PLAQUE") not in _hits(f"Référence {value}.")
+    assert (value, "PLAQUE") not in _hits(f"Voiture {'x' * 31} {value}.")
+
+
+@pytest.mark.parametrize("value", ["OI-123-CD", "AB-123-EU", "AB-123-SS", "WW-123-AB", "AB-000-XY"])
+def test_plate_respects_siv_exclusions(value):
+    assert not any(label == "PLAQUE" for _, label in _hits(f"Plaque : {value}."))
+
+
+@pytest.mark.parametrize("text", [
+    "", "Repos au lit strict, lit du malade.", "ALD exonérante.", "VS 102 MM.",
+    "EXAMEN CLINIQUE NORMAL TA 12/8 ; EVA 3/10.", "Bilan clinique rassurant.",
+    "Travaille comme avant sans dyspnée d'effort.", "Travaille à mi-temps depuis son infarctus.",
+    "Patient sous Augmentin 1 g.", "Patiente sous Inexium.", "Patiente : SOUS Inexium.",
+    "Retour de son fils. Suivi en ville.",
+])
+def test_clinical_text_is_not_an_identifier(text):
+    assert anonymize(text) == text
+
+
+def test_establishment_stops_before_vital_signs_and_prose_date_before_age():
+    text = "Clinique des Aulnes TA 12/8. Revu le 10 décembre. 65 ans."
+    assert anonymize(text) == "<HOPITAL> TA 12/8. Revu le <DATE>. 65 ans."
+    assert ("10 déc. 2024", "DATE") in _hits("Revu le 10 déc. 2024.")
+
+
+def test_unicode_email_and_url_without_scheme():
+    emails = ("élodie.ça@example.org", "e\u0301lodie@example.org")
+    for email in emails:
+        assert (email, "MAIL") in _hits(f"Contact : {email}.")
+    assert ("www.portail.example/rdv", "URL") in _hits("RDV : www.portail.example/rdv.")
+    assert not any(label == "URL" for _, label in _hits("nom@www.portail.example"))
 
 
 def test_admin_context_handles_particles_and_ocr_contact_formats():

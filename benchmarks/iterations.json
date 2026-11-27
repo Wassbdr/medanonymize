@@ -31,5 +31,14 @@
   "Round 3, item 3: Safe defaults": [
     ["24 hard dev text/letter PDFs, named for fictitious patients; old CLI defaults returned code 4 without edsnlp, so the before count uses the old rules mode with its unchanged date and naming defaults", "birth/full dates in clear in default output: 144 -> 0; names in output file names: 24 -> 0", "birth: 24 -> 0; full: 120 -> 0; output files: 24 -> 24", "-144 dates / -24 filenames"],
     ["Rules detector, quick text/letter; held-out (7919) / dev (7001)", "Recall; keep touched", "735/1584 / 731/1584; 222/492 / 224/492", "unchanged"]
+  ],
+  "Round 3, item 4: Regex bugs": [
+    ["Tighten identifier rules and surname propagation; add vehicle, Unicode mail and bare URL detection", "Hard held-out text/letter: recall; keep touched", "735/1584 -> 775/1584; 222/492 -> 0/492", "+40 identifiers / -222 keep touched"],
+    ["Same rules, office scans", "Hard held-out scan/letter-office: recall; keep touched", "667/1584 -> 707/1584; 201/492 -> 0/492", "+40 identifiers / -201 keep touched"],
+    ["Tune on dev only", "Hard dev text/letter: recall; keep touched", "731/1584 -> 769/1584; 224/492 -> 0/492", "+38 identifiers / -224 keep touched"],
+    ["Same rules, office scans", "Hard dev scan/letter-office: recall; keep touched", "669/1584 -> 707/1584; 201/492 -> 0/492", "+38 identifiers / -201 keep touched"],
+    ["Hard dev text/letter", "Recall: id_std / id_rare / mail / url", "25/72 -> 25/72; 66/192 -> 71/192; 39/48 -> 48/48; 0/24 -> 24/24", "0 / +5 / +9 / +24"],
+    ["Hard dev text/letter", "Keep touched by category", "age_normal 12/12 -> 0; commune_trap 18/24 -> 0; eponym 2/96 -> 0; rule_trap 168/168 -> 0; score_fraction 24/72 -> 0; drug, eponym_bare, relative_date and word_collision unchanged at 0", "-224 total; 21/492 keep annotations unaligned before and after"],
+    ["Existing benchmark, rules only", "Recall: main text / scan; held-out text / scan; keep touched", "99.5% / 95.8%; 99.4% / 95.9%; 0/324 in each variant", "unchanged"]
   ]
 }

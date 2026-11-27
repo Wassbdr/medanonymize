@@ -31,7 +31,7 @@ from medanonymize.dates import DateMode, document_offset, shift_date
 from medanonymize.errors import ExtractionError, MedAnonymizeError, ModelUnavailableError
 from medanonymize.extraction import ExtractionResult, extract
 from medanonymize.generalisation import generalise, generalise_age
-from medanonymize.phi_rules import find_phi
+from medanonymize.phi_rules import NOT_A_NAME, find_phi
 from medanonymize.spans import PhiSpan, merge_spans
 
 logger = logging.getLogger(__name__)
@@ -228,9 +228,24 @@ def select_detection_mode(mode: str):
 MIN_LONGUEUR_PROPAGATION = 4
 RE_PARTICULE_NOM = re.compile(r"\b(?:L[ea]|D[ue]|Des)[ \t]+[A-ZÀ-Ÿ][\w'’\-]+\b")
 RE_EPONYME = re.compile(
-    r"\b(?:maladie|syndrome|signe|score|test|m[ée]thode|[ée]chelle|man[oœ]uvre)[ \t]+"
+    r"\b(?:maladie|syndrome|signe|score|test|m[ée]thode|[ée]chelle|man[oœ]uvre|"
+    r"lymphome|tumeur|montage|anse[ \t]+en[ \t]+Y|r[ée]action)[ \t]+"
     r"(?:de[ \t]+|d['’])$",
     re.IGNORECASE,
+)
+COMMON_SURNAME_ADJECTIVES = {"blanc", "court", "grand", "léger", "long", "petit", "rose", "roux"}
+SURNAME_EPONYMS = {
+    "alzheimer", "crohn", "hodgkin", "huntington", "ménière", "parkinson", "raynaud", "roux",
+}
+RE_CLINICAL_NOUN = re.compile(
+    r"[ \t]+(?:[ée]panchement|[ée]pisode|souffle|axe|discours|cutan[ée]|"
+    r"de[ \t]+l['’][oœ]il|foyer|fracture|nodule|œdème|oedème|h[ée]matome|"
+    r"douleur|ulc[èe]re|[ée]ryth[èe]me)\b"
+)
+RE_CLINICAL_EPONYM_SUFFIX = re.compile(
+    r"[ \t]+(?:stable|idiopathique|[ée]volutif|[ée]volutive|"
+    r"au[ \t]+stade|(?:actuellement[ \t]+)?en[ \t]+r[ée]mission|"
+    r"des[ \t]+deux[ \t]+mains|sans[ \t]+crise|est[ \t]+le[ \t]+montage)\b"
 )
 
 
@@ -242,13 +257,8 @@ def propager_noms(text: str, spans: list[PhiSpan]) -> list[PhiSpan]:
     peut donc manquer un nom qu'il a pourtant reconnu trois lignes plus haut. Mesure
     sur un courrier reel : « Melanie » etait detecte 12 fois sur 13.
 
-    Or l'identite d'un mot ne depend pas de son contexte : s'il designe une personne
-    une fois, il la designe partout dans le meme document. La propagation est donc
-    fondee, et elle ne peut que masquer davantage — jamais reveler.
-
-    Deux gardes contre les collisions avec le vocabulaire courant (« Rose »,
-    « Olivier », « Pierre ») : longueur minimale, et comparaison sensible a la casse,
-    qui exige la capitale initiale de l'occurrence propagee.
+    La casse, la longueur et le contexte clinique limitent les collisions entre
+    les patronymes, les mots courants et les éponymes.
     """
     # Chaque mot d'un nom composé est propagé séparément : « Hélène Fontaine »
     # masqué ne protégeait pas « Fontaine décrit une fatigue » quelques lignes plus bas.
@@ -263,6 +273,7 @@ def propager_noms(text: str, spans: list[PhiSpan]) -> list[PhiSpan]:
         for nom in noms
         if len(nom) >= MIN_LONGUEUR_PROPAGATION
         and nom[:1].isupper()
+        and nom.casefold() not in NOT_A_NAME
         and nom.replace("-", "").replace("'", "").isalpha()
     }
     candidats.update(m[0] for source in sources for m in RE_PARTICULE_NOM.finditer(source))
@@ -272,7 +283,13 @@ def propager_noms(text: str, spans: list[PhiSpan]) -> list[PhiSpan]:
     ajoutes = list(spans)
     for nom in candidats:
         for occurrence in re.finditer(rf"\b{re.escape(nom)}\b", text):
-            if RE_EPONYME.search(text[max(0, occurrence.start() - 32):occurrence.start()]):
+            if RE_EPONYME.search(text[max(0, occurrence.start() - 40):occurrence.start()]):
+                continue
+            if (nom.casefold() in SURNAME_EPONYMS
+                    and RE_CLINICAL_EPONYM_SUFFIX.match(text, occurrence.end())):
+                continue
+            if (nom.casefold() in COMMON_SURNAME_ADJECTIVES
+                    and RE_CLINICAL_NOUN.match(text, occurrence.end())):
                 continue
             ajoutes.append(
                 PhiSpan(occurrence.start(), occurrence.end(), "NOM", source="propagation")

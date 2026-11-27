@@ -110,7 +110,8 @@ RE_DATE_NUM = re.compile(rf"\b{NUMERIC_DATE_PATTERN}\b")
 
 # Date littérale complète : « 15 mars 2024 », « 1er janvier 2023 ».
 RE_DATE_TXT = re.compile(
-    rf"\b\d{{1,2}}(?:er)?[ \t]+(?:{MONTHS})\.?[ \t]+\d{{2,4}}\b", re.IGNORECASE
+    rf"\b\d{{1,2}}(?:er)?[ \t]+(?:{MONTHS})\.?[ \t]+\d{{2,4}}\b"
+    r"(?![ \t]*(?:ans?|années?)\b)", re.IGNORECASE
 )
 
 # Date littérale PARTIELLE : « vu le 3 mai », « depuis mars 2024 ». Ces formes
@@ -154,24 +155,38 @@ RE_ID_ASSURANCE = re.compile(
     r"\b(?:mutuelle|compl[ée]mentaire[ \t]+sant[ée]|CMU(?:-C)?|"
     r"(?:num[ée]ro|n[°o])[ \t]*(?:d')?(?:adh[ée]rent|contrat|affiliation|allocataire)|"
     r"CPAM|caisse|organisme[ \t]+payeur|ALD|AME|"
-    r"(?:num[ée]ro|n[°o])[ \t]*de[ \t]*(?:mutuelle|t[ée]l[ée]transmission))"
+    r"(?:num[ée]ro|n[°o])[ \t]*de[ \t]*(?:mutuelle|t[ée]l[ée]transmission))\b"
     # Pas d'espace dans la valeur : l'autoriser faisait déborder la capture sur le
     # libellé suivant (« 4587963210  - N° adhérent »).
-    r"[ \t]*(?:n[°o])?[ \t]*:?[ \t]*([A-Z0-9][\dA-Z]{3,19}(?:[\-\.][\dA-Z]{1,10})*)",
+    r"[ \t]*(?:n[°o])?[ \t]*:?[ \t]*"
+    r"((?=[\dA-Z.-]*\d)[A-Z0-9][\dA-Z]{3,19}(?:[.-][\dA-Z]{1,10})*)(?!\w)",
     re.IGNORECASE,
 )
 
-# Plaque d'immatriculation : apparaît dans les CR d'accidentologie.
-RE_PLAQUE = re.compile(r"\b[A-Z]{2}[ \-]?\d{3}[ \-]?[A-Z]{2}\b")
+_SIV_BLOCK = r"(?!SS|WW)[A-HJ-NP-TV-Z]{2}"
+RE_PLAQUE = re.compile(
+    rf"\b(?:{_SIV_BLOCK}[ \t-]?(?!000)\d{{3}}[ \t-]?{_SIV_BLOCK}|"
+    r"[1-9]\d{0,3}[ \t-]+[A-Z]{1,3}[ \t-]+(?:0[1-9]|[1-8]\d|9[0-5]|2[AB]|97[1-6]))\b"
+)
+RE_VEHICULE = re.compile(
+    r"\b(?:immatricul\w*|v[ée]hicules?|plaques?|voitures?)\b", re.IGNORECASE
+)
+VEHICLE_CONTEXT = 30
 
-RE_MAIL = re.compile(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b")
+RE_MAIL = re.compile(
+    r"(?<![\w.%+\-\u0300-\u036f])[\w.%+\-\u0300-\u036f]+"
+    r"@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b"
+)
 RE_MAIL_LABEL = re.compile(
     r"\b(?:courriel|e-?mail|messagerie)[ \t]*:[ \t]*"
     r"([\w.%+\-]+[ \t]*@[ \t]*[\w\-]+(?:[ \t]*\.[ \t]*[\w\-]+)*[ \t]*\.[ \t]*[a-z]{2,})\b",
     re.IGNORECASE,
 )
 
-RE_URL = re.compile(r"\bhttps?://[^\s<>\"]{4,120}", re.IGNORECASE)
+RE_URL = re.compile(
+    r"(?<![\w@.])(?:https?://[^\s<>\"]{4,120}|"
+    r"www\.[\w-]+(?:\.[\w-]+)+(?:[/?#][^\s<>\"]{0,120})?)", re.IGNORECASE
+)
 
 # NIR : candidat large, validé ensuite par comptage de chiffres. L'ancien motif
 # exigeait un préfixe [12] et ratait les NIR provisoires (7, 8).
@@ -197,7 +212,7 @@ RE_NDA = re.compile(
     r"\b(?:NDA|N\.D\.A\.?|num[ée]ro[ \t]+de[ \t]+dossier|n[°o][ \t]*(?:de[ \t]*)?"
     r"(?:dossier|s[ée]jour|venue|admission|passage)|dossier[ \t]+n[°o]|"
     r"s[ée]jour[ \t]+n[°o]|venue[ \t]+n[°o])"
-    r"[ \t]*(?:n[°o])?[ \t]*:?[ \t]*([A-Z]?\d[\dA-Z\-]{2,19})\b",
+    r"[ \t]*(?:n[°o])?[ \t]*:?[ \t]*((?:[A-Z]-?)?\d[\dA-Z\-]{2,19})\b",
     re.IGNORECASE,
 )
 
@@ -208,13 +223,14 @@ RE_ID_PRO = re.compile(
 )
 
 RE_CHAMBRE = re.compile(
-    r"\b(?:chambre|lit|box)[ \t]*(?:n[°o])?[ \t]*:?[ \t]*([\dA-Z][\dA-Z\-]{0,7})\b",
+    r"\b(?:chambre|lit|box)\b[ \t]*(?:n[°o])?[ \t]*:?[ \t]*"
+    r"((?=[\dA-Z-]{0,7}\d)[\dA-Z][\dA-Z-]{0,7})\b",
     re.IGNORECASE,
 )
 
 # Code postal + ville, bornés, sans traversée de ligne.
 RE_ZIP_VILLE = re.compile(
-    r"\b((?:0[1-9]|[1-8]\d|9[0-8])\d{3})"
+    r"(?<!\d)\b((?:0[1-9]|[1-8]\d|9[0-8])\d{3})(?!\d)"
     r"(?:[ \t]+([A-ZÀ-Ÿ][A-ZÀ-Ÿa-zà-ÿ\-']{1,24}(?:[ \t\-][A-ZÀ-Ÿ][A-ZÀ-Ÿa-zà-ÿ\-']{1,24}){0,3}))?"
 )
 
@@ -235,6 +251,16 @@ _TAIL_ETAB = rf"(?:[ \t]+{_MOT_ETAB}){{1,4}}"
 # au motif entier ferait accepter des minuscules là où `[A-ZÀ-Ÿ]` exige une capitale.
 RE_ETAB_LONG = re.compile(rf"\b(?:(?i:{ETABLISSEMENTS_LONGS})){_TAIL_ETAB}")
 RE_ETAB_ABBR = re.compile(rf"\b(?:{ETABLISSEMENTS_ABBR})\b{_TAIL_ETAB}")
+RE_ETAB_HEAD = re.compile(rf"(?i:{ETABLISSEMENTS_LONGS}|{ETABLISSEMENTS_ABBR})\b")
+RE_EXAMEN = re.compile(r"\bexamen[ \t]+$", re.IGNORECASE)
+RE_ETAB_CLINICAL = re.compile(
+    r"\b(?:norm(?:al(?:e?s)?|aux)|anorm(?:al(?:e?s)?|aux)|"
+    r"rassurant(?:e?s)?|pathologiques?|stables?|neurologiques?|cardiaques?|"
+    r"respiratoires?|objectifs?|objectives?|inchang[ée]e?s?|TA|EVA|MMS|SpO2|FC)\b",
+    re.IGNORECASE,
+)
+RE_WEAK_CITY_CUE = re.compile(r"\b(?:en|de|du|des)[ \t]*$", re.IGNORECASE)
+WEAK_CITY_WORDS = {"son", "sa", "ses", "leur", "leurs", "ville", "domicile"}
 
 # Un token de nom : capitale initiale, puis composition par trait d'union ou apostrophe
 # avec capitale interne autorisée — « Jean-Pierre », « D'Artagnan », « Saint-Exupéry ».
@@ -274,10 +300,24 @@ RE_INITIALE = re.compile(
 
 # Profession et employeur : identifiants indirects, forts en zone peu dense.
 RE_PROFESSION = re.compile(
-    r"\b(?i:profession|m[ée]tier|employeur|exerce[ \t]+(?:comme|en[ \t]+tant[ \t]+que)|"
-    r"travaille[ \t]+(?:chez|[àa]|comme)|salari[ée]e?[ \t]+(?:chez|de)|"
+    r"\b(?i:(?P<label>profession|m[ée]tier|employeur)|"
+    r"(?P<role>exerce[ \t]+(?:comme|en[ \t]+tant[ \t]+que)|travaille[ \t]+comme)|"
+    r"travaille[ \t]+(?:chez|[àa])|salari[ée]e?[ \t]+(?:chez|de)|"
     r"employ[ée]e?[ \t]+(?:chez|de))"
-    r"[ \t]*:?[ \t]+([^\n,.;]{3,45})"
+    r"(?:[ \t]*:[ \t]*|[ \t]+)(?P<value>[^\n,.;:!?]{3,45})"
+)
+RE_PROFESSION_STOP = re.compile(
+    r"\b(?:[àa]|au|aux|avec|chez|de|des|du|dans|en|depuis|pour|par|sous|sans|"
+    r"avant|apr[èe]s|mais|et|ou|dyspn[ée]e|douleurs?|fatigue|infarctus)\b",
+    re.IGNORECASE,
+)
+RE_OCCUPATION = re.compile(
+    r"(?:agricul(?:teur|trice)|aide-soignant[e]?|artisan[e]?|avocat[e]?|"
+    r"boulanger|boulangère|chauffeur|commercial[e]?|comptable|cuisini(?:er|ère)|"
+    r"[ée]lectricien(?:ne)?|enseignant[e]?|infirmi(?:er|ère)|institut(?:eur|rice)|"
+    r"ing[ée]nieur[e]?|ma[çc]on|m[ée]canicien(?:ne)?|m[ée]decin|menuisier|"
+    r"ouvri(?:er|ère)|plombier|professeur[e]?|secr[ée]taire|technicien(?:ne)?|"
+    r"vendeu(?:r|se))\b", re.IGNORECASE,
 )
 
 # Âge élevé : un grand âge est rare, donc singularisant. La pratique de référence
@@ -365,17 +405,25 @@ def find_phi(text: str) -> list[PhiSpan]:
 
     for regex, label in (
         (RE_MAIL, "MAIL"),
-        (RE_URL, "URL"),
         (RE_TEL, "TEL"),
         (RE_TEL_ETRANGER, "TEL"),
         (RE_IBAN, "IBAN"),
-        (RE_PLAQUE, "PLAQUE"),
         (RE_DATE_NUM, "DATE"),
         (RE_DATE_TXT, "DATE"),
         (RE_DATE_PARTIELLE, "DATE"),
     ):
         for match in regex.finditer(text):
             _add(spans, match.start(), match.end(), label)
+
+    for match in RE_URL.finditer(text):
+        end = match.start() + len(match[0].rstrip(".,;:!?)]}"))
+        _add(spans, match.start(), end, "URL", max_len=124)
+
+    for match in RE_PLAQUE.finditer(text):
+        before = text[max(0, match.start() - VEHICLE_CONTEXT):match.start()].rsplit("\n", 1)[-1]
+        after = text[match.end():match.end() + VEHICLE_CONTEXT].split("\n", 1)[0]
+        if RE_VEHICULE.search(before) or RE_VEHICULE.search(after):
+            _add(spans, match.start(), match.end(), "PLAQUE")
 
     for match in RE_DATE_NAISSANCE.finditer(text):
         _add(spans, match.start(1), match.end(1), "DATE_NAISSANCE")
@@ -408,7 +456,18 @@ def find_phi(text: str) -> list[PhiSpan]:
             _add(spans, match.start(1), match.start(1) + len(raw), label, max_len=24)
 
     for match in RE_PROFESSION.finditer(text):
-        _add(spans, match.start(1), match.end(1), "PROFESSION", max_len=45)
+        value = match["value"].strip()
+        stop = RE_PROFESSION_STOP.search(value)
+        if stop:
+            value = value[:stop.start()].rstrip()
+        if len(value) < 3:
+            continue
+        if match["role"] and not RE_OCCUPATION.match(value):
+            continue
+        if not (match["label"] or match["role"] or value[0].isupper()):
+            continue
+        start = match.start("value") + len(match["value"]) - len(match["value"].lstrip())
+        _add(spans, start, start + len(value), "PROFESSION", max_len=45)
 
     # Seuls les âges élevés sont masqués : « 45 ans » n'identifie personne, « 97 ans »
     # singularise. Le pipeline peut aussi les généraliser (voir `generalisation`).
@@ -434,14 +493,30 @@ def find_phi(text: str) -> list[PhiSpan]:
         _add(spans, match.start(), match.end(), "ADRESSE")
 
     for start, end in find_communes(text):
+        if RE_WEAK_CITY_CUE.search(text[max(0, start - 12):start]):
+            if not text[start].isupper() or text[start:end].casefold() in WEAK_CITY_WORDS:
+                continue
         _add(spans, start, end, "VILLE")
 
     for regex in (RE_ETAB_LONG, RE_ETAB_ABBR):
         for match in regex.finditer(text):
-            _add(spans, match.start(), match.end(), "HOPITAL")
+            if RE_EXAMEN.search(text[max(0, match.start() - 24):match.start()]):
+                continue
+            head = RE_ETAB_HEAD.match(match[0])
+            if head is None:
+                continue
+            tail = match[0][head.end():]
+            clinical = RE_ETAB_CLINICAL.search(tail)
+            if clinical:
+                tail = tail[:clinical.start()]
+            tail = tail.rstrip()
+            if tail and _clean(tail.split()[-1]) not in {"de", "du", "des", "le", "la", "les"}:
+                _add(spans, match.start(), match.start() + head.end() + len(tail), "HOPITAL")
 
     for regex in (RE_NOM_CIVILITE, RE_NOM_APRES_LABEL, RE_NOM_PARENTE):
         for match in regex.finditer(text):
+            if re.match(r"(?i:sous)\b", match[1]):
+                continue
             trimmed = _trim_name(text, match.start(1), match.end(1))
             if trimmed:
                 _add(spans, *trimmed, "NOM", max_len=60)
