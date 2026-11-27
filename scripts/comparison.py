@@ -16,7 +16,7 @@ from contextlib import redirect_stdout
 from difflib import SequenceMatcher
 from importlib.metadata import version
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Protocol
 
 from medanonymize.extraction import extract
 from medanonymize.ocr import ocr_language_available, ocr_version
@@ -24,7 +24,6 @@ from medanonymize.phi_model import find_phi_model, load_model, model_is_installe
 from medanonymize.pipeline import find_all_phi
 from medanonymize.synthetic import (
     Layout,
-    Report,
     generate_reports,
     write_scanned_pdf,
     write_text_pdf,
@@ -35,6 +34,13 @@ SEEDS = (2026, 2027, 2028)
 TOOLS = ("MedAnonymize", "Presidio", "spaCy", "Philter", "eds-pseudo")
 Mask = list[tuple[int, int]]
 Detector = Callable[[str], Mask]
+Outcome = Callable[[dict, str], None]
+
+
+class GoldReport(Protocol):
+    text: str
+    entities: list[dict]
+    keep: list[dict]
 
 
 def normalized(text: str) -> tuple[str, list[int]]:
@@ -47,7 +53,7 @@ def normalized(text: str) -> tuple[str, list[int]]:
     return "".join(chars), positions
 
 
-def align(report: Report, text: str) -> tuple[list, list]:
+def align(report: GoldReport, text: str) -> tuple[list, list]:
     source, source_positions = normalized(report.text)
     target, positions = normalized(text)
     matcher = SequenceMatcher(None, source, target, autojunk=False)
@@ -194,7 +200,8 @@ def philter(work: Path) -> Detector:
     return detect
 
 
-def measure(result: dict, text: str, gold: list, terms: list, mask: Mask, report_id: str) -> None:
+def measure(result: dict, text: str, gold: list, terms: list, mask: Mask, report_id: str, *,
+            on_identifier: Outcome | None = None, on_keep: Outcome | None = None) -> None:
     covered = {i for start, end in mask for i in range(start, end)}
     gold_chars: set[int] = set()
     misses = result["misses"]
@@ -204,22 +211,32 @@ def measure(result: dict, text: str, gold: list, terms: list, mask: Mask, report
         if start is None:
             result["missing"][label] += 1
             misses.append([report_id, label, item["text"], None])
+            if on_identifier:
+                on_identifier(item, "unaligned")
             continue
         chars = {i for i in range(start, end) if text[i].isalnum()}
         gold_chars.update(chars)
         if chars <= covered:
             result["caught"][label] += 1
+            if on_identifier:
+                on_identifier(item, "caught")
         else:
             misses.append([report_id, label, item["text"], text[start:end]])
             if label in STRUCTURED:
                 result["structured_leaks"] += 1
-    for _, start, end in terms:
+            if on_identifier:
+                on_identifier(item, "missed")
+    for item, start, end in terms:
         result["keep_total"] += 1
         if start is None:
             result["keep_missing"] += 1
+            if on_keep:
+                on_keep(item, "unaligned")
         else:
-            result["over_masked"] += any(i in covered for i in range(start, end)
-                                         if text[i].isalnum())
+            touched = any(i in covered for i in range(start, end) if text[i].isalnum())
+            result["over_masked"] += touched
+            if on_keep:
+                on_keep(item, "touched" if touched else "preserved")
     predicted = {i for i in covered if text[i].isalnum()}
     result["predicted_chars"] += len(predicted)
     result["true_chars"] += len(predicted & gold_chars)

@@ -85,6 +85,20 @@ The comparison runs the same text through each tool. It reports complete
 identifier masking and clinical term preservation, not re-identification risk.
 Use `make test` and `make lint` for local checks.
 
+`make bench` also runs the [hard-set comparison](benchmarks/hard/results.md).
+Run only that comparison with `make bench-hard`, or use
+`OMP_THREAD_LIMIT=1 python -m benchmarks.hard --quick --split dev` for text-only
+development checks. The development seed is 7001; the held-out seed is 7919 and
+its 24 letters were frozen before detector changes.
+
+The hard set reconstructs the audit's template from its written specification,
+not the original PDFs or generator code. The audit hard-set author read the
+rules and chose some phrases to trigger them. The held-out split uses new
+values with the same template family, so it is not an independent clinical or
+template-family validation. The report separates regex traps from other keep
+phrases. On systems without DejaVu Sans, text uses Helvetica; the note uses
+Times Italic with a slanted baseline instead of a handwriting font.
+
 ## Roadmap and known limitations
 
 - Improve names degraded by OCR and names without a signature, title or other cue.

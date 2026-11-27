@@ -1,0 +1,220 @@
+"""Score the hard set with the same alignment and coverage as scripts.comparison."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import platform
+import tempfile
+import time
+from collections import Counter, defaultdict
+from collections.abc import Mapping
+from importlib.metadata import version
+from pathlib import Path
+
+from medanonymize.extraction import extract
+from medanonymize.ocr import ocr_language_available, ocr_version
+from medanonymize.pipeline import find_all_phi
+from scripts.comparison import Detector, align, measure, new_result, pct
+
+from .generator import generate
+from .render import font_path, render_pdf, scan
+
+SPLITS = {"heldout": 7919, "dev": 7001}
+REPORTS_PER_SPLIT = 24
+OUTPUT = Path(__file__).resolve().parent
+VARIANTS = (
+    ("letter", None), ("twocol", None), ("paged", None),
+    ("letter", "clean"), ("letter", "office"), ("letter", "noisy"),
+    ("letter", "fax"), ("paged", "noisy"),
+)
+
+
+def _rules(text: str) -> list[tuple[int, int]]:
+    return [(span.start, span.end) for span in find_all_phi(text)]
+
+
+DETECTORS: dict[str, Detector] = {"MedAnonymize rules": _rules}
+
+
+def _new_group() -> dict:
+    return {
+        **new_result(), "fully_redacted": 0, "by_category": defaultdict(Counter),
+        "by_zone": defaultdict(Counter), "by_keep_category": defaultdict(Counter),
+    }
+
+
+def score_document(result: dict, text: str, gold: list, terms: list,
+                   mask: list[tuple[int, int]], report_id: str) -> None:
+    caught_before = result["caught"].total()
+
+    def identifier(item: dict, outcome: str) -> None:
+        result["by_category"][item["cat"]][outcome] += 1
+        result["by_zone"][item["zone"]][outcome] += 1
+
+    def keep(item: dict, outcome: str) -> None:
+        result["by_keep_category"][item["cat"]][outcome] += 1
+
+    measure(result, text, gold, terms, mask, report_id, on_identifier=identifier, on_keep=keep)
+    result["fully_redacted"] += bool(gold) and result["caught"].total() - caught_before == len(gold)
+    result["docs"] += 1
+
+
+def _setup() -> dict:
+    cpu = platform.processor() or platform.machine()
+    cpuinfo = Path("/proc/cpuinfo")
+    if cpuinfo.is_file():
+        cpu = next((line.split(":", 1)[1].strip() for line in cpuinfo.read_text().splitlines()
+                    if line.startswith("model name")), cpu)
+    return {
+        "n": REPORTS_PER_SPLIT, "cpu": cpu, "logical_cpus": os.cpu_count(),
+        "omp_thread_limit": os.environ.get("OMP_THREAD_LIMIT"),
+        "platform": platform.platform(), "python": platform.python_version(),
+        "tesseract": ocr_version(), "text_font": "DejaVu Sans" if font_path() else "Helvetica",
+        "handnote_font": "Times Italic",
+        "versions": {name: version(name) for name in ("pymupdf", "pymupdf4llm", "pillow", "numpy")},
+    }
+
+
+def evaluate(splits: Mapping[str, int], detectors: Mapping[str, Detector], *,
+             quick: bool = False) -> dict:
+    """Extract once per variant, then apply each registered detector to identical text."""
+    if not detectors:
+        raise ValueError("register at least one detector")
+    results: dict = {"setup": _setup(), "splits": {}}
+    with tempfile.TemporaryDirectory(prefix="medanonymize-hard-") as directory:
+        work = Path(directory)
+        for split, seed in splits.items():
+            reports = generate(REPORTS_PER_SPLIT, seed)
+            groups = {}
+            results["splits"][split] = {"seed": seed, "variants": groups}
+            for layout, profile in VARIANTS[:1] if quick else VARIANTS:
+                variant = f"scan/{layout}-{profile}" if profile else f"text/{layout}"
+                group = {name: _new_group() for name in detectors}
+                groups[variant] = group
+                for i, report in enumerate(reports):
+                    pdf = work / "text.pdf"
+                    rendered = render_pdf(report, layout, pdf)
+                    if profile:
+                        pdf = scan(pdf, work / "scan.pdf", profile, seed + i)
+                    start = time.perf_counter()
+                    extraction = extract(pdf)
+                    extract_time = time.perf_counter() - start
+                    if profile and not extraction.ocr_used:
+                        raise RuntimeError(f"{split}/{variant}/{report.doc_id} did not exercise OCR")
+                    text = extraction.markdown
+                    gold, terms = align(rendered, text)
+                    for name, detect in detectors.items():
+                        start = time.perf_counter()
+                        mask = detect(text)
+                        result = group[name]
+                        result["detect_seconds"] += time.perf_counter() - start
+                        result["extract_seconds"] += extract_time
+                        score_document(result, text, gold, terms, mask, report.doc_id)
+                for result in group.values():
+                    del result["misses"]
+                print(f"{split} / {variant}: {len(reports)} documents", flush=True)
+    return results
+
+
+def _table(score: dict, metric: str) -> tuple[int, int]:
+    counts = score.get(metric, {})
+    return counts.get("touched", 0), sum(counts.values())
+
+
+def _detail(variants: dict, key: str, outcome: str, name: str) -> list[str]:
+    columns = [(variant, tool, result[key]) for variant, tools in variants.items()
+               for tool, result in tools.items()]
+    labels = sorted({label for _, _, column in columns for label in column})
+    multi_tool = any(len(tools) > 1 for tools in variants.values())
+    headings = [f"{variant}: {tool}" if multi_tool else variant for variant, tool, _ in columns]
+    lines = [
+        f"| {name} | " + " | ".join(headings) + " |",
+        "| --- |" + " --- |" * len(columns),
+    ]
+    for label in labels:
+        cells = []
+        for _, _, column in columns:
+            counts = column.get(label, {})
+            den = sum(counts.values())
+            unaligned = counts.get("unaligned", 0)
+            cells.append(f"{counts.get(outcome, 0)}/{den}" + (f" ({unaligned} unaligned)" if unaligned else "")
+                         if den else "n/a")
+        lines.append(f"| {label} | " + " | ".join(cells) + " |")
+    return lines
+
+
+def markdown(results: dict) -> str:
+    setup = results["setup"]
+    versions = ", ".join(f"{name} {value}" for name, value in setup["versions"].items())
+    lines = [
+        "# Hard-set comparison", "",
+        f"{setup['n']} fictitious letters per split. CPU only: {setup['cpu']} "
+        f"({setup['logical_cpus']} logical CPUs; OMP thread limit "
+        f"{setup['omp_thread_limit'] or 'unset'}); {setup['platform']}; "
+        f"Python {setup['python']}; Tesseract {setup['tesseract']}; {versions}.",
+        f"Text font: {setup['text_font']}; note font: {setup['handnote_font']}.", "",
+        "Unaligned identifiers count as missed, even when extraction removed them from output. "
+        "Document coverage means all gold identifiers are covered by detector spans; "
+        "it does not test the final replacement policy. Time includes extraction and detection, "
+        "not rendering, alignment or scoring. All keep phrases are counted, and regex traps "
+        "are also reported separately.", "",
+    ]
+    for split, data in results["splits"].items():
+        title = "Held-out" if split == "heldout" else "Dev"
+        variants = data["variants"]
+        lines += [
+            f"## {title} (seed {data['seed']})", "",
+            "| Variant | System | Recall | Unaligned | Recall on aligned | Char precision | "
+            "Keep touched | Non-trap keep touched | Fully redacted | s/doc |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | ---: |",
+        ]
+        for variant, systems in variants.items():
+            for system, r in systems.items():
+                total = sum(r["gold"].values())
+                caught = sum(r["caught"].values())
+                unaligned = sum(r["missing"].values())
+                touched, keep_total = r["over_masked"], r["keep_total"]
+                trap_touched, traps = _table(r["by_keep_category"], "rule_trap")
+                secs = (r["extract_seconds"] + r["detect_seconds"]) / r["docs"]
+                lines.append(
+                    f"| {variant} | {system} | {caught}/{total} ({pct(caught, total)}) | "
+                    f"{unaligned} | {pct(caught, total - unaligned)} | "
+                    f"{pct(r['true_chars'], r['predicted_chars'])} | {touched}/{keep_total} | "
+                    f"{touched - trap_touched}/{keep_total - traps} | "
+                    f"{r['fully_redacted']}/{r['docs']} | {secs:.3f} |"
+                )
+        for heading, key, outcome, label in (
+            ("Identifier recall by category", "by_category", "caught", "Category"),
+            ("Identifier recall by zone", "by_zone", "caught", "Zone"),
+            ("Keep phrases touched by category", "by_keep_category", "touched", "Category"),
+        ):
+            lines += ["", f"### {heading}", "", *_detail(variants, key, outcome, label)]
+        lines.append("")
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--quick", action="store_true", help="score only text/letter")
+    parser.add_argument("--split", choices=(*SPLITS, "all"), default="all")
+    parser.add_argument("--out", type=Path, help="directory for results.json and results.md")
+    args = parser.parse_args(argv)
+    if not args.quick and not ocr_language_available():
+        parser.error("install Tesseract with French language data, or use --quick")
+    splits = SPLITS if args.split == "all" else {args.split: SPLITS[args.split]}
+    results = evaluate(splits, DETECTORS, quick=args.quick)
+    output = args.out
+    if output is None and not args.quick and args.split == "all":
+        output = OUTPUT
+    summary = markdown(results)
+    if output is None:
+        print(summary)
+    else:
+        output.mkdir(parents=True, exist_ok=True)
+        (output / "results.json").write_text(
+            json.dumps(results, ensure_ascii=False, indent=2) + "\n", encoding="utf-8",
+        )
+        (output / "results.md").write_text(summary, encoding="utf-8")
+    return 0

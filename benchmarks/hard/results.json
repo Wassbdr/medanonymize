@@ -1,0 +1,3909 @@
+{
+  "setup": {
+    "n": 24,
+    "cpu": "Intel(R) Xeon(R) Processor",
+    "logical_cpus": 8,
+    "omp_thread_limit": "1",
+    "platform": "Linux-6.8.0-1060-aws-x86_64-with-glibc2.35",
+    "python": "3.11.18",
+    "tesseract": "tesseract 4.1.1",
+    "text_font": "DejaVu Sans",
+    "handnote_font": "Times Italic",
+    "versions": {
+      "pymupdf": "2.2",
+      "pymupdf4llm": "2.2",
+      "pillow": "13.0.0",
+      "numpy": "2.4.6"
+    }
+  },
+  "splits": {
+    "heldout": {
+      "seed": 7919,
+      "variants": {
+        "text/letter": {
+          "MedAnonymize rules": {
+            "gold": {
+              "HOPITAL": 72,
+              "NOM": 400,
+              "TEL": 137,
+              "FINESS": 24,
+              "ADRESSE": 72,
+              "CODE_POSTAL": 29,
+              "VILLE": 120,
+              "MAIL": 55,
+              "DATE": 316,
+              "IPP": 24,
+              "NDA": 72,
+              "SECU": 24,
+              "CHAMBRE": 24,
+              "PRENOM": 63,
+              "AGE": 8,
+              "PROFESSION": 24,
+              "PLAQUE": 24,
+              "ID_PRO": 72,
+              "URL": 24
+            },
+            "caught": {
+              "NOM": 159,
+              "TEL": 113,
+              "ADRESSE": 29,
+              "CODE_POSTAL": 29,
+              "VILLE": 47,
+              "MAIL": 37,
+              "DATE": 208,
+              "SECU": 24,
+              "HOPITAL": 22,
+              "ID_PRO": 48,
+              "PLAQUE": 18,
+              "IPP": 1
+            },
+            "missing": {
+              "NOM": 9
+            },
+            "structured_leaks": 161,
+            "keep_total": 492,
+            "keep_missing": 15,
+            "over_masked": 222,
+            "predicted_chars": 13279,
+            "true_chars": 10494,
+            "extract_seconds": 17.376007307000066,
+            "detect_seconds": 0.28295446099997434,
+            "docs": 24,
+            "fully_redacted": 0,
+            "by_category": {
+              "hospital": {
+                "missed": 34,
+                "caught": 14
+              },
+              "name_rare": {
+                "caught": 19,
+                "missed": 6
+              },
+              "name_cue": {
+                "caught": 44,
+                "missed": 11
+              },
+              "name_nocue": {
+                "missed": 149,
+                "caught": 33
+              },
+              "tel": {
+                "caught": 113
+              },
+              "tel_short": {
+                "missed": 24
+              },
+              "id_rare": {
+                "missed": 126,
+                "caught": 66
+              },
+              "addr_full": {
+                "caught": 29
+              },
+              "zip": {
+                "caught": 29
+              },
+              "city_cue": {
+                "caught": 23,
+                "missed": 13
+              },
+              "mail": {
+                "caught": 37,
+                "missed": 11
+              },
+              "name_upper": {
+                "missed": 13
+              },
+              "date_birth": {
+                "caught": 24
+              },
+              "id_std": {
+                "missed": 47,
+                "caught": 25
+              },
+              "city_nocue": {
+                "missed": 60
+              },
+              "date_prose": {
+                "caught": 64,
+                "missed": 104
+              },
+              "age89": {
+                "missed": 12
+              },
+              "date_full": {
+                "caught": 120
+              },
+              "addr_partial": {
+                "missed": 43
+              },
+              "city_word": {
+                "caught": 24
+              },
+              "mail_obfuscated": {
+                "missed": 7
+              },
+              "profession": {
+                "missed": 24
+              },
+              "name_common_word": {
+                "missed": 8,
+                "caught": 18
+              },
+              "name_initials": {
+                "unaligned": 9,
+                "missed": 74,
+                "caught": 13
+              },
+              "hospital_nocue": {
+                "missed": 16,
+                "caught": 8
+              },
+              "url": {
+                "missed": 24
+              },
+              "name_disease": {
+                "caught": 19,
+                "missed": 7
+              },
+              "name_compound": {
+                "missed": 13,
+                "caught": 13
+              },
+              "name_lower": {
+                "missed": 14
+              }
+            },
+            "by_zone": {
+              "letterhead": {
+                "missed": 100,
+                "caught": 164
+              },
+              "table": {
+                "missed": 150,
+                "caught": 97
+              },
+              "body": {
+                "missed": 442,
+                "caught": 334,
+                "unaligned": 9
+              },
+              "signature": {
+                "missed": 97,
+                "caught": 95
+              },
+              "handnote": {
+                "missed": 51,
+                "caught": 45
+              }
+            },
+            "by_keep_category": {
+              "eponym": {
+                "preserved": 96
+              },
+              "relative_date": {
+                "preserved": 48
+              },
+              "commune_trap": {
+                "touched": 18,
+                "preserved": 6
+              },
+              "drug": {
+                "preserved": 48
+              },
+              "rule_trap": {
+                "touched": 168
+              },
+              "score_fraction": {
+                "touched": 24,
+                "preserved": 48
+              },
+              "eponym_bare": {
+                "unaligned": 8,
+                "preserved": 8
+              },
+              "age_normal": {
+                "touched": 12
+              },
+              "word_collision": {
+                "unaligned": 7,
+                "preserved": 1
+              }
+            }
+          }
+        },
+        "text/twocol": {
+          "MedAnonymize rules": {
+            "gold": {
+              "HOPITAL": 72,
+              "NOM": 400,
+              "TEL": 137,
+              "FINESS": 24,
+              "ADRESSE": 72,
+              "CODE_POSTAL": 29,
+              "VILLE": 120,
+              "MAIL": 55,
+              "DATE": 316,
+              "IPP": 24,
+              "NDA": 72,
+              "SECU": 24,
+              "CHAMBRE": 24,
+              "PRENOM": 63,
+              "AGE": 8,
+              "PROFESSION": 24,
+              "PLAQUE": 24,
+              "ID_PRO": 72,
+              "URL": 24
+            },
+            "caught": {
+              "NOM": 190,
+              "TEL": 113,
+              "ADRESSE": 29,
+              "CODE_POSTAL": 29,
+              "VILLE": 47,
+              "MAIL": 37,
+              "DATE": 175,
+              "SECU": 24,
+              "HOPITAL": 22,
+              "ID_PRO": 48,
+              "PLAQUE": 18,
+              "IPP": 1
+            },
+            "missing": {
+              "NOM": 3,
+              "HOPITAL": 1
+            },
+            "structured_leaks": 161,
+            "keep_total": 492,
+            "keep_missing": 3,
+            "over_masked": 223,
+            "predicted_chars": 13190,
+            "true_chars": 10309,
+            "extract_seconds": 6.803402927999741,
+            "detect_seconds": 0.06360695500001157,
+            "docs": 24,
+            "fully_redacted": 0,
+            "by_category": {
+              "hospital": {
+                "missed": 33,
+                "caught": 14,
+                "unaligned": 1
+              },
+              "name_rare": {
+                "caught": 18,
+                "missed": 7
+              },
+              "name_cue": {
+                "caught": 44,
+                "missed": 11
+              },
+              "name_nocue": {
+                "missed": 146,
+                "caught": 33,
+                "unaligned": 3
+              },
+              "tel": {
+                "caught": 113
+              },
+              "tel_short": {
+                "missed": 24
+              },
+              "id_rare": {
+                "missed": 126,
+                "caught": 66
+              },
+              "addr_full": {
+                "caught": 29
+              },
+              "zip": {
+                "caught": 29
+              },
+              "city_cue": {
+                "caught": 23,
+                "missed": 13
+              },
+              "mail": {
+                "caught": 37,
+                "missed": 11
+              },
+              "name_upper": {
+                "missed": 13
+              },
+              "date_birth": {
+                "caught": 24
+              },
+              "id_std": {
+                "missed": 47,
+                "caught": 25
+              },
+              "city_nocue": {
+                "missed": 60
+              },
+              "date_prose": {
+                "caught": 64,
+                "missed": 104
+              },
+              "age89": {
+                "missed": 12
+              },
+              "date_full": {
+                "caught": 87,
+                "missed": 33
+              },
+              "addr_partial": {
+                "missed": 43
+              },
+              "city_word": {
+                "caught": 24
+              },
+              "mail_obfuscated": {
+                "missed": 7
+              },
+              "profession": {
+                "missed": 24
+              },
+              "name_common_word": {
+                "missed": 8,
+                "caught": 18
+              },
+              "name_initials": {
+                "caught": 46,
+                "missed": 50
+              },
+              "hospital_nocue": {
+                "missed": 16,
+                "caught": 8
+              },
+              "url": {
+                "missed": 24
+              },
+              "name_disease": {
+                "caught": 18,
+                "missed": 8
+              },
+              "name_compound": {
+                "missed": 13,
+                "caught": 13
+              },
+              "name_lower": {
+                "missed": 14
+              }
+            },
+            "by_zone": {
+              "letterhead": {
+                "missed": 99,
+                "caught": 164,
+                "unaligned": 1
+              },
+              "table": {
+                "missed": 180,
+                "caught": 64,
+                "unaligned": 3
+              },
+              "body": {
+                "missed": 420,
+                "caught": 365
+              },
+              "signature": {
+                "missed": 97,
+                "caught": 95
+              },
+              "handnote": {
+                "missed": 51,
+                "caught": 45
+              }
+            },
+            "by_keep_category": {
+              "eponym": {
+                "preserved": 93,
+                "unaligned": 3
+              },
+              "relative_date": {
+                "preserved": 48
+              },
+              "commune_trap": {
+                "touched": 18,
+                "preserved": 6
+              },
+              "drug": {
+                "preserved": 48
+              },
+              "rule_trap": {
+                "touched": 168
+              },
+              "score_fraction": {
+                "touched": 24,
+                "preserved": 48
+              },
+              "eponym_bare": {
+                "preserved": 16
+              },
+              "age_normal": {
+                "touched": 12
+              },
+              "word_collision": {
+                "preserved": 7,
+                "touched": 1
+              }
+            }
+          }
+        },
+        "text/paged": {
+          "MedAnonymize rules": {
+            "gold": {
+              "NOM": 448,
+              "DATE": 364,
+              "IPP": 72,
+              "HOPITAL": 72,
+              "TEL": 185,
+              "FINESS": 24,
+              "ADRESSE": 72,
+              "CODE_POSTAL": 29,
+              "VILLE": 168,
+              "MAIL": 55,
+              "NDA": 72,
+              "SECU": 24,
+              "CHAMBRE": 24,
+              "PRENOM": 63,
+              "AGE": 8,
+              "PROFESSION": 24,
+              "PLAQUE": 24,
+              "ID_PRO": 72,
+              "URL": 24
+            },
+            "caught": {
+              "DATE": 232,
+              "NOM": 188,
+              "TEL": 113,
+              "ADRESSE": 29,
+              "CODE_POSTAL": 29,
+              "VILLE": 73,
+              "MAIL": 37,
+              "SECU": 24,
+              "HOPITAL": 22,
+              "ID_PRO": 48,
+              "PLAQUE": 18,
+              "IPP": 2
+            },
+            "missing": {
+              "TEL": 48,
+              "DATE": 24,
+              "IPP": 24,
+              "VILLE": 22,
+              "NOM": 28
+            },
+            "structured_leaks": 184,
+            "keep_total": 492,
+            "keep_missing": 5,
+            "over_masked": 223,
+            "predicted_chars": 13299,
+            "true_chars": 10507,
+            "extract_seconds": 8.048619700000074,
+            "detect_seconds": 0.06255353799991781,
+            "docs": 24,
+            "fully_redacted": 0,
+            "by_category": {
+              "name_nocue": {
+                "missed": 164,
+                "caught": 39,
+                "unaligned": 27
+              },
+              "date_birth": {
+                "caught": 48,
+                "unaligned": 24
+              },
+              "id_std": {
+                "missed": 70,
+                "caught": 26,
+                "unaligned": 24
+              },
+              "hospital": {
+                "missed": 34,
+                "caught": 14
+              },
+              "name_rare": {
+                "caught": 18,
+                "missed": 7
+              },
+              "name_cue": {
+                "caught": 44,
+                "missed": 11
+              },
+              "tel": {
+                "caught": 113,
+                "unaligned": 48
+              },
+              "tel_short": {
+                "missed": 24
+              },
+              "id_rare": {
+                "missed": 126,
+                "caught": 66
+              },
+              "addr_full": {
+                "caught": 29
+              },
+              "zip": {
+                "caught": 29
+              },
+              "city_cue": {
+                "caught": 49,
+                "unaligned": 22,
+                "missed": 13
+              },
+              "mail": {
+                "caught": 37,
+                "missed": 11
+              },
+              "name_upper": {
+                "missed": 13
+              },
+              "city_nocue": {
+                "missed": 60
+              },
+              "date_prose": {
+                "caught": 64,
+                "missed": 104
+              },
+              "age89": {
+                "missed": 12
+              },
+              "date_full": {
+                "caught": 120
+              },
+              "addr_partial": {
+                "missed": 43
+              },
+              "city_word": {
+                "caught": 24
+              },
+              "mail_obfuscated": {
+                "missed": 7
+              },
+              "profession": {
+                "missed": 24
+              },
+              "name_common_word": {
+                "missed": 8,
+                "caught": 18
+              },
+              "name_initials": {
+                "caught": 38,
+                "missed": 57,
+                "unaligned": 1
+              },
+              "hospital_nocue": {
+                "missed": 16,
+                "caught": 8
+              },
+              "url": {
+                "missed": 24
+              },
+              "name_disease": {
+                "caught": 18,
+                "missed": 8
+              },
+              "name_compound": {
+                "missed": 13,
+                "caught": 13
+              },
+              "name_lower": {
+                "missed": 14
+              }
+            },
+            "by_zone": {
+              "banner": {
+                "missed": 38,
+                "caught": 57,
+                "unaligned": 145
+              },
+              "letterhead": {
+                "missed": 100,
+                "caught": 164
+              },
+              "table": {
+                "missed": 150,
+                "caught": 97
+              },
+              "body": {
+                "missed": 427,
+                "caught": 357,
+                "unaligned": 1
+              },
+              "signature": {
+                "missed": 97,
+                "caught": 95
+              },
+              "handnote": {
+                "missed": 51,
+                "caught": 45
+              }
+            },
+            "by_keep_category": {
+              "eponym": {
+                "preserved": 95,
+                "unaligned": 1
+              },
+              "relative_date": {
+                "preserved": 48
+              },
+              "commune_trap": {
+                "touched": 18,
+                "preserved": 6
+              },
+              "drug": {
+                "preserved": 48
+              },
+              "rule_trap": {
+                "touched": 168
+              },
+              "score_fraction": {
+                "touched": 24,
+                "preserved": 48
+              },
+              "eponym_bare": {
+                "preserved": 15,
+                "unaligned": 1
+              },
+              "age_normal": {
+                "touched": 12
+              },
+              "word_collision": {
+                "unaligned": 3,
+                "preserved": 4,
+                "touched": 1
+              }
+            }
+          }
+        },
+        "scan/letter-clean": {
+          "MedAnonymize rules": {
+            "gold": {
+              "HOPITAL": 72,
+              "NOM": 400,
+              "TEL": 137,
+              "FINESS": 24,
+              "ADRESSE": 72,
+              "CODE_POSTAL": 29,
+              "VILLE": 120,
+              "MAIL": 55,
+              "DATE": 316,
+              "IPP": 24,
+              "NDA": 72,
+              "SECU": 24,
+              "CHAMBRE": 24,
+              "PRENOM": 63,
+              "AGE": 8,
+              "PROFESSION": 24,
+              "PLAQUE": 24,
+              "ID_PRO": 72,
+              "URL": 24
+            },
+            "caught": {
+              "TEL": 109,
+              "ADRESSE": 24,
+              "CODE_POSTAL": 29,
+              "VILLE": 46,
+              "MAIL": 37,
+              "DATE": 189,
+              "HOPITAL": 26,
+              "NOM": 109,
+              "ID_PRO": 47,
+              "PLAQUE": 18,
+              "SECU": 7
+            },
+            "missing": {
+              "HOPITAL": 16,
+              "NOM": 110,
+              "FINESS": 19,
+              "DATE": 19,
+              "IPP": 12,
+              "NDA": 19,
+              "SECU": 17,
+              "CHAMBRE": 21,
+              "ADRESSE": 4,
+              "URL": 2,
+              "TEL": 6
+            },
+            "structured_leaks": 130,
+            "keep_total": 492,
+            "keep_missing": 33,
+            "over_masked": 201,
+            "predicted_chars": 10915,
+            "true_chars": 8465,
+            "extract_seconds": 44.133424929999876,
+            "detect_seconds": 0.06197465499980126,
+            "docs": 24,
+            "fully_redacted": 0,
+            "by_category": {
+              "hospital": {
+                "unaligned": 16,
+                "caught": 18,
+                "missed": 14
+              },
+              "name_rare": {
+                "unaligned": 7,
+                "caught": 11,
+                "missed": 7
+              },
+              "name_cue": {
+                "unaligned": 24,
+                "caught": 22,
+                "missed": 9
+              },
+              "name_nocue": {
+                "unaligned": 31,
+                "missed": 121,
+                "caught": 30
+              },
+              "tel": {
+                "caught": 109,
+                "unaligned": 3,
+                "missed": 1
+              },
+              "tel_short": {
+                "missed": 21,
+                "unaligned": 3
+              },
+              "id_rare": {
+                "unaligned": 47,
+                "missed": 80,
+                "caught": 65
+              },
+              "addr_full": {
+                "caught": 24,
+                "unaligned": 4,
+                "missed": 1
+              },
+              "zip": {
+                "caught": 29
+              },
+              "city_cue": {
+                "caught": 22,
+                "missed": 14
+              },
+              "mail": {
+                "caught": 37,
+                "missed": 11
+              },
+              "name_upper": {
+                "missed": 12,
+                "caught": 1
+              },
+              "date_birth": {
+                "unaligned": 14,
+                "caught": 10
+              },
+              "id_std": {
+                "unaligned": 41,
+                "missed": 24,
+                "caught": 7
+              },
+              "city_nocue": {
+                "missed": 60
+              },
+              "date_prose": {
+                "caught": 64,
+                "missed": 104
+              },
+              "age89": {
+                "missed": 12
+              },
+              "date_full": {
+                "caught": 115,
+                "unaligned": 5
+              },
+              "addr_partial": {
+                "missed": 43
+              },
+              "city_word": {
+                "caught": 24
+              },
+              "mail_obfuscated": {
+                "missed": 7
+              },
+              "profession": {
+                "missed": 24
+              },
+              "name_common_word": {
+                "missed": 8,
+                "unaligned": 7,
+                "caught": 11
+              },
+              "name_initials": {
+                "unaligned": 21,
+                "missed": 61,
+                "caught": 14
+              },
+              "hospital_nocue": {
+                "missed": 16,
+                "caught": 8
+              },
+              "url": {
+                "missed": 22,
+                "unaligned": 2
+              },
+              "name_disease": {
+                "caught": 11,
+                "missed": 8,
+                "unaligned": 7
+              },
+              "name_compound": {
+                "missed": 10,
+                "unaligned": 7,
+                "caught": 9
+              },
+              "name_lower": {
+                "unaligned": 6,
+                "missed": 8
+              }
+            },
+            "by_zone": {
+              "letterhead": {
+                "unaligned": 117,
+                "caught": 114,
+                "missed": 33
+              },
+              "table": {
+                "missed": 85,
+                "unaligned": 101,
+                "caught": 61
+              },
+              "body": {
+                "missed": 436,
+                "caught": 331,
+                "unaligned": 18
+              },
+              "signature": {
+                "missed": 92,
+                "caught": 91,
+                "unaligned": 9
+              },
+              "handnote": {
+                "missed": 52,
+                "caught": 44
+              }
+            },
+            "by_keep_category": {
+              "eponym": {
+                "preserved": 96
+              },
+              "relative_date": {
+                "preserved": 48
+              },
+              "commune_trap": {
+                "touched": 18,
+                "preserved": 6
+              },
+              "drug": {
+                "preserved": 48
+              },
+              "rule_trap": {
+                "touched": 147,
+                "unaligned": 19,
+                "preserved": 2
+              },
+              "score_fraction": {
+                "touched": 23,
+                "preserved": 49
+              },
+              "eponym_bare": {
+                "unaligned": 11,
+                "preserved": 5
+              },
+              "age_normal": {
+                "touched": 12
+              },
+              "word_collision": {
+                "preserved": 4,
+                "unaligned": 3,
+                "touched": 1
+              }
+            }
+          }
+        },
+        "scan/letter-office": {
+          "MedAnonymize rules": {
+            "gold": {
+              "HOPITAL": 72,
+              "NOM": 400,
+              "TEL": 137,
+              "FINESS": 24,
+              "ADRESSE": 72,
+              "CODE_POSTAL": 29,
+              "VILLE": 120,
+              "MAIL": 55,
+              "DATE": 316,
+              "IPP": 24,
+              "NDA": 72,
+              "SECU": 24,
+              "CHAMBRE": 24,
+              "PRENOM": 63,
+              "AGE": 8,
+              "PROFESSION": 24,
+              "PLAQUE": 24,
+              "ID_PRO": 72,
+              "URL": 24
+            },
+            "caught": {
+              "TEL": 111,
+              "ADRESSE": 23,
+              "CODE_POSTAL": 29,
+              "VILLE": 47,
+              "MAIL": 37,
+              "SECU": 16,
+              "DATE": 191,
+              "HOPITAL": 22,
+              "NOM": 116,
+              "ID_PRO": 48,
+              "PLAQUE": 18,
+              "FINESS": 4,
+              "IPP": 1,
+              "CHAMBRE": 4
+            },
+            "missing": {
+              "HOPITAL": 24,
+              "NOM": 118,
+              "FINESS": 13,
+              "DATE": 18,
+              "ADRESSE": 6,
+              "IPP": 7,
+              "NDA": 24,
+              "SECU": 2,
+              "CHAMBRE": 1
+            },
+            "structured_leaks": 138,
+            "keep_total": 492,
+            "keep_missing": 33,
+            "over_masked": 201,
+            "predicted_chars": 11094,
+            "true_chars": 8536,
+            "extract_seconds": 43.051395477000256,
+            "detect_seconds": 0.06414895499960949,
+            "docs": 24,
+            "fully_redacted": 0,
+            "by_category": {
+              "hospital": {
+                "unaligned": 24,
+                "caught": 14,
+                "missed": 10
+              },
+              "name_rare": {
+                "unaligned": 6,
+                "caught": 11,
+                "missed": 8
+              },
+              "name_cue": {
+                "unaligned": 24,
+                "caught": 22,
+                "missed": 9
+              },
+              "name_nocue": {
+                "unaligned": 41,
+                "missed": 109,
+                "caught": 32
+              },
+              "tel": {
+                "caught": 111,
+                "missed": 2
+              },
+              "tel_short": {
+                "missed": 24
+              },
+              "id_rare": {
+                "unaligned": 31,
+                "missed": 87,
+                "caught": 74
+              },
+              "addr_full": {
+                "caught": 23,
+                "unaligned": 6
+              },
+              "zip": {
+                "caught": 29
+              },
+              "city_cue": {
+                "caught": 23,
+                "missed": 13
+              },
+              "mail": {
+                "caught": 37,
+                "missed": 11
+              },
+              "name_upper": {
+                "missed": 12,
+                "caught": 1
+              },
+              "date_birth": {
+                "unaligned": 18,
+                "caught": 5,
+                "missed": 1
+              },
+              "id_std": {
+                "missed": 39,
+                "caught": 17,
+                "unaligned": 16
+              },
+              "city_nocue": {
+                "missed": 60
+              },
+              "date_prose": {
+                "caught": 66,
+                "missed": 102
+              },
+              "age89": {
+                "missed": 12
+              },
+              "date_full": {
+                "caught": 120
+              },
+              "addr_partial": {
+                "missed": 43
+              },
+              "city_word": {
+                "caught": 24
+              },
+              "mail_obfuscated": {
+                "missed": 7
+              },
+              "profession": {
+                "missed": 24
+              },
+              "name_common_word": {
+                "missed": 7,
+                "unaligned": 7,
+                "caught": 12
+              },
+              "name_initials": {
+                "unaligned": 18,
+                "missed": 57,
+                "caught": 21
+              },
+              "hospital_nocue": {
+                "missed": 16,
+                "caught": 8
+              },
+              "url": {
+                "missed": 24
+              },
+              "name_disease": {
+                "caught": 9,
+                "missed": 10,
+                "unaligned": 7
+              },
+              "name_compound": {
+                "missed": 11,
+                "unaligned": 7,
+                "caught": 8
+              },
+              "name_lower": {
+                "unaligned": 8,
+                "missed": 6
+              }
+            },
+            "by_zone": {
+              "letterhead": {
+                "unaligned": 115,
+                "caught": 117,
+                "missed": 32
+              },
+              "table": {
+                "missed": 95,
+                "unaligned": 77,
+                "caught": 75
+              },
+              "body": {
+                "missed": 431,
+                "caught": 342,
+                "unaligned": 12
+              },
+              "signature": {
+                "missed": 92,
+                "caught": 91,
+                "unaligned": 9
+              },
+              "handnote": {
+                "missed": 54,
+                "caught": 42
+              }
+            },
+            "by_keep_category": {
+              "eponym": {
+                "preserved": 96
+              },
+              "relative_date": {
+                "preserved": 48
+              },
+              "commune_trap": {
+                "touched": 18,
+                "preserved": 6
+              },
+              "drug": {
+                "preserved": 48
+              },
+              "rule_trap": {
+                "touched": 146,
+                "unaligned": 22
+              },
+              "score_fraction": {
+                "touched": 24,
+                "preserved": 48
+              },
+              "eponym_bare": {
+                "unaligned": 9,
+                "preserved": 7
+              },
+              "age_normal": {
+                "touched": 12
+              },
+              "word_collision": {
+                "preserved": 5,
+                "unaligned": 2,
+                "touched": 1
+              }
+            }
+          }
+        },
+        "scan/letter-noisy": {
+          "MedAnonymize rules": {
+            "gold": {
+              "HOPITAL": 72,
+              "NOM": 400,
+              "TEL": 137,
+              "FINESS": 24,
+              "ADRESSE": 72,
+              "CODE_POSTAL": 29,
+              "VILLE": 120,
+              "MAIL": 55,
+              "DATE": 316,
+              "IPP": 24,
+              "NDA": 72,
+              "SECU": 24,
+              "CHAMBRE": 24,
+              "PRENOM": 63,
+              "AGE": 8,
+              "PROFESSION": 24,
+              "PLAQUE": 24,
+              "ID_PRO": 72,
+              "URL": 24
+            },
+            "caught": {
+              "TEL": 106,
+              "CODE_POSTAL": 27,
+              "VILLE": 35,
+              "MAIL": 26,
+              "SECU": 15,
+              "DATE": 176,
+              "HOPITAL": 22,
+              "ADRESSE": 9,
+              "NOM": 116,
+              "ID_PRO": 48,
+              "PLAQUE": 18,
+              "IPP": 2,
+              "FINESS": 3,
+              "CHAMBRE": 4,
+              "PRENOM": 4
+            },
+            "missing": {
+              "HOPITAL": 24,
+              "NOM": 89,
+              "DATE": 27,
+              "IPP": 4,
+              "NDA": 14,
+              "ADRESSE": 13,
+              "TEL": 2,
+              "FINESS": 10,
+              "MAIL": 4,
+              "URL": 1,
+              "SECU": 2,
+              "CHAMBRE": 2,
+              "CODE_POSTAL": 1
+            },
+            "structured_leaks": 161,
+            "keep_total": 492,
+            "keep_missing": 89,
+            "over_masked": 175,
+            "predicted_chars": 10155,
+            "true_chars": 7502,
+            "extract_seconds": 59.98254230400005,
+            "detect_seconds": 0.06009350400029234,
+            "docs": 24,
+            "fully_redacted": 0,
+            "by_category": {
+              "hospital": {
+                "unaligned": 24,
+                "caught": 14,
+                "missed": 10
+              },
+              "name_rare": {
+                "unaligned": 6,
+                "missed": 8,
+                "caught": 11
+              },
+              "name_cue": {
+                "unaligned": 23,
+                "caught": 23,
+                "missed": 9
+              },
+              "name_nocue": {
+                "unaligned": 30,
+                "missed": 123,
+                "caught": 29
+              },
+              "tel": {
+                "caught": 106,
+                "missed": 5,
+                "unaligned": 2
+              },
+              "tel_short": {
+                "missed": 24
+              },
+              "id_rare": {
+                "missed": 101,
+                "caught": 73,
+                "unaligned": 18
+              },
+              "addr_full": {
+                "missed": 7,
+                "caught": 9,
+                "unaligned": 13
+              },
+              "zip": {
+                "caught": 27,
+                "missed": 1,
+                "unaligned": 1
+              },
+              "city_cue": {
+                "caught": 13,
+                "missed": 23
+              },
+              "mail": {
+                "caught": 26,
+                "missed": 18,
+                "unaligned": 4
+              },
+              "name_upper": {
+                "missed": 11,
+                "caught": 1,
+                "unaligned": 1
+              },
+              "date_birth": {
+                "unaligned": 10,
+                "caught": 14
+              },
+              "id_std": {
+                "unaligned": 14,
+                "caught": 17,
+                "missed": 41
+              },
+              "city_nocue": {
+                "missed": 60
+              },
+              "date_prose": {
+                "caught": 63,
+                "missed": 104,
+                "unaligned": 1
+              },
+              "age89": {
+                "missed": 12
+              },
+              "date_full": {
+                "caught": 99,
+                "unaligned": 16,
+                "missed": 5
+              },
+              "addr_partial": {
+                "missed": 43
+              },
+              "city_word": {
+                "caught": 22,
+                "missed": 2
+              },
+              "mail_obfuscated": {
+                "missed": 7
+              },
+              "profession": {
+                "missed": 24
+              },
+              "name_common_word": {
+                "missed": 8,
+                "unaligned": 6,
+                "caught": 12
+              },
+              "name_initials": {
+                "caught": 24,
+                "missed": 62,
+                "unaligned": 10
+              },
+              "hospital_nocue": {
+                "missed": 16,
+                "caught": 8
+              },
+              "url": {
+                "missed": 23,
+                "unaligned": 1
+              },
+              "name_disease": {
+                "caught": 11,
+                "missed": 9,
+                "unaligned": 6
+              },
+              "name_compound": {
+                "missed": 10,
+                "unaligned": 7,
+                "caught": 9
+              },
+              "name_lower": {
+                "missed": 14
+              }
+            },
+            "by_zone": {
+              "letterhead": {
+                "unaligned": 124,
+                "caught": 74,
+                "missed": 66
+              },
+              "table": {
+                "missed": 127,
+                "unaligned": 55,
+                "caught": 65
+              },
+              "body": {
+                "missed": 445,
+                "caught": 334,
+                "unaligned": 6
+              },
+              "signature": {
+                "missed": 90,
+                "caught": 95,
+                "unaligned": 7
+              },
+              "handnote": {
+                "missed": 52,
+                "caught": 43,
+                "unaligned": 1
+              }
+            },
+            "by_keep_category": {
+              "eponym": {
+                "preserved": 81,
+                "unaligned": 15
+              },
+              "relative_date": {
+                "preserved": 46,
+                "unaligned": 2
+              },
+              "commune_trap": {
+                "unaligned": 8,
+                "touched": 14,
+                "preserved": 2
+              },
+              "drug": {
+                "preserved": 40,
+                "unaligned": 8
+              },
+              "rule_trap": {
+                "touched": 131,
+                "unaligned": 34,
+                "preserved": 3
+              },
+              "score_fraction": {
+                "touched": 18,
+                "preserved": 38,
+                "unaligned": 16
+              },
+              "eponym_bare": {
+                "preserved": 13,
+                "unaligned": 3
+              },
+              "age_normal": {
+                "touched": 12
+              },
+              "word_collision": {
+                "preserved": 5,
+                "unaligned": 3
+              }
+            }
+          }
+        },
+        "scan/letter-fax": {
+          "MedAnonymize rules": {
+            "gold": {
+              "HOPITAL": 72,
+              "NOM": 400,
+              "TEL": 137,
+              "FINESS": 24,
+              "ADRESSE": 72,
+              "CODE_POSTAL": 29,
+              "VILLE": 120,
+              "MAIL": 55,
+              "DATE": 316,
+              "IPP": 24,
+              "NDA": 72,
+              "SECU": 24,
+              "CHAMBRE": 24,
+              "PRENOM": 63,
+              "AGE": 8,
+              "PROFESSION": 24,
+              "PLAQUE": 24,
+              "ID_PRO": 72,
+              "URL": 24
+            },
+            "caught": {
+              "DATE": 191,
+              "SECU": 18,
+              "HOPITAL": 20,
+              "ADRESSE": 5,
+              "CODE_POSTAL": 5,
+              "VILLE": 25,
+              "NOM": 131,
+              "TEL": 61,
+              "ID_PRO": 41,
+              "PLAQUE": 16,
+              "CHAMBRE": 8,
+              "IPP": 3,
+              "MAIL": 6,
+              "NDA": 1,
+              "PRENOM": 2
+            },
+            "missing": {
+              "HOPITAL": 24,
+              "NOM": 85,
+              "TEL": 61,
+              "FINESS": 23,
+              "ADRESSE": 24,
+              "CODE_POSTAL": 24,
+              "MAIL": 24,
+              "DATE": 33,
+              "PRENOM": 8,
+              "NDA": 9,
+              "SECU": 2,
+              "VILLE": 4,
+              "ID_PRO": 1
+            },
+            "structured_leaks": 157,
+            "keep_total": 492,
+            "keep_missing": 40,
+            "over_masked": 170,
+            "predicted_chars": 8166,
+            "true_chars": 6072,
+            "extract_seconds": 49.14077457200028,
+            "detect_seconds": 0.05817117999981747,
+            "docs": 24,
+            "fully_redacted": 0,
+            "by_category": {
+              "hospital": {
+                "unaligned": 24,
+                "caught": 13,
+                "missed": 11
+              },
+              "name_rare": {
+                "unaligned": 6,
+                "missed": 9,
+                "caught": 10
+              },
+              "name_cue": {
+                "unaligned": 24,
+                "caught": 22,
+                "missed": 9
+              },
+              "name_nocue": {
+                "unaligned": 34,
+                "missed": 109,
+                "caught": 39
+              },
+              "tel": {
+                "unaligned": 47,
+                "caught": 61,
+                "missed": 5
+              },
+              "tel_short": {
+                "unaligned": 14,
+                "missed": 10
+              },
+              "id_rare": {
+                "unaligned": 25,
+                "missed": 102,
+                "caught": 65
+              },
+              "addr_full": {
+                "unaligned": 24,
+                "caught": 5
+              },
+              "zip": {
+                "unaligned": 24,
+                "caught": 5
+              },
+              "city_cue": {
+                "missed": 32,
+                "unaligned": 4
+              },
+              "mail": {
+                "unaligned": 24,
+                "missed": 18,
+                "caught": 6
+              },
+              "name_upper": {
+                "missed": 13
+              },
+              "date_birth": {
+                "caught": 16,
+                "missed": 5,
+                "unaligned": 3
+              },
+              "id_std": {
+                "missed": 40,
+                "caught": 22,
+                "unaligned": 10
+              },
+              "city_nocue": {
+                "missed": 58,
+                "caught": 2
+              },
+              "date_prose": {
+                "caught": 66,
+                "missed": 83,
+                "unaligned": 19
+              },
+              "age89": {
+                "missed": 11,
+                "caught": 1
+              },
+              "date_full": {
+                "caught": 108,
+                "unaligned": 11,
+                "missed": 1
+              },
+              "addr_partial": {
+                "missed": 43
+              },
+              "city_word": {
+                "caught": 23,
+                "missed": 1
+              },
+              "mail_obfuscated": {
+                "missed": 7
+              },
+              "profession": {
+                "missed": 24
+              },
+              "name_common_word": {
+                "missed": 13,
+                "unaligned": 6,
+                "caught": 7
+              },
+              "name_initials": {
+                "caught": 45,
+                "missed": 45,
+                "unaligned": 6
+              },
+              "hospital_nocue": {
+                "missed": 17,
+                "caught": 7
+              },
+              "url": {
+                "missed": 24
+              },
+              "name_disease": {
+                "caught": 6,
+                "missed": 14,
+                "unaligned": 6
+              },
+              "name_compound": {
+                "missed": 15,
+                "unaligned": 7,
+                "caught": 4
+              },
+              "name_lower": {
+                "missed": 10,
+                "unaligned": 4
+              }
+            },
+            "by_zone": {
+              "letterhead": {
+                "unaligned": 231,
+                "missed": 33
+              },
+              "table": {
+                "missed": 128,
+                "caught": 98,
+                "unaligned": 21
+              },
+              "body": {
+                "missed": 435,
+                "caught": 347,
+                "unaligned": 3
+              },
+              "signature": {
+                "missed": 103,
+                "caught": 71,
+                "unaligned": 18
+              },
+              "handnote": {
+                "missed": 30,
+                "unaligned": 49,
+                "caught": 17
+              }
+            },
+            "by_keep_category": {
+              "eponym": {
+                "preserved": 93,
+                "touched": 1,
+                "unaligned": 2
+              },
+              "relative_date": {
+                "preserved": 46,
+                "unaligned": 2
+              },
+              "commune_trap": {
+                "touched": 15,
+                "preserved": 9
+              },
+              "drug": {
+                "preserved": 36,
+                "unaligned": 12
+              },
+              "rule_trap": {
+                "touched": 125,
+                "preserved": 22,
+                "unaligned": 21
+              },
+              "score_fraction": {
+                "touched": 21,
+                "preserved": 49,
+                "unaligned": 2
+              },
+              "eponym_bare": {
+                "preserved": 15,
+                "unaligned": 1
+              },
+              "age_normal": {
+                "touched": 7,
+                "preserved": 5
+              },
+              "word_collision": {
+                "preserved": 7,
+                "touched": 1
+              }
+            }
+          }
+        },
+        "scan/paged-noisy": {
+          "MedAnonymize rules": {
+            "gold": {
+              "NOM": 448,
+              "DATE": 364,
+              "IPP": 72,
+              "HOPITAL": 72,
+              "TEL": 185,
+              "FINESS": 24,
+              "ADRESSE": 72,
+              "CODE_POSTAL": 29,
+              "VILLE": 168,
+              "MAIL": 55,
+              "NDA": 72,
+              "SECU": 24,
+              "CHAMBRE": 24,
+              "PRENOM": 63,
+              "AGE": 8,
+              "PROFESSION": 24,
+              "PLAQUE": 24,
+              "ID_PRO": 72,
+              "URL": 24
+            },
+            "caught": {
+              "DATE": 207,
+              "NOM": 178,
+              "TEL": 105,
+              "ADRESSE": 24,
+              "CODE_POSTAL": 29,
+              "VILLE": 65,
+              "MAIL": 31,
+              "HOPITAL": 22,
+              "ID_PRO": 48,
+              "SECU": 5,
+              "PLAQUE": 18,
+              "IPP": 27,
+              "PRENOM": 15
+            },
+            "missing": {
+              "IPP": 25,
+              "NDA": 14,
+              "SECU": 17,
+              "TEL": 51,
+              "DATE": 45,
+              "VILLE": 26,
+              "NOM": 44,
+              "CHAMBRE": 15,
+              "URL": 1,
+              "MAIL": 6,
+              "FINESS": 5,
+              "ADRESSE": 5,
+              "HOPITAL": 4,
+              "PRENOM": 1
+            },
+            "structured_leaks": 151,
+            "keep_total": 492,
+            "keep_missing": 79,
+            "over_masked": 178,
+            "predicted_chars": 12301,
+            "true_chars": 9591,
+            "extract_seconds": 74.98711771400019,
+            "detect_seconds": 0.0778251280000859,
+            "docs": 24,
+            "fully_redacted": 0,
+            "by_category": {
+              "name_nocue": {
+                "missed": 147,
+                "unaligned": 32,
+                "caught": 51
+              },
+              "date_birth": {
+                "caught": 46,
+                "unaligned": 24,
+                "missed": 2
+              },
+              "id_std": {
+                "unaligned": 52,
+                "missed": 36,
+                "caught": 32
+              },
+              "hospital": {
+                "missed": 30,
+                "caught": 14,
+                "unaligned": 4
+              },
+              "name_rare": {
+                "caught": 18,
+                "missed": 7
+              },
+              "name_cue": {
+                "caught": 45,
+                "missed": 10
+              },
+              "tel": {
+                "caught": 105,
+                "unaligned": 51,
+                "missed": 5
+              },
+              "tel_short": {
+                "missed": 24
+              },
+              "id_rare": {
+                "missed": 102,
+                "caught": 66,
+                "unaligned": 24
+              },
+              "addr_full": {
+                "caught": 24,
+                "unaligned": 5
+              },
+              "zip": {
+                "caught": 29
+              },
+              "city_cue": {
+                "caught": 43,
+                "unaligned": 25,
+                "missed": 16
+              },
+              "mail": {
+                "caught": 31,
+                "missed": 11,
+                "unaligned": 6
+              },
+              "name_upper": {
+                "missed": 11,
+                "unaligned": 2
+              },
+              "city_nocue": {
+                "missed": 60
+              },
+              "date_prose": {
+                "caught": 64,
+                "missed": 104
+              },
+              "age89": {
+                "missed": 12
+              },
+              "date_full": {
+                "caught": 97,
+                "unaligned": 21,
+                "missed": 2
+              },
+              "addr_partial": {
+                "missed": 43
+              },
+              "city_word": {
+                "caught": 22,
+                "missed": 1,
+                "unaligned": 1
+              },
+              "mail_obfuscated": {
+                "missed": 7
+              },
+              "profession": {
+                "missed": 24
+              },
+              "name_common_word": {
+                "missed": 6,
+                "caught": 19,
+                "unaligned": 1
+              },
+              "name_initials": {
+                "caught": 28,
+                "missed": 65,
+                "unaligned": 3
+              },
+              "hospital_nocue": {
+                "missed": 16,
+                "caught": 8
+              },
+              "url": {
+                "missed": 23,
+                "unaligned": 1
+              },
+              "name_disease": {
+                "caught": 18,
+                "missed": 8
+              },
+              "name_compound": {
+                "missed": 12,
+                "unaligned": 1,
+                "caught": 13
+              },
+              "name_lower": {
+                "unaligned": 6,
+                "missed": 7,
+                "caught": 1
+              }
+            },
+            "by_zone": {
+              "banner": {
+                "missed": 26,
+                "caught": 79,
+                "unaligned": 135
+              },
+              "letterhead": {
+                "missed": 102,
+                "caught": 141,
+                "unaligned": 21
+              },
+              "table": {
+                "missed": 92,
+                "caught": 67,
+                "unaligned": 88
+              },
+              "body": {
+                "missed": 431,
+                "caught": 342,
+                "unaligned": 12
+              },
+              "signature": {
+                "missed": 95,
+                "caught": 94,
+                "unaligned": 3
+              },
+              "handnote": {
+                "missed": 45,
+                "caught": 51
+              }
+            },
+            "by_keep_category": {
+              "eponym": {
+                "unaligned": 13,
+                "preserved": 83
+              },
+              "relative_date": {
+                "preserved": 48
+              },
+              "commune_trap": {
+                "unaligned": 5,
+                "touched": 13,
+                "preserved": 6
+              },
+              "drug": {
+                "preserved": 35,
+                "unaligned": 13
+              },
+              "rule_trap": {
+                "touched": 129,
+                "preserved": 4,
+                "unaligned": 35
+              },
+              "score_fraction": {
+                "touched": 24,
+                "preserved": 39,
+                "unaligned": 9
+              },
+              "eponym_bare": {
+                "preserved": 16
+              },
+              "age_normal": {
+                "touched": 12
+              },
+              "word_collision": {
+                "unaligned": 4,
+                "preserved": 4
+              }
+            }
+          }
+        }
+      }
+    },
+    "dev": {
+      "seed": 7001,
+      "variants": {
+        "text/letter": {
+          "MedAnonymize rules": {
+            "gold": {
+              "HOPITAL": 72,
+              "NOM": 400,
+              "TEL": 137,
+              "FINESS": 24,
+              "ADRESSE": 72,
+              "CODE_POSTAL": 29,
+              "VILLE": 120,
+              "MAIL": 55,
+              "DATE": 316,
+              "IPP": 24,
+              "NDA": 72,
+              "SECU": 24,
+              "CHAMBRE": 24,
+              "PRENOM": 63,
+              "AGE": 8,
+              "PROFESSION": 24,
+              "PLAQUE": 24,
+              "ID_PRO": 72,
+              "URL": 24
+            },
+            "caught": {
+              "NOM": 152,
+              "TEL": 113,
+              "ADRESSE": 29,
+              "CODE_POSTAL": 29,
+              "VILLE": 47,
+              "MAIL": 39,
+              "DATE": 208,
+              "SECU": 24,
+              "HOPITAL": 22,
+              "ID_PRO": 48,
+              "PLAQUE": 18,
+              "IPP": 1,
+              "PRENOM": 1
+            },
+            "missing": {
+              "NOM": 9
+            },
+            "structured_leaks": 159,
+            "keep_total": 492,
+            "keep_missing": 21,
+            "over_masked": 224,
+            "predicted_chars": 13447,
+            "true_chars": 10655,
+            "extract_seconds": 7.443661388999885,
+            "detect_seconds": 0.06501911699956509,
+            "docs": 24,
+            "fully_redacted": 0,
+            "by_category": {
+              "hospital": {
+                "missed": 34,
+                "caught": 14
+              },
+              "name_rare": {
+                "caught": 18,
+                "missed": 7
+              },
+              "name_cue": {
+                "caught": 45,
+                "missed": 10
+              },
+              "name_nocue": {
+                "missed": 152,
+                "caught": 30
+              },
+              "tel": {
+                "caught": 113
+              },
+              "tel_short": {
+                "missed": 24
+              },
+              "id_rare": {
+                "missed": 126,
+                "caught": 66
+              },
+              "addr_full": {
+                "caught": 29
+              },
+              "zip": {
+                "caught": 29
+              },
+              "city_cue": {
+                "caught": 23,
+                "missed": 13
+              },
+              "mail": {
+                "caught": 39,
+                "missed": 9
+              },
+              "name_upper": {
+                "missed": 13
+              },
+              "date_birth": {
+                "caught": 24
+              },
+              "id_std": {
+                "missed": 47,
+                "caught": 25
+              },
+              "city_nocue": {
+                "missed": 60
+              },
+              "date_prose": {
+                "caught": 64,
+                "missed": 104
+              },
+              "age89": {
+                "missed": 12
+              },
+              "date_full": {
+                "caught": 120
+              },
+              "addr_partial": {
+                "missed": 43
+              },
+              "city_word": {
+                "caught": 24
+              },
+              "mail_obfuscated": {
+                "missed": 7
+              },
+              "profession": {
+                "missed": 24
+              },
+              "name_common_word": {
+                "missed": 8,
+                "caught": 18
+              },
+              "name_initials": {
+                "unaligned": 9,
+                "missed": 79,
+                "caught": 8
+              },
+              "hospital_nocue": {
+                "missed": 16,
+                "caught": 8
+              },
+              "url": {
+                "missed": 24
+              },
+              "name_disease": {
+                "caught": 19,
+                "missed": 7
+              },
+              "name_compound": {
+                "caught": 15,
+                "missed": 11
+              },
+              "name_lower": {
+                "missed": 14
+              }
+            },
+            "by_zone": {
+              "letterhead": {
+                "missed": 100,
+                "caught": 164
+              },
+              "table": {
+                "missed": 150,
+                "caught": 97
+              },
+              "body": {
+                "missed": 447,
+                "caught": 329,
+                "unaligned": 9
+              },
+              "signature": {
+                "missed": 98,
+                "caught": 94
+              },
+              "handnote": {
+                "missed": 49,
+                "caught": 47
+              }
+            },
+            "by_keep_category": {
+              "eponym": {
+                "preserved": 92,
+                "unaligned": 2,
+                "touched": 2
+              },
+              "relative_date": {
+                "preserved": 48
+              },
+              "commune_trap": {
+                "touched": 18,
+                "preserved": 6
+              },
+              "drug": {
+                "preserved": 48
+              },
+              "rule_trap": {
+                "touched": 168
+              },
+              "score_fraction": {
+                "touched": 24,
+                "preserved": 48
+              },
+              "word_collision": {
+                "unaligned": 3,
+                "preserved": 1
+              },
+              "age_normal": {
+                "touched": 12
+              },
+              "eponym_bare": {
+                "unaligned": 16,
+                "preserved": 4
+              }
+            }
+          }
+        },
+        "text/twocol": {
+          "MedAnonymize rules": {
+            "gold": {
+              "HOPITAL": 72,
+              "NOM": 400,
+              "TEL": 137,
+              "FINESS": 24,
+              "ADRESSE": 72,
+              "CODE_POSTAL": 29,
+              "VILLE": 120,
+              "MAIL": 55,
+              "DATE": 316,
+              "IPP": 24,
+              "NDA": 72,
+              "SECU": 24,
+              "CHAMBRE": 24,
+              "PRENOM": 63,
+              "AGE": 8,
+              "PROFESSION": 24,
+              "PLAQUE": 24,
+              "ID_PRO": 72,
+              "URL": 24
+            },
+            "caught": {
+              "NOM": 186,
+              "TEL": 113,
+              "ADRESSE": 29,
+              "CODE_POSTAL": 29,
+              "VILLE": 47,
+              "MAIL": 39,
+              "DATE": 177,
+              "SECU": 24,
+              "HOPITAL": 22,
+              "ID_PRO": 48,
+              "PLAQUE": 18,
+              "IPP": 1,
+              "PRENOM": 1
+            },
+            "missing": {
+              "NOM": 6,
+              "DATE": 1
+            },
+            "structured_leaks": 159,
+            "keep_total": 492,
+            "keep_missing": 1,
+            "over_masked": 224,
+            "predicted_chars": 13353,
+            "true_chars": 10479,
+            "extract_seconds": 7.966780042999744,
+            "detect_seconds": 0.0687338179998278,
+            "docs": 24,
+            "fully_redacted": 0,
+            "by_category": {
+              "hospital": {
+                "missed": 34,
+                "caught": 14
+              },
+              "name_rare": {
+                "caught": 18,
+                "missed": 7
+              },
+              "name_cue": {
+                "caught": 45,
+                "missed": 10
+              },
+              "name_nocue": {
+                "missed": 148,
+                "caught": 30,
+                "unaligned": 4
+              },
+              "tel": {
+                "caught": 113
+              },
+              "tel_short": {
+                "missed": 24
+              },
+              "id_rare": {
+                "missed": 126,
+                "caught": 66
+              },
+              "addr_full": {
+                "caught": 29
+              },
+              "zip": {
+                "caught": 29
+              },
+              "city_cue": {
+                "caught": 23,
+                "missed": 13
+              },
+              "mail": {
+                "caught": 39,
+                "missed": 9
+              },
+              "name_upper": {
+                "missed": 11,
+                "unaligned": 2
+              },
+              "date_birth": {
+                "caught": 24
+              },
+              "id_std": {
+                "missed": 47,
+                "caught": 25
+              },
+              "city_nocue": {
+                "missed": 60
+              },
+              "date_prose": {
+                "caught": 64,
+                "missed": 104
+              },
+              "age89": {
+                "missed": 12
+              },
+              "date_full": {
+                "caught": 89,
+                "missed": 30,
+                "unaligned": 1
+              },
+              "addr_partial": {
+                "missed": 43
+              },
+              "city_word": {
+                "caught": 24
+              },
+              "mail_obfuscated": {
+                "missed": 7
+              },
+              "profession": {
+                "missed": 24
+              },
+              "name_common_word": {
+                "missed": 8,
+                "caught": 18
+              },
+              "name_initials": {
+                "caught": 44,
+                "missed": 52
+              },
+              "hospital_nocue": {
+                "missed": 16,
+                "caught": 8
+              },
+              "url": {
+                "missed": 24
+              },
+              "name_disease": {
+                "caught": 18,
+                "missed": 8
+              },
+              "name_compound": {
+                "caught": 14,
+                "missed": 12
+              },
+              "name_lower": {
+                "missed": 14
+              }
+            },
+            "by_zone": {
+              "letterhead": {
+                "missed": 100,
+                "caught": 164
+              },
+              "table": {
+                "missed": 174,
+                "caught": 66,
+                "unaligned": 7
+              },
+              "body": {
+                "missed": 422,
+                "caught": 363
+              },
+              "signature": {
+                "missed": 98,
+                "caught": 94
+              },
+              "handnote": {
+                "missed": 49,
+                "caught": 47
+              }
+            },
+            "by_keep_category": {
+              "eponym": {
+                "preserved": 93,
+                "unaligned": 1,
+                "touched": 2
+              },
+              "relative_date": {
+                "preserved": 48
+              },
+              "commune_trap": {
+                "touched": 18,
+                "preserved": 6
+              },
+              "drug": {
+                "preserved": 48
+              },
+              "rule_trap": {
+                "touched": 168
+              },
+              "score_fraction": {
+                "touched": 24,
+                "preserved": 48
+              },
+              "word_collision": {
+                "preserved": 4
+              },
+              "age_normal": {
+                "touched": 12
+              },
+              "eponym_bare": {
+                "preserved": 20
+              }
+            }
+          }
+        },
+        "text/paged": {
+          "MedAnonymize rules": {
+            "gold": {
+              "NOM": 448,
+              "DATE": 364,
+              "IPP": 72,
+              "HOPITAL": 72,
+              "TEL": 185,
+              "FINESS": 24,
+              "ADRESSE": 72,
+              "CODE_POSTAL": 29,
+              "VILLE": 168,
+              "MAIL": 55,
+              "NDA": 72,
+              "SECU": 24,
+              "CHAMBRE": 24,
+              "PRENOM": 63,
+              "AGE": 8,
+              "PROFESSION": 24,
+              "PLAQUE": 24,
+              "ID_PRO": 72,
+              "URL": 24
+            },
+            "caught": {
+              "DATE": 232,
+              "NOM": 179,
+              "TEL": 113,
+              "ADRESSE": 29,
+              "CODE_POSTAL": 29,
+              "VILLE": 73,
+              "MAIL": 39,
+              "SECU": 24,
+              "HOPITAL": 22,
+              "ID_PRO": 48,
+              "PLAQUE": 18,
+              "IPP": 2,
+              "PRENOM": 1
+            },
+            "missing": {
+              "TEL": 48,
+              "DATE": 24,
+              "IPP": 24,
+              "VILLE": 22,
+              "NOM": 31
+            },
+            "structured_leaks": 182,
+            "keep_total": 492,
+            "keep_missing": 15,
+            "over_masked": 224,
+            "predicted_chars": 13469,
+            "true_chars": 10677,
+            "extract_seconds": 9.014259083000297,
+            "detect_seconds": 0.06612234899955638,
+            "docs": 24,
+            "fully_redacted": 0,
+            "by_category": {
+              "name_nocue": {
+                "missed": 169,
+                "caught": 34,
+                "unaligned": 27
+              },
+              "date_birth": {
+                "caught": 48,
+                "unaligned": 24
+              },
+              "id_std": {
+                "missed": 70,
+                "caught": 26,
+                "unaligned": 24
+              },
+              "hospital": {
+                "missed": 34,
+                "caught": 14
+              },
+              "name_rare": {
+                "caught": 18,
+                "missed": 7
+              },
+              "name_cue": {
+                "caught": 45,
+                "missed": 10
+              },
+              "tel": {
+                "caught": 113,
+                "unaligned": 48
+              },
+              "tel_short": {
+                "missed": 24
+              },
+              "id_rare": {
+                "missed": 126,
+                "caught": 66
+              },
+              "addr_full": {
+                "caught": 29
+              },
+              "zip": {
+                "caught": 29
+              },
+              "city_cue": {
+                "caught": 49,
+                "unaligned": 22,
+                "missed": 13
+              },
+              "mail": {
+                "caught": 39,
+                "missed": 9
+              },
+              "name_upper": {
+                "missed": 13
+              },
+              "city_nocue": {
+                "missed": 60
+              },
+              "date_prose": {
+                "caught": 64,
+                "missed": 104
+              },
+              "age89": {
+                "missed": 12
+              },
+              "date_full": {
+                "caught": 120
+              },
+              "addr_partial": {
+                "missed": 43
+              },
+              "city_word": {
+                "caught": 24
+              },
+              "mail_obfuscated": {
+                "missed": 7
+              },
+              "profession": {
+                "missed": 24
+              },
+              "name_common_word": {
+                "missed": 8,
+                "caught": 18
+              },
+              "name_initials": {
+                "caught": 33,
+                "missed": 59,
+                "unaligned": 4
+              },
+              "hospital_nocue": {
+                "missed": 16,
+                "caught": 8
+              },
+              "url": {
+                "missed": 24
+              },
+              "name_disease": {
+                "caught": 18,
+                "missed": 8
+              },
+              "name_compound": {
+                "caught": 14,
+                "missed": 12
+              },
+              "name_lower": {
+                "missed": 14
+              }
+            },
+            "by_zone": {
+              "banner": {
+                "missed": 40,
+                "caught": 55,
+                "unaligned": 145
+              },
+              "letterhead": {
+                "missed": 100,
+                "caught": 164
+              },
+              "table": {
+                "missed": 150,
+                "caught": 97
+              },
+              "body": {
+                "missed": 429,
+                "caught": 352,
+                "unaligned": 4
+              },
+              "signature": {
+                "missed": 98,
+                "caught": 94
+              },
+              "handnote": {
+                "missed": 49,
+                "caught": 47
+              }
+            },
+            "by_keep_category": {
+              "eponym": {
+                "preserved": 86,
+                "unaligned": 8,
+                "touched": 2
+              },
+              "relative_date": {
+                "preserved": 48
+              },
+              "commune_trap": {
+                "touched": 18,
+                "preserved": 6
+              },
+              "drug": {
+                "preserved": 48
+              },
+              "rule_trap": {
+                "touched": 168
+              },
+              "score_fraction": {
+                "touched": 24,
+                "preserved": 48
+              },
+              "word_collision": {
+                "preserved": 2,
+                "unaligned": 2
+              },
+              "age_normal": {
+                "touched": 12
+              },
+              "eponym_bare": {
+                "unaligned": 5,
+                "preserved": 15
+              }
+            }
+          }
+        },
+        "scan/letter-clean": {
+          "MedAnonymize rules": {
+            "gold": {
+              "HOPITAL": 72,
+              "NOM": 400,
+              "TEL": 137,
+              "FINESS": 24,
+              "ADRESSE": 72,
+              "CODE_POSTAL": 29,
+              "VILLE": 120,
+              "MAIL": 55,
+              "DATE": 316,
+              "IPP": 24,
+              "NDA": 72,
+              "SECU": 24,
+              "CHAMBRE": 24,
+              "PRENOM": 63,
+              "AGE": 8,
+              "PROFESSION": 24,
+              "PLAQUE": 24,
+              "ID_PRO": 72,
+              "URL": 24
+            },
+            "caught": {
+              "TEL": 109,
+              "ADRESSE": 28,
+              "CODE_POSTAL": 28,
+              "VILLE": 47,
+              "MAIL": 39,
+              "DATE": 190,
+              "HOPITAL": 24,
+              "NOM": 103,
+              "ID_PRO": 48,
+              "PLAQUE": 18,
+              "SECU": 7,
+              "IPP": 1,
+              "PRENOM": 2
+            },
+            "missing": {
+              "NOM": 100,
+              "FINESS": 18,
+              "IPP": 15,
+              "NDA": 18,
+              "SECU": 17,
+              "CHAMBRE": 24,
+              "HOPITAL": 17,
+              "DATE": 16,
+              "TEL": 8,
+              "ADRESSE": 1,
+              "CODE_POSTAL": 1
+            },
+            "structured_leaks": 122,
+            "keep_total": 492,
+            "keep_missing": 36,
+            "over_masked": 204,
+            "predicted_chars": 11076,
+            "true_chars": 8633,
+            "extract_seconds": 44.82033635000005,
+            "detect_seconds": 0.05403886000044622,
+            "docs": 24,
+            "fully_redacted": 0,
+            "by_category": {
+              "hospital": {
+                "missed": 15,
+                "caught": 16,
+                "unaligned": 17
+              },
+              "name_rare": {
+                "unaligned": 7,
+                "caught": 10,
+                "missed": 8
+              },
+              "name_cue": {
+                "unaligned": 23,
+                "caught": 21,
+                "missed": 11
+              },
+              "name_nocue": {
+                "unaligned": 23,
+                "missed": 128,
+                "caught": 31
+              },
+              "tel": {
+                "caught": 109,
+                "unaligned": 4
+              },
+              "tel_short": {
+                "missed": 20,
+                "unaligned": 4
+              },
+              "id_rare": {
+                "unaligned": 45,
+                "missed": 81,
+                "caught": 66
+              },
+              "addr_full": {
+                "caught": 28,
+                "unaligned": 1
+              },
+              "zip": {
+                "caught": 28,
+                "unaligned": 1
+              },
+              "city_cue": {
+                "caught": 22,
+                "missed": 14
+              },
+              "mail": {
+                "caught": 39,
+                "missed": 9
+              },
+              "name_upper": {
+                "missed": 11,
+                "caught": 1,
+                "unaligned": 1
+              },
+              "date_birth": {
+                "caught": 8,
+                "unaligned": 14,
+                "missed": 2
+              },
+              "id_std": {
+                "unaligned": 47,
+                "caught": 8,
+                "missed": 17
+              },
+              "city_nocue": {
+                "missed": 59,
+                "caught": 1
+              },
+              "date_prose": {
+                "caught": 64,
+                "missed": 104
+              },
+              "age89": {
+                "missed": 12
+              },
+              "date_full": {
+                "caught": 118,
+                "unaligned": 2
+              },
+              "addr_partial": {
+                "missed": 43
+              },
+              "city_word": {
+                "caught": 24
+              },
+              "mail_obfuscated": {
+                "missed": 7
+              },
+              "profession": {
+                "missed": 24
+              },
+              "name_common_word": {
+                "missed": 7,
+                "unaligned": 7,
+                "caught": 12
+              },
+              "name_initials": {
+                "caught": 8,
+                "missed": 71,
+                "unaligned": 17
+              },
+              "hospital_nocue": {
+                "missed": 16,
+                "caught": 8
+              },
+              "url": {
+                "missed": 24
+              },
+              "name_disease": {
+                "caught": 12,
+                "missed": 8,
+                "unaligned": 6
+              },
+              "name_compound": {
+                "caught": 10,
+                "unaligned": 9,
+                "missed": 7
+              },
+              "name_lower": {
+                "unaligned": 7,
+                "missed": 7
+              }
+            },
+            "by_zone": {
+              "letterhead": {
+                "missed": 38,
+                "unaligned": 112,
+                "caught": 114
+              },
+              "table": {
+                "missed": 83,
+                "caught": 63,
+                "unaligned": 101
+              },
+              "body": {
+                "missed": 442,
+                "caught": 327,
+                "unaligned": 16
+              },
+              "signature": {
+                "missed": 94,
+                "caught": 92,
+                "unaligned": 6
+              },
+              "handnote": {
+                "missed": 48,
+                "caught": 48
+              }
+            },
+            "by_keep_category": {
+              "eponym": {
+                "preserved": 94,
+                "touched": 2
+              },
+              "relative_date": {
+                "preserved": 48
+              },
+              "commune_trap": {
+                "touched": 18,
+                "preserved": 6
+              },
+              "drug": {
+                "preserved": 48
+              },
+              "rule_trap": {
+                "touched": 148,
+                "unaligned": 19,
+                "preserved": 1
+              },
+              "score_fraction": {
+                "touched": 24,
+                "preserved": 48
+              },
+              "word_collision": {
+                "preserved": 3,
+                "unaligned": 1
+              },
+              "age_normal": {
+                "touched": 12
+              },
+              "eponym_bare": {
+                "unaligned": 16,
+                "preserved": 4
+              }
+            }
+          }
+        },
+        "scan/letter-office": {
+          "MedAnonymize rules": {
+            "gold": {
+              "HOPITAL": 72,
+              "NOM": 400,
+              "TEL": 137,
+              "FINESS": 24,
+              "ADRESSE": 72,
+              "CODE_POSTAL": 29,
+              "VILLE": 120,
+              "MAIL": 55,
+              "DATE": 316,
+              "IPP": 24,
+              "NDA": 72,
+              "SECU": 24,
+              "CHAMBRE": 24,
+              "PRENOM": 63,
+              "AGE": 8,
+              "PROFESSION": 24,
+              "PLAQUE": 24,
+              "ID_PRO": 72,
+              "URL": 24
+            },
+            "caught": {
+              "TEL": 110,
+              "ADRESSE": 23,
+              "CODE_POSTAL": 28,
+              "VILLE": 46,
+              "MAIL": 39,
+              "SECU": 20,
+              "DATE": 188,
+              "HOPITAL": 22,
+              "NOM": 115,
+              "ID_PRO": 48,
+              "PLAQUE": 18,
+              "FINESS": 5,
+              "IPP": 1,
+              "PRENOM": 2,
+              "CHAMBRE": 4
+            },
+            "missing": {
+              "HOPITAL": 24,
+              "NOM": 114,
+              "FINESS": 16,
+              "DATE": 19,
+              "IPP": 11,
+              "NDA": 33,
+              "ADRESSE": 5,
+              "CODE_POSTAL": 1
+            },
+            "structured_leaks": 122,
+            "keep_total": 492,
+            "keep_missing": 38,
+            "over_masked": 201,
+            "predicted_chars": 11155,
+            "true_chars": 8636,
+            "extract_seconds": 46.06709673399985,
+            "detect_seconds": 0.0558008080001855,
+            "docs": 24,
+            "fully_redacted": 0,
+            "by_category": {
+              "hospital": {
+                "unaligned": 24,
+                "caught": 14,
+                "missed": 10
+              },
+              "name_rare": {
+                "unaligned": 6,
+                "caught": 12,
+                "missed": 7
+              },
+              "name_cue": {
+                "unaligned": 23,
+                "caught": 24,
+                "missed": 8
+              },
+              "name_nocue": {
+                "unaligned": 41,
+                "missed": 110,
+                "caught": 31
+              },
+              "tel": {
+                "caught": 110,
+                "missed": 3
+              },
+              "tel_short": {
+                "missed": 24
+              },
+              "id_rare": {
+                "unaligned": 35,
+                "missed": 82,
+                "caught": 75
+              },
+              "addr_full": {
+                "caught": 23,
+                "unaligned": 5,
+                "missed": 1
+              },
+              "zip": {
+                "caught": 28,
+                "unaligned": 1
+              },
+              "city_cue": {
+                "caught": 22,
+                "missed": 14
+              },
+              "mail": {
+                "caught": 39,
+                "missed": 9
+              },
+              "name_upper": {
+                "missed": 12,
+                "caught": 1
+              },
+              "date_birth": {
+                "unaligned": 19,
+                "caught": 4,
+                "missed": 1
+              },
+              "id_std": {
+                "unaligned": 25,
+                "caught": 21,
+                "missed": 26
+              },
+              "city_nocue": {
+                "missed": 60
+              },
+              "date_prose": {
+                "caught": 64,
+                "missed": 104
+              },
+              "age89": {
+                "missed": 12
+              },
+              "date_full": {
+                "caught": 120
+              },
+              "addr_partial": {
+                "missed": 43
+              },
+              "city_word": {
+                "caught": 24
+              },
+              "mail_obfuscated": {
+                "missed": 7
+              },
+              "profession": {
+                "missed": 24
+              },
+              "name_common_word": {
+                "missed": 7,
+                "unaligned": 7,
+                "caught": 12
+              },
+              "name_initials": {
+                "caught": 15,
+                "missed": 67,
+                "unaligned": 14
+              },
+              "hospital_nocue": {
+                "missed": 16,
+                "caught": 8
+              },
+              "url": {
+                "missed": 24
+              },
+              "name_disease": {
+                "caught": 12,
+                "missed": 8,
+                "unaligned": 6
+              },
+              "name_compound": {
+                "caught": 10,
+                "unaligned": 9,
+                "missed": 7
+              },
+              "name_lower": {
+                "unaligned": 8,
+                "missed": 6
+              }
+            },
+            "by_zone": {
+              "letterhead": {
+                "unaligned": 115,
+                "caught": 117,
+                "missed": 32
+              },
+              "table": {
+                "missed": 79,
+                "unaligned": 90,
+                "caught": 78
+              },
+              "body": {
+                "missed": 437,
+                "caught": 335,
+                "unaligned": 13
+              },
+              "signature": {
+                "missed": 93,
+                "caught": 94,
+                "unaligned": 5
+              },
+              "handnote": {
+                "missed": 51,
+                "caught": 45
+              }
+            },
+            "by_keep_category": {
+              "eponym": {
+                "preserved": 94,
+                "touched": 2
+              },
+              "relative_date": {
+                "preserved": 48
+              },
+              "commune_trap": {
+                "touched": 18,
+                "preserved": 6
+              },
+              "drug": {
+                "preserved": 48
+              },
+              "rule_trap": {
+                "touched": 145,
+                "unaligned": 23
+              },
+              "score_fraction": {
+                "touched": 24,
+                "preserved": 48
+              },
+              "word_collision": {
+                "preserved": 2,
+                "unaligned": 2
+              },
+              "age_normal": {
+                "touched": 12
+              },
+              "eponym_bare": {
+                "preserved": 7,
+                "unaligned": 13
+              }
+            }
+          }
+        },
+        "scan/letter-noisy": {
+          "MedAnonymize rules": {
+            "gold": {
+              "HOPITAL": 72,
+              "NOM": 400,
+              "TEL": 137,
+              "FINESS": 24,
+              "ADRESSE": 72,
+              "CODE_POSTAL": 29,
+              "VILLE": 120,
+              "MAIL": 55,
+              "DATE": 316,
+              "IPP": 24,
+              "NDA": 72,
+              "SECU": 24,
+              "CHAMBRE": 24,
+              "PRENOM": 63,
+              "AGE": 8,
+              "PROFESSION": 24,
+              "PLAQUE": 24,
+              "ID_PRO": 72,
+              "URL": 24
+            },
+            "caught": {
+              "TEL": 108,
+              "CODE_POSTAL": 28,
+              "VILLE": 36,
+              "MAIL": 28,
+              "SECU": 18,
+              "DATE": 166,
+              "HOPITAL": 22,
+              "ADRESSE": 13,
+              "NOM": 103,
+              "ID_PRO": 48,
+              "PLAQUE": 18,
+              "FINESS": 5,
+              "IPP": 2,
+              "CHAMBRE": 4,
+              "PRENOM": 1
+            },
+            "missing": {
+              "HOPITAL": 25,
+              "NOM": 96,
+              "DATE": 31,
+              "NDA": 19,
+              "ADRESSE": 10,
+              "IPP": 5,
+              "URL": 2,
+              "FINESS": 7,
+              "TEL": 2,
+              "MAIL": 3,
+              "CODE_POSTAL": 1,
+              "VILLE": 2
+            },
+            "structured_leaks": 151,
+            "keep_total": 492,
+            "keep_missing": 122,
+            "over_masked": 167,
+            "predicted_chars": 10377,
+            "true_chars": 7719,
+            "extract_seconds": 59.15827515300043,
+            "detect_seconds": 0.06231051599991133,
+            "docs": 24,
+            "fully_redacted": 0,
+            "by_category": {
+              "hospital": {
+                "unaligned": 25,
+                "caught": 14,
+                "missed": 9
+              },
+              "name_rare": {
+                "unaligned": 7,
+                "caught": 12,
+                "missed": 6
+              },
+              "name_cue": {
+                "unaligned": 23,
+                "caught": 23,
+                "missed": 9
+              },
+              "name_nocue": {
+                "unaligned": 34,
+                "missed": 128,
+                "caught": 20
+              },
+              "tel": {
+                "caught": 107,
+                "missed": 5,
+                "unaligned": 1
+              },
+              "tel_short": {
+                "missed": 22,
+                "unaligned": 1,
+                "caught": 1
+              },
+              "id_rare": {
+                "missed": 100,
+                "unaligned": 17,
+                "caught": 75
+              },
+              "addr_full": {
+                "missed": 6,
+                "caught": 13,
+                "unaligned": 10
+              },
+              "zip": {
+                "caught": 28,
+                "unaligned": 1
+              },
+              "city_cue": {
+                "caught": 15,
+                "missed": 20,
+                "unaligned": 1
+              },
+              "mail": {
+                "caught": 28,
+                "missed": 17,
+                "unaligned": 3
+              },
+              "name_upper": {
+                "missed": 12,
+                "unaligned": 1
+              },
+              "date_birth": {
+                "unaligned": 14,
+                "missed": 1,
+                "caught": 9
+              },
+              "id_std": {
+                "missed": 38,
+                "unaligned": 14,
+                "caught": 20
+              },
+              "city_nocue": {
+                "missed": 58,
+                "caught": 1,
+                "unaligned": 1
+              },
+              "date_prose": {
+                "caught": 61,
+                "missed": 106,
+                "unaligned": 1
+              },
+              "age89": {
+                "missed": 12
+              },
+              "date_full": {
+                "caught": 96,
+                "unaligned": 16,
+                "missed": 8
+              },
+              "addr_partial": {
+                "missed": 43
+              },
+              "city_word": {
+                "caught": 20,
+                "missed": 4
+              },
+              "mail_obfuscated": {
+                "missed": 7
+              },
+              "profession": {
+                "missed": 24
+              },
+              "name_common_word": {
+                "missed": 8,
+                "unaligned": 6,
+                "caught": 12
+              },
+              "name_initials": {
+                "missed": 71,
+                "unaligned": 10,
+                "caught": 15
+              },
+              "hospital_nocue": {
+                "missed": 16,
+                "caught": 8
+              },
+              "url": {
+                "missed": 22,
+                "unaligned": 2
+              },
+              "name_disease": {
+                "caught": 12,
+                "missed": 6,
+                "unaligned": 8
+              },
+              "name_compound": {
+                "caught": 10,
+                "missed": 10,
+                "unaligned": 6
+              },
+              "name_lower": {
+                "missed": 13,
+                "unaligned": 1
+              }
+            },
+            "by_zone": {
+              "letterhead": {
+                "unaligned": 116,
+                "caught": 85,
+                "missed": 63
+              },
+              "table": {
+                "missed": 123,
+                "unaligned": 66,
+                "caught": 58
+              },
+              "body": {
+                "missed": 452,
+                "caught": 317,
+                "unaligned": 16
+              },
+              "signature": {
+                "missed": 93,
+                "caught": 95,
+                "unaligned": 4
+              },
+              "handnote": {
+                "missed": 50,
+                "caught": 45,
+                "unaligned": 1
+              }
+            },
+            "by_keep_category": {
+              "eponym": {
+                "preserved": 64,
+                "unaligned": 30,
+                "touched": 2
+              },
+              "relative_date": {
+                "preserved": 48
+              },
+              "commune_trap": {
+                "unaligned": 10,
+                "touched": 10,
+                "preserved": 4
+              },
+              "drug": {
+                "preserved": 41,
+                "unaligned": 7
+              },
+              "rule_trap": {
+                "touched": 130,
+                "unaligned": 34,
+                "preserved": 4
+              },
+              "score_fraction": {
+                "preserved": 27,
+                "unaligned": 31,
+                "touched": 14
+              },
+              "word_collision": {
+                "unaligned": 2,
+                "preserved": 2
+              },
+              "age_normal": {
+                "touched": 11,
+                "preserved": 1
+              },
+              "eponym_bare": {
+                "unaligned": 8,
+                "preserved": 12
+              }
+            }
+          }
+        },
+        "scan/letter-fax": {
+          "MedAnonymize rules": {
+            "gold": {
+              "HOPITAL": 72,
+              "NOM": 400,
+              "TEL": 137,
+              "FINESS": 24,
+              "ADRESSE": 72,
+              "CODE_POSTAL": 29,
+              "VILLE": 120,
+              "MAIL": 55,
+              "DATE": 316,
+              "IPP": 24,
+              "NDA": 72,
+              "SECU": 24,
+              "CHAMBRE": 24,
+              "PRENOM": 63,
+              "AGE": 8,
+              "PROFESSION": 24,
+              "PLAQUE": 24,
+              "ID_PRO": 72,
+              "URL": 24
+            },
+            "caught": {
+              "SECU": 19,
+              "CHAMBRE": 17,
+              "DATE": 193,
+              "HOPITAL": 22,
+              "ADRESSE": 5,
+              "CODE_POSTAL": 9,
+              "VILLE": 24,
+              "NOM": 113,
+              "TEL": 60,
+              "ID_PRO": 44,
+              "PLAQUE": 13,
+              "NDA": 2,
+              "MAIL": 7,
+              "PRENOM": 3,
+              "IPP": 2
+            },
+            "missing": {
+              "HOPITAL": 24,
+              "NOM": 77,
+              "TEL": 62,
+              "FINESS": 23,
+              "ADRESSE": 24,
+              "CODE_POSTAL": 19,
+              "MAIL": 25,
+              "NDA": 11,
+              "DATE": 34,
+              "SECU": 1,
+              "PRENOM": 9,
+              "VILLE": 3,
+              "IPP": 1,
+              "URL": 1
+            },
+            "structured_leaks": 150,
+            "keep_total": 492,
+            "keep_missing": 36,
+            "over_masked": 188,
+            "predicted_chars": 8657,
+            "true_chars": 6134,
+            "extract_seconds": 51.35804670600021,
+            "detect_seconds": 0.05930781299946375,
+            "docs": 24,
+            "fully_redacted": 0,
+            "by_category": {
+              "hospital": {
+                "unaligned": 24,
+                "caught": 14,
+                "missed": 10
+              },
+              "name_rare": {
+                "unaligned": 6,
+                "missed": 10,
+                "caught": 9
+              },
+              "name_cue": {
+                "unaligned": 24,
+                "caught": 20,
+                "missed": 11
+              },
+              "name_nocue": {
+                "unaligned": 32,
+                "missed": 118,
+                "caught": 32
+              },
+              "tel": {
+                "unaligned": 46,
+                "caught": 59,
+                "missed": 8
+              },
+              "tel_short": {
+                "unaligned": 16,
+                "missed": 7,
+                "caught": 1
+              },
+              "id_rare": {
+                "unaligned": 24,
+                "caught": 76,
+                "missed": 92
+              },
+              "addr_full": {
+                "unaligned": 24,
+                "caught": 5
+              },
+              "zip": {
+                "unaligned": 19,
+                "caught": 9,
+                "missed": 1
+              },
+              "city_cue": {
+                "missed": 32,
+                "caught": 1,
+                "unaligned": 3
+              },
+              "mail": {
+                "unaligned": 25,
+                "missed": 16,
+                "caught": 7
+              },
+              "name_upper": {
+                "missed": 11,
+                "unaligned": 2
+              },
+              "date_birth": {
+                "missed": 6,
+                "caught": 14,
+                "unaligned": 4
+              },
+              "id_std": {
+                "missed": 39,
+                "unaligned": 12,
+                "caught": 21
+              },
+              "city_nocue": {
+                "missed": 59,
+                "caught": 1
+              },
+              "date_prose": {
+                "caught": 70,
+                "missed": 76,
+                "unaligned": 22
+              },
+              "age89": {
+                "missed": 12
+              },
+              "date_full": {
+                "caught": 109,
+                "unaligned": 8,
+                "missed": 3
+              },
+              "addr_partial": {
+                "missed": 43
+              },
+              "city_word": {
+                "caught": 22,
+                "missed": 2
+              },
+              "mail_obfuscated": {
+                "missed": 7
+              },
+              "profession": {
+                "missed": 24
+              },
+              "name_common_word": {
+                "missed": 12,
+                "unaligned": 6,
+                "caught": 8
+              },
+              "name_initials": {
+                "caught": 37,
+                "missed": 55,
+                "unaligned": 4
+              },
+              "hospital_nocue": {
+                "missed": 16,
+                "caught": 8
+              },
+              "url": {
+                "missed": 23,
+                "unaligned": 1
+              },
+              "name_disease": {
+                "caught": 5,
+                "missed": 15,
+                "unaligned": 6
+              },
+              "name_compound": {
+                "missed": 15,
+                "unaligned": 6,
+                "caught": 5
+              },
+              "name_lower": {
+                "missed": 14
+              }
+            },
+            "by_zone": {
+              "letterhead": {
+                "unaligned": 225,
+                "missed": 31,
+                "caught": 8
+              },
+              "table": {
+                "missed": 131,
+                "unaligned": 22,
+                "caught": 94
+              },
+              "body": {
+                "missed": 443,
+                "caught": 332,
+                "unaligned": 10
+              },
+              "signature": {
+                "missed": 102,
+                "caught": 84,
+                "unaligned": 6
+              },
+              "handnote": {
+                "missed": 30,
+                "unaligned": 51,
+                "caught": 15
+              }
+            },
+            "by_keep_category": {
+              "eponym": {
+                "preserved": 92,
+                "unaligned": 2,
+                "touched": 2
+              },
+              "relative_date": {
+                "preserved": 45,
+                "unaligned": 3
+              },
+              "commune_trap": {
+                "unaligned": 4,
+                "touched": 14,
+                "preserved": 6
+              },
+              "drug": {
+                "unaligned": 16,
+                "preserved": 32
+              },
+              "rule_trap": {
+                "unaligned": 9,
+                "preserved": 21,
+                "touched": 138
+              },
+              "score_fraction": {
+                "touched": 24,
+                "preserved": 48
+              },
+              "word_collision": {
+                "preserved": 4
+              },
+              "age_normal": {
+                "touched": 10,
+                "preserved": 1,
+                "unaligned": 1
+              },
+              "eponym_bare": {
+                "unaligned": 1,
+                "preserved": 19
+              }
+            }
+          }
+        },
+        "scan/paged-noisy": {
+          "MedAnonymize rules": {
+            "gold": {
+              "NOM": 448,
+              "DATE": 364,
+              "IPP": 72,
+              "HOPITAL": 72,
+              "TEL": 185,
+              "FINESS": 24,
+              "ADRESSE": 72,
+              "CODE_POSTAL": 29,
+              "VILLE": 168,
+              "MAIL": 55,
+              "NDA": 72,
+              "SECU": 24,
+              "CHAMBRE": 24,
+              "PRENOM": 63,
+              "AGE": 8,
+              "PROFESSION": 24,
+              "PLAQUE": 24,
+              "ID_PRO": 72,
+              "URL": 24
+            },
+            "caught": {
+              "NOM": 167,
+              "DATE": 194,
+              "IPP": 22,
+              "TEL": 103,
+              "ADRESSE": 24,
+              "CODE_POSTAL": 29,
+              "VILLE": 61,
+              "MAIL": 32,
+              "PRENOM": 20,
+              "HOPITAL": 23,
+              "ID_PRO": 47,
+              "PLAQUE": 18,
+              "SECU": 7,
+              "CHAMBRE": 1,
+              "FINESS": 1
+            },
+            "missing": {
+              "NDA": 13,
+              "CHAMBRE": 17,
+              "VILLE": 30,
+              "TEL": 48,
+              "DATE": 62,
+              "NOM": 44,
+              "SECU": 12,
+              "IPP": 32,
+              "HOPITAL": 6,
+              "FINESS": 6,
+              "ADRESSE": 5,
+              "MAIL": 7,
+              "PRENOM": 2
+            },
+            "structured_leaks": 157,
+            "keep_total": 492,
+            "keep_missing": 83,
+            "over_masked": 182,
+            "predicted_chars": 12260,
+            "true_chars": 9423,
+            "extract_seconds": 78.38989053299906,
+            "detect_seconds": 0.06359468000005108,
+            "docs": 24,
+            "fully_redacted": 0,
+            "by_category": {
+              "name_nocue": {
+                "caught": 53,
+                "missed": 140,
+                "unaligned": 37
+              },
+              "date_birth": {
+                "caught": 32,
+                "unaligned": 40
+              },
+              "id_std": {
+                "caught": 29,
+                "unaligned": 55,
+                "missed": 36
+              },
+              "hospital": {
+                "missed": 27,
+                "caught": 15,
+                "unaligned": 6
+              },
+              "name_rare": {
+                "caught": 17,
+                "missed": 8
+              },
+              "name_cue": {
+                "caught": 46,
+                "missed": 7,
+                "unaligned": 2
+              },
+              "tel": {
+                "caught": 103,
+                "unaligned": 48,
+                "missed": 10
+              },
+              "tel_short": {
+                "missed": 24
+              },
+              "id_rare": {
+                "missed": 100,
+                "unaligned": 25,
+                "caught": 67
+              },
+              "addr_full": {
+                "caught": 24,
+                "unaligned": 5
+              },
+              "zip": {
+                "caught": 29
+              },
+              "city_cue": {
+                "caught": 41,
+                "unaligned": 27,
+                "missed": 16
+              },
+              "mail": {
+                "caught": 32,
+                "missed": 9,
+                "unaligned": 7
+              },
+              "name_upper": {
+                "missed": 11,
+                "unaligned": 2
+              },
+              "city_nocue": {
+                "missed": 59,
+                "caught": 1
+              },
+              "date_prose": {
+                "caught": 64,
+                "missed": 104
+              },
+              "age89": {
+                "missed": 12
+              },
+              "date_full": {
+                "caught": 98,
+                "unaligned": 22
+              },
+              "addr_partial": {
+                "missed": 43
+              },
+              "city_word": {
+                "unaligned": 3,
+                "caught": 19,
+                "missed": 2
+              },
+              "mail_obfuscated": {
+                "missed": 7
+              },
+              "profession": {
+                "missed": 24
+              },
+              "name_common_word": {
+                "missed": 9,
+                "caught": 17
+              },
+              "name_initials": {
+                "caught": 19,
+                "missed": 76,
+                "unaligned": 1
+              },
+              "hospital_nocue": {
+                "missed": 16,
+                "caught": 8
+              },
+              "url": {
+                "missed": 24
+              },
+              "name_disease": {
+                "caught": 18,
+                "missed": 7,
+                "unaligned": 1
+              },
+              "name_compound": {
+                "caught": 14,
+                "missed": 11,
+                "unaligned": 1
+              },
+              "name_lower": {
+                "missed": 9,
+                "caught": 3,
+                "unaligned": 2
+              }
+            },
+            "by_zone": {
+              "banner": {
+                "caught": 71,
+                "unaligned": 153,
+                "missed": 16
+              },
+              "letterhead": {
+                "missed": 95,
+                "caught": 139,
+                "unaligned": 30
+              },
+              "table": {
+                "missed": 93,
+                "caught": 61,
+                "unaligned": 93
+              },
+              "body": {
+                "missed": 444,
+                "caught": 334,
+                "unaligned": 7
+              },
+              "signature": {
+                "missed": 98,
+                "caught": 93,
+                "unaligned": 1
+              },
+              "handnote": {
+                "caught": 51,
+                "missed": 45
+              }
+            },
+            "by_keep_category": {
+              "eponym": {
+                "preserved": 81,
+                "unaligned": 13,
+                "touched": 2
+              },
+              "relative_date": {
+                "preserved": 48
+              },
+              "commune_trap": {
+                "touched": 14,
+                "preserved": 5,
+                "unaligned": 5
+              },
+              "drug": {
+                "preserved": 39,
+                "unaligned": 9
+              },
+              "rule_trap": {
+                "touched": 131,
+                "unaligned": 34,
+                "preserved": 3
+              },
+              "score_fraction": {
+                "touched": 23,
+                "preserved": 31,
+                "unaligned": 18
+              },
+              "word_collision": {
+                "preserved": 2,
+                "unaligned": 2
+              },
+              "age_normal": {
+                "touched": 12
+              },
+              "eponym_bare": {
+                "preserved": 18,
+                "unaligned": 2
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
