@@ -41,6 +41,8 @@ MONTH_NAMES = {
     "janvier": 1, "fevrier": 2, "février": 2, "mars": 3, "avril": 4, "mai": 5,
     "juin": 6, "juillet": 7, "aout": 8, "août": 8, "septembre": 9,
     "octobre": 10, "novembre": 11, "decembre": 12, "décembre": 12,
+    "janv": 1, "fevr": 2, "févr": 2, "avr": 4, "juil": 7, "sept": 9,
+    "oct": 10, "nov": 11, "dec": 12, "déc": 12,
 }
 MONTH_LABELS = {
     1: "janvier", 2: "février", 3: "mars", 4: "avril", 5: "mai", 6: "juin",
@@ -48,10 +50,15 @@ MONTH_LABELS = {
     12: "décembre",
 }
 
-RE_NUM_SLASH = re.compile(r"^(\d{1,2})([/.\-])(\d{1,2})\2(\d{2,4})$")
-RE_NUM_ISO = re.compile(r"^(\d{4})([/.\-])(\d{1,2})\2(\d{1,2})$")
+MONTH_PATTERN = "|".join(MONTH_NAMES)
+NUMERIC_DATE_PATTERN = (
+    r"(?:\d{4}[ \t]*[/.-][ \t]*\d{1,2}[ \t]*[/.-][ \t]*\d{1,2}|"
+    r"\d{1,2}[ \t]*[/.-][ \t]*\d{1,2}[ \t]*[/.-][ \t]*\d{2,4})"
+)
+RE_NUM_SLASH = re.compile(r"^(\d{1,2})[ \t]*([/.\-])[ \t]*(\d{1,2})[ \t]*\2[ \t]*(\d{2,4})$")
+RE_NUM_ISO = re.compile(r"^(\d{4})[ \t]*([/.\-])[ \t]*(\d{1,2})[ \t]*\2[ \t]*(\d{1,2})$")
 RE_LITTERALE = re.compile(
-    r"^(\d{1,2})(er)?[ \t]+([A-Za-zÀ-ÿ]+)[ \t]+(\d{2,4})$", re.IGNORECASE
+    r"^(\d{1,2})(er)?[ \t]+([A-Za-zÀ-ÿ]+)\.?[ \t]+(\d{2,4})$", re.IGNORECASE
 )
 
 

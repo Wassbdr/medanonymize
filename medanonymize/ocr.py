@@ -55,15 +55,15 @@ def find_tesseract() -> tuple[Path, Path] | None:
     if on_path:
         exe = Path(on_path)
         env_prefix = os.environ.get("TESSDATA_PREFIX")
-        for tessdata in (
+        for candidate in (
             Path(env_prefix) if env_prefix else None,
             exe.parent / "tessdata",
             Path("/usr/share/tesseract-ocr/5/tessdata"),
             Path("/usr/share/tesseract-ocr/4.00/tessdata"),
             Path("/usr/share/tessdata"),
         ):
-            if tessdata and tessdata.is_dir():
-                return exe, tessdata
+            if candidate and candidate.is_dir():
+                return exe, candidate
     return None
 
 

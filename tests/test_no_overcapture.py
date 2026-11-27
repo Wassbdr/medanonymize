@@ -33,6 +33,37 @@ TERMES_CLINIQUES = [
 ]
 
 
+def test_communes_in_context_without_clinical_eponym():
+    from medanonymize import anonymize_text
+
+    src = ("Réside à Aix-en-Provence. Retour prévu vers L’Haÿ-les-Roses. "
+           "Évaluation du syndrome de Paris et de la maladie de Crohn.")
+    assert anonymize_text(src, require_model=False) == (
+        "Réside à <VILLE>. Retour prévu vers <VILLE>. "
+        "Évaluation du syndrome de Paris et de la maladie de Crohn."
+    )
+
+
+def test_name_propagation_does_not_mask_eponym():
+    from medanonymize import anonymize_text
+
+    src = "Patient : Jules Parkinson. Parkinson signale une fatigue. Maladie de Parkinson."
+    out = anonymize_text(src, require_model=False)
+    assert out == "Patient : <NOM>. <NOM> signale une fatigue. Maladie de Parkinson."
+
+
+def test_admin_context_handles_particles_and_ocr_contact_formats():
+    from medanonymize import anonymize_text
+
+    src = ("Validé par Anaïs de La Rivière.\nTéléphone : +33 (0)6 12 34 56 78.\n"
+           "Courriel : anais.service @ example.org.\nIBAN FRO5 0819 6727 3177 8486 4887 663.")
+    out = anonymize_text(src, require_model=False)
+    assert "<NOM>" in out and "Rivière" not in out
+    assert "<TELEPHONE>" in out and "12 34" not in out
+    assert "<EMAIL>" in out and "example.org" not in out
+    assert "<IBAN>" in out and "4887" not in out
+
+
 @pytest.mark.parametrize("terme", TERMES_CLINIQUES)
 def test_terme_clinique_preserve(terme):
     texte = f"Le bilan retrouve une {terme} évolutive sans complication."

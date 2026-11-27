@@ -46,12 +46,20 @@ def _download_model(argv: list[str]) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
+    if argv == ["--version"]:
+        from medanonymize import __version__
+
+        print(f"medanonymize {__version__}")
+        return 0
     if argv[:1] == ["serve"]:
         from medanonymize.server import run
 
-        for arg in argv[1:]:
-            if arg in ("--mode=rules", "rules"):
-                os.environ["MEDANONYMIZE_MODE"] = "rules"
+        parser = argparse.ArgumentParser(prog="medanonymize serve")
+        parser.add_argument("legacy_mode", nargs="?", choices=("rules",), help=argparse.SUPPRESS)
+        parser.add_argument("--mode", choices=("rules", "model"))
+        args = parser.parse_args(argv[1:])
+        if mode := args.mode or args.legacy_mode:
+            os.environ["MEDANONYMIZE_MODE"] = mode
         run()
         return 0
     if argv[:1] == ["download-model"]:

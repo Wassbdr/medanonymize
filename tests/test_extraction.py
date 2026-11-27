@@ -76,6 +76,14 @@ def test_corps_plus_court_que_markdown(pdf_factory):
     assert result.pages == 2
 
 
+def test_rpps_in_signature_preserved_for_full_pseudonymisation(pdf_factory):
+    from medanonymize import process_pdf_pipeline
+
+    pdf = pdf_factory(CR_PAGE_1 + "\nDr Pascal Exemple\nRPPS : 10123456789\n")
+    output = process_pdf_pipeline(pdf, body_only=False, require_model=False)
+    assert "<ID_PRO>" in output and "10123456789" not in output
+
+
 def test_pdf_scanne_leve_une_erreur(scanned_pdf):
     """
     Un PDF sans couche texte ne doit jamais produire un résultat vide.

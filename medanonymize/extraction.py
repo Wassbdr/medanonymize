@@ -161,6 +161,10 @@ RE_CONTENU_CLINIQUE = re.compile(
     r"\b(?:patient|traitement|examen|diagnostic|dose|posologie|bilan)\b",
     re.IGNORECASE,
 )
+RE_CHAMP_ADMIN = re.compile(
+    r"\b(?:IPP|NDA|NIR|RPPS|ADELI|FINESS|IBAN|courriel|t[ée]l[ée]phone)\s*:",
+    re.IGNORECASE,
+)
 
 
 RE_VOYELLE = re.compile(r"[aeiouyàâäéèêëîïôöùûüAEIOUYÀÂÄÉÈÊËÎÏÔÖÙÛÜ]")
@@ -187,7 +191,8 @@ def _est_bruit_ocr(ligne: str) -> bool:
     marqueur clinique.
     """
     jetons = ligne.split()
-    if not jetons or RE_CONTENU_CLINIQUE.search(ligne):
+    if (not jetons or RE_CONTENU_CLINIQUE.search(ligne) or RE_CHAMP_ADMIN.search(ligne)
+            or RE_ENTETE_ADMIN.match(ligne) or RE_TITRE_DOC.match(ligne)):
         return False
 
     def implausible(jeton: str) -> bool:
@@ -698,7 +703,7 @@ def _body_bounds(lines: list[str]) -> tuple[int, int]:
     for index, line in enumerate(lines[:40]):
         if RE_ENTETE_ADMIN.match(line) or RE_TITRE_DOC.match(line):
             start = index + 1
-        elif line.strip() and index > 0 and start == index:
+        elif line.strip() and start:
             # Ligne substantielle juste après l'en-tête : le corps commence ici.
             break
 

@@ -18,16 +18,15 @@ from __future__ import annotations
 
 import re
 
+from medanonymize.communes import find_communes
+from medanonymize.dates import MONTH_PATTERN, NUMERIC_DATE_PATTERN
 from medanonymize.spans import PhiSpan
 
 # --------------------------------------------------------------------------------------
 # Vocabulaires
 # --------------------------------------------------------------------------------------
 
-MONTHS = (
-    r"janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[ûu]t|septembre|"
-    r"octobre|novembre|d[ée]cembre"
-)
+MONTHS = MONTH_PATTERN
 
 CIVILITES = (
     r"M\.|MM\.|Mr\.?|Mme\.?|Mmes\.?|Mlle\.?|Melle\.?|Madame|Monsieur|Mademoiselle|"
@@ -107,13 +106,11 @@ def _clean(token: str) -> str:
 # Motifs
 # --------------------------------------------------------------------------------------
 
-RE_DATE_NUM = re.compile(
-    r"\b(?:\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}|\d{4}[/.\-]\d{1,2}[/.\-]\d{1,2})\b"
-)
+RE_DATE_NUM = re.compile(rf"\b{NUMERIC_DATE_PATTERN}\b")
 
 # Date littérale complète : « 15 mars 2024 », « 1er janvier 2023 ».
 RE_DATE_TXT = re.compile(
-    rf"\b\d{{1,2}}(?:er)?[ \t]+(?:{MONTHS})[ \t]+\d{{2,4}}\b", re.IGNORECASE
+    rf"\b\d{{1,2}}(?:er)?[ \t]+(?:{MONTHS})\.?[ \t]+\d{{2,4}}\b", re.IGNORECASE
 )
 
 # Date littérale PARTIELLE : « vu le 3 mai », « depuis mars 2024 ». Ces formes
@@ -125,16 +122,17 @@ RE_DATE_PARTIELLE = re.compile(
 )
 
 RE_DATE_NAISSANCE = re.compile(
-    r"\bn[ée]{1,2}\(?e?\)?[ \t]*(?:le)?[ \t]*:?[ \t]*"
-    r"(\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}"
-    rf"|\d{{1,2}}(?:er)?[ \t]+(?:{MONTHS})[ \t]+\d{{2,4}})",
+    r"\b(?:n[ée]{1,2}\(?e?\)?[ \t]*(?:le)?|date[ \t]+de[ \t]+naissance|ddn)"
+    rf"[ \t]*:?[ \t]*({NUMERIC_DATE_PATTERN}"
+    rf"|\d{{1,2}}(?:er)?[ \t]+(?:{MONTHS})\.?[ \t]+\d{{2,4}})",
     re.IGNORECASE,
 )
 
 # La garde de fin ne rejette que d'autres chiffres : refuser un `.` faisait échouer
 # la capture sur un numéro en fin de phrase, qui se voyait alors tronqué.
 RE_TEL = re.compile(
-    r"(?<![\d/\-])(?:\+33[ \t]?|0033[ \t]?|0)[1-9](?:[ \t.\-]?\d{2}){4}(?!\d)"
+    r"(?<![\d/\-])(?:(?:\+33|0033)[ \t]*(?:\(0\)[ \t]*)?|0)"
+    r"[1-9](?:[ \t.\-]?\d{2}){4}(?!\d)"
 )
 
 # Numéros étrangers : fréquents en zone frontalière et dans les CR de patients
@@ -145,6 +143,11 @@ RE_TEL_ETRANGER = re.compile(
 
 # IBAN : présent dans les CR contenant une prise en charge financière ou un devis.
 RE_IBAN = re.compile(r"\b[A-Z]{2}\d{2}(?:[ \t]?[A-Z0-9]{4}){2,7}(?:[ \t]?[A-Z0-9]{1,4})?\b")
+RE_IBAN_LABEL = re.compile(
+    r"\bIBAN[ \t]*:?[ \t]*(F[RP][0-9OISBL]{2,3}"
+    r"(?:[ \t]+[0-9A-Z]{4}){5}[ \t]+[0-9OISBL]{3})\b",
+    re.IGNORECASE,
+)
 
 # Mutuelle, CPAM, ALD : identifiants administratifs absents de la version précédente.
 RE_ID_ASSURANCE = re.compile(
@@ -162,6 +165,11 @@ RE_ID_ASSURANCE = re.compile(
 RE_PLAQUE = re.compile(r"\b[A-Z]{2}[ \-]?\d{3}[ \-]?[A-Z]{2}\b")
 
 RE_MAIL = re.compile(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b")
+RE_MAIL_LABEL = re.compile(
+    r"\b(?:courriel|e-?mail|messagerie)[ \t]*:[ \t]*"
+    r"([\w.%+\-]+[ \t]*@[ \t]*[\w\-]+(?:[ \t]*\.[ \t]*[\w\-]+)*[ \t]*\.[ \t]*[a-z]{2,})\b",
+    re.IGNORECASE,
+)
 
 RE_URL = re.compile(r"\bhttps?://[^\s<>\"]{4,120}", re.IGNORECASE)
 
@@ -181,7 +189,7 @@ RE_SECU_MOTCLE = re.compile(
 RE_IPP = re.compile(
     r"\b(?:IPP|I\.P\.P\.?|identifiant[ \t]+(?:permanent[ \t]+du[ \t]+)?patient|"
     r"num[ée]ro[ \t]+patient|n[°o][ \t]*patient)"
-    r"[ \t]*(?:n[°o])?[ \t]*:?[ \t]*([A-Z]?\d[\dA-Z\-]{2,19})\b",
+    r"[ \t]*(?:n[°o])?[ \t]*:?[ \t]*((?:[A-Z]{1,5}-?)?\d[\dA-Z\-]{2,19})\b",
     re.IGNORECASE,
 )
 
@@ -238,11 +246,12 @@ _TOKEN_NOM = (
 # Un prénom peut être saisi en minuscules (« docteur bernard Leroy ») : on tolère un
 # token minuscule à condition qu'un nom capitalisé suive, et on l'inclut dans l'empan.
 _PREFIXE_MINUSCULE = r"(?:[a-zà-ÿ][a-zà-ÿ\-']{1,20}[ \t]+)?"
+_SUITE_NOM = rf"(?:[ \t]+(?:(?i:de|du|des|la|le|van|von|del|da)[ \t]+){{0,2}}{_TOKEN_NOM}){{0,3}}"
 
 # Le libellé de civilité est insensible à la casse, le nom ne l'est pas.
 RE_NOM_CIVILITE = re.compile(
     rf"\b(?:(?i:{CIVILITES}))[ \t]*:?[ \t]+"
-    rf"({_PREFIXE_MINUSCULE}{_TOKEN_NOM}(?:[ \t]+{_TOKEN_NOM}){{0,3}})"
+    rf"({_PREFIXE_MINUSCULE}{_TOKEN_NOM}{_SUITE_NOM})"
 )
 
 # Nom introduit par un lien de parenté : « sa fille Marie », « son époux M. Durand ».
@@ -295,10 +304,11 @@ RE_NOM_MAJUSCULES = re.compile(
 RE_NOM_APRES_LABEL = re.compile(
     r"\b(?i:nom[ \t]+de[ \t]+naissance|nom[ \t]+d'usage|nom[ \t]+de[ \t]+jeune[ \t]+fille|"
     r"patiente|patient|pr[ée]nom|nom|b[ée]n[ée]ficiaire|assur[ée]e?|adress[ée]e?[ \t]+par|"
-    r"demandeur|prescripteur|op[ée]rateur|r[ée]dacteur|signataire|"
+    r"demandeur|prescripteur|op[ée]rateur|r[ée]dacteur|signataire|correspondant|destinataire|"
+    r"[àa][ \t]+l['’]attention[ \t]+de|sign[ée]e?[ \t]+par|valid[ée]e?[ \t]+par|"
     r"m[ée]decin[ \t]+(?:traitant|prescripteur|adresseur|r[ée]f[ée]rent))"
     r"[ \t]*:?[ \t]+"
-    rf"({_PREFIXE_MINUSCULE}{_TOKEN_NOM}(?:[ \t]+{_TOKEN_NOM}){{0,3}})"
+    rf"({_PREFIXE_MINUSCULE}{_TOKEN_NOM}{_SUITE_NOM})"
 )
 
 # Longueur maximale acceptée pour un empan issu des règles : garde-fou contre toute
@@ -311,7 +321,7 @@ def _digits(raw: str) -> str:
 
 
 def _trim_tokens(
-    text: str, start: int, end: int, stopset: set[str]
+    text: str, start: int, end: int, stopset: set[str], *, keep_leading: set[str] | None = None,
 ) -> tuple[int, int] | None:
     """
     Rogner aux extrémités les tokens qui ne peuvent pas appartenir à l'entité.
@@ -326,6 +336,9 @@ def _trim_tokens(
     while tokens and _clean(tokens[-1][0]) in stopset:
         tokens.pop()
     while tokens and _clean(tokens[0][0]) in stopset:
+        raw = tokens[0][0]
+        if len(tokens) > 1 and keep_leading and raw[0].isupper() and _clean(raw) in keep_leading:
+            break
         tokens.pop(0)
     if not tokens:
         return None
@@ -334,7 +347,7 @@ def _trim_tokens(
 
 def _trim_name(text: str, start: int, end: int) -> tuple[int, int] | None:
     """Rogner les tokens capitalisés qui ne sont pas des noms de personne."""
-    return _trim_tokens(text, start, end, NOT_A_NAME)
+    return _trim_tokens(text, start, end, NOT_A_NAME, keep_leading={"le", "la", "du", "des"})
 
 
 def _add(
@@ -366,6 +379,12 @@ def find_phi(text: str) -> list[PhiSpan]:
 
     for match in RE_DATE_NAISSANCE.finditer(text):
         _add(spans, match.start(1), match.end(1), "DATE_NAISSANCE")
+
+    for match in RE_MAIL_LABEL.finditer(text):
+        _add(spans, match.start(1), match.end(1), "MAIL")
+
+    for match in RE_IBAN_LABEL.finditer(text):
+        _add(spans, match.start(1), match.end(1), "IBAN")
 
     # NIR : valider par comptage de chiffres (13 sans clé, 15 avec).
     for match in RE_SECU_CANDIDAT.finditer(text):
@@ -413,6 +432,9 @@ def find_phi(text: str) -> list[PhiSpan]:
 
     for match in RE_ADRESSE.finditer(text):
         _add(spans, match.start(), match.end(), "ADRESSE")
+
+    for start, end in find_communes(text):
+        _add(spans, start, end, "VILLE")
 
     for regex in (RE_ETAB_LONG, RE_ETAB_ABBR):
         for match in regex.finditer(text):

@@ -16,12 +16,14 @@ import sys
 import tempfile
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import cast
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from medanonymize import __version__
+from medanonymize.dates import DateMode
 from medanonymize.errors import (
     CorruptedPdfError,
     EncryptedPdfError,
@@ -33,6 +35,7 @@ from medanonymize.pipeline import (
     DEFAULT_AGE_MODE,
     DEFAULT_DATE_MODE,
     PHI_TAGS,
+    AgeMode,
     build_nlp_pipeline,
     process_pdf_detailed,
 )
@@ -222,8 +225,8 @@ async def api_anonymize(
             require_model=state["mode"] == "model",
             body_only=True,
             anonymize=anonymize,
-            date_mode=date_mode,
-            age_mode=age_mode,
+            date_mode=cast(DateMode, date_mode),
+            age_mode=cast(AgeMode, age_mode),
             generalise_mode=generalise,
         )
     except EncryptedPdfError as exc:

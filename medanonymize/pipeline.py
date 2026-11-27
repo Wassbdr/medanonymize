@@ -20,6 +20,7 @@ import logging
 import os
 import re
 import sys
+from collections.abc import Collection
 from pathlib import Path
 from typing import Literal
 
@@ -194,6 +195,12 @@ def build_nlp_pipeline(*, require_model: bool = True):
 #: Longueur minimale d'un nom pour etre propage : en deca, le risque de collision
 #: avec un mot courant devient superieur au gain.
 MIN_LONGUEUR_PROPAGATION = 4
+RE_PARTICULE_NOM = re.compile(r"\b(?:L[ea]|D[ue]|Des)[ \t]+[A-ZÀ-Ÿ][\w'’\-]+\b")
+RE_EPONYME = re.compile(
+    r"\b(?:maladie|syndrome|signe|score|test|m[ée]thode|[ée]chelle|man[oœ]uvre)[ \t]+"
+    r"(?:de[ \t]+|d['’])$",
+    re.IGNORECASE,
+)
 
 
 def propager_noms(text: str, spans: list[PhiSpan]) -> list[PhiSpan]:
@@ -214,11 +221,11 @@ def propager_noms(text: str, spans: list[PhiSpan]) -> list[PhiSpan]:
     """
     # Chaque mot d'un nom composé est propagé séparément : « Hélène Fontaine »
     # masqué ne protégeait pas « Fontaine décrit une fatigue » quelques lignes plus bas.
+    sources = [text[s.start:s.end] for s in spans if s.label in ("NOM", "PRENOM")]
     noms = {
         mot
-        for span in spans
-        if span.label in ("NOM", "PRENOM")
-        for mot in text[span.start : span.end].split()
+        for source in sources
+        for mot in source.split()
     }
     candidats = {
         nom
@@ -227,27 +234,39 @@ def propager_noms(text: str, spans: list[PhiSpan]) -> list[PhiSpan]:
         and nom[:1].isupper()
         and nom.replace("-", "").replace("'", "").isalpha()
     }
+    candidats.update(m[0] for source in sources for m in RE_PARTICULE_NOM.finditer(source))
     if not candidats:
         return spans
 
     ajoutes = list(spans)
     for nom in candidats:
         for occurrence in re.finditer(rf"\b{re.escape(nom)}\b", text):
+            if RE_EPONYME.search(text[max(0, occurrence.start() - 32):occurrence.start()]):
+                continue
             ajoutes.append(
                 PhiSpan(occurrence.start(), occurrence.end(), "NOM", source="propagation")
             )
     return ajoutes
 
 
-def find_all_phi(text: str, nlp=None, *, propager: bool = True) -> list[PhiSpan]:
+def find_all_phi(
+    text: str, nlp=None, *, propager: bool = True, entity_types: Collection[str] | None = None,
+) -> list[PhiSpan]:
     """Réunir les empans du modèle et des règles."""
+    selected = None if entity_types is None else frozenset(entity_types)
+    if selected is not None and (unknown := selected - PHI_TAGS.keys()):
+        raise ValueError(f"Types inconnus : {', '.join(sorted(unknown))}. Consulter PHI_TAGS.")
     spans = find_phi(text)
     if nlp is not None:
         from medanonymize.phi_model import find_phi_model
 
         spans += find_phi_model(text, nlp)
+    if selected is not None:
+        spans = [span for span in spans if span.label in selected]
     if propager:
         spans = propager_noms(text, merge_spans(spans))
+    if selected is not None:
+        spans = [span for span in spans if span.label in selected]
     return merge_spans(spans)
 
 
@@ -262,6 +281,7 @@ def anonymize_text(
     generalise_mode: bool = False,
     birth_precision: str = "year",
     seed: str | None = None,
+    entity_types: Collection[str] | None = None,
 ) -> str:
     """
     Pseudonymiser un texte en remplaçant chaque entité identifiante par sa balise.
@@ -275,7 +295,7 @@ def anonymize_text(
 
     spans, replacements = _resolve_dates(
         text,
-        find_all_phi(text, nlp),
+        find_all_phi(text, nlp, entity_types=entity_types),
         date_mode=date_mode,
         birthdate_mode=birthdate_mode,
         seed=seed if seed is not None else text[:512],
@@ -315,6 +335,7 @@ def process_pdf_pipeline(
     age_mode: AgeMode = DEFAULT_AGE_MODE,
     generalise_mode: bool = False,
     birth_precision: str = "year",
+    entity_types: Collection[str] | None = None,
 ) -> str:
     """
     Extraction PDF -> pseudonymisation -> Markdown anonymisé.
@@ -333,7 +354,7 @@ def process_pdf_pipeline(
     # même résultat.
     spans, replacements = _resolve_dates(
         source,
-        find_all_phi(source, nlp),
+        find_all_phi(source, nlp, entity_types=entity_types),
         date_mode=date_mode,
         birthdate_mode=birthdate_mode,
         seed=Path(input_pdf).name,
@@ -369,6 +390,7 @@ def process_pdf_detailed(
     generalise_mode: bool = False,
     birth_precision: str = "year",
     anonymize: bool = True,
+    entity_types: Collection[str] | None = None,
 ) -> dict:
     """
     Variante retournant les sections anonymisées et les statistiques.
@@ -387,7 +409,7 @@ def process_pdf_detailed(
     def treat(text: str) -> str:
         spans, replacements = _resolve_dates(
             text,
-            find_all_phi(text, nlp),
+            find_all_phi(text, nlp, entity_types=entity_types),
             date_mode=date_mode,
             birthdate_mode=birthdate_mode,
             seed=seed,
@@ -414,7 +436,7 @@ def process_pdf_detailed(
                 "text": source[span.start : span.end],
                 "source": span.source,
             }
-            for span in find_all_phi(source, nlp)
+            for span in find_all_phi(source, nlp, entity_types=entity_types)
         ]
         return {
             "anonymized": source,
@@ -449,7 +471,9 @@ def process_pdf_detailed(
     # que l'outil doit eviter.
     ecartes = 0
     if body_only and result.markdown != source:
-        ecartes = max(0, len(find_all_phi(result.markdown, nlp)) - len(find_all_phi(source, nlp)))
+        full = find_all_phi(result.markdown, nlp, entity_types=entity_types)
+        body = find_all_phi(source, nlp, entity_types=entity_types)
+        ecartes = max(0, len(full) - len(body))
 
     return {
         "anonymized": anonymized,
@@ -486,9 +510,11 @@ def _build_parser() -> argparse.ArgumentParser:
             "eds-pseudo avec votre accès HuggingFace)."
         ),
     )
-    parser.add_argument("pdf", nargs="?", help="Chemin du fichier PDF d'entrée")
+    parser.add_argument("pdf", nargs="?", help="Fichier PDF ou dossier de PDF (non récursif)")
     parser.add_argument("--pdf", dest="pdf_option", help=argparse.SUPPRESS)
-    parser.add_argument("-o", "--output", help="Fichier texte pseudonymisé de sortie")
+    parser.add_argument("-o", "--output", help="Fichier texte ou dossier de sortie")
+    parser.add_argument("--entities", metavar="TYPES", help="Types séparés par des virgules : "
+                        + ", ".join(sorted(PHI_TAGS)))
     parser.add_argument(
         "--mode",
         choices=("model", "rules"),
@@ -558,28 +584,15 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = _build_parser()
-    args = parser.parse_args(argv)
-    args.pdf = args.pdf or args.pdf_option
-    if not args.pdf:
-        parser.error("indiquez le PDF à traiter : medanonymize compte_rendu.pdf -o sortie.txt")
-    if args.no_model:
-        args.mode = "rules"
-    logging.basicConfig(
-        level=logging.WARNING if args.quiet else logging.INFO,
-        format="%(asctime)s - %(levelname)s - %(message)s",
-    )
-
-    if args.mode == "rules":
-        logger.warning(
-            "Mode règles seules : les noms en texte libre sans civilité peuvent passer. "
-            "Relecture humaine obligatoire."
-        )
-
+def _process_cli_file(
+    source: Path, output: Path | None, args: argparse.Namespace, nlp=None,
+) -> int:
     try:
+        if output is not None and output.resolve() == source.resolve():
+            raise ValueError("Choisissez une sortie distincte du fichier PDF source.")
         detailed = process_pdf_detailed(
-            args.pdf,
+            source,
+            nlp=nlp,
             body_only=not args.full,
             require_model=args.mode == "model",
             date_mode=args.date_mode,
@@ -587,7 +600,11 @@ def main(argv: list[str] | None = None) -> int:
             age_mode=args.age_mode,
             generalise_mode=args.generalise,
             birth_precision=args.birth_precision,
+            entity_types=args.entities,
         )
+        if output is not None:
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text(detailed["anonymized"], encoding="utf-8")
     except FileNotFoundError as exc:
         logger.error(exc)
         return 2
@@ -600,12 +617,12 @@ def main(argv: list[str] | None = None) -> int:
     except MedAnonymizeError as exc:
         logger.critical("Échec de l'exécution du pipeline : %s", exc)
         return 3
+    except (OSError, ValueError) as exc:
+        logger.error("%s. Vérifiez les chemins et les droits d'accès.", exc)
+        return 2
 
-    if args.output:
-        output_path = Path(args.output)
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        output_path.write_text(detailed["anonymized"], encoding="utf-8")
-        logger.info("Fichier anonymisé sauvegardé dans : %s", output_path.resolve())
+    if output is not None:
+        logger.info("Fichier anonymisé sauvegardé dans : %s", output.resolve())
     elif args.sections:
         print(json.dumps(detailed["sections"], ensure_ascii=False, indent=2))
     else:
@@ -625,6 +642,52 @@ def main(argv: list[str] | None = None) -> int:
             ", ".join(detailed["metadata_phi"]),
         )
     return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = _build_parser()
+    args = parser.parse_args(argv)
+    args.pdf = args.pdf or args.pdf_option
+    if not args.pdf:
+        parser.error("indiquez le PDF à traiter : medanonymize compte_rendu.pdf -o sortie.txt")
+    if args.no_model:
+        args.mode = "rules"
+    if args.entities is not None:
+        args.entities = {name.strip().upper() for name in args.entities.split(",")}
+        if unknown := args.entities - PHI_TAGS.keys():
+            parser.error(f"types inconnus : {', '.join(sorted(unknown))}. Voir --help.")
+    logging.basicConfig(
+        level=logging.WARNING if args.quiet else logging.INFO,
+        format="%(asctime)s - %(levelname)s - %(message)s",
+    )
+    if args.mode == "rules":
+        logger.warning("Mode règles seules : relisez chaque sortie avant de la partager.")
+
+    source = Path(args.pdf)
+    output = Path(args.output) if args.output else None
+    if not source.is_dir():
+        return _process_cli_file(source, output, args)
+    if output is None or (output.exists() and not output.is_dir()):
+        parser.error("pour un dossier de PDF, indiquez un dossier de sortie avec -o")
+    try:
+        inputs = sorted(p for p in source.iterdir() if p.is_file() and p.suffix.lower() == ".pdf")
+        if not inputs:
+            parser.error("aucun fichier PDF trouvé dans le dossier d'entrée")
+        outputs = [output / f"{p.stem}.txt" for p in inputs]
+        if len({p.name.casefold() for p in outputs}) != len(outputs):
+            parser.error("renommez les PDF qui produiraient le même fichier de sortie")
+        nlp = build_nlp_pipeline() if args.mode == "model" else None
+    except ModelUnavailableError as exc:
+        logger.error(exc)
+        return 4
+    except OSError as exc:
+        logger.error("Impossible de lire le dossier : %s", exc)
+        return 2
+
+    status = 0
+    for pdf, destination in zip(inputs, outputs, strict=True):
+        status = _process_cli_file(pdf, destination, args, nlp) or status
+    return status
 
 
 if __name__ == "__main__":
