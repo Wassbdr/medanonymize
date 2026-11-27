@@ -25,7 +25,7 @@ from medanonymize.errors import (
     ExtractionError,
     ScannedPdfError,
 )
-from medanonymize.ocr import OCR_LANG, ocr_page
+from medanonymize.ocr import OCR_LANG, ocr_page, ocr_scan_page, prefers_legacy_ocr
 from medanonymize.qualite import detecter_suspicions
 
 logger = logging.getLogger(__name__)
@@ -39,6 +39,7 @@ MIN_CHARS_PER_PAGE = 80
 REPEAT_THRESHOLD = 2
 
 MAX_PAGES = 300
+ILLEGIBLE = "<ILLISIBLE>"
 
 SECTION_TITLES = {
     "MOTIF": r"motifs?\s+(?:de\s+)?(?:consultation|hospitalisation|admission|recours)|motif",
@@ -307,7 +308,7 @@ RE_FIN_DE_PHRASE = re.compile(r"[.!?:;)\]»]\s*$|^\s*$")
 RE_DEBUT_PARAGRAPHE = re.compile(r"^\s*(?:[-–—•*]|\d+[.)]|#{1,6}\s)")
 
 
-def rejoindre_lignes(texte: str) -> str:
+def rejoindre_lignes(texte: str, *, preserve_scan_structure: bool = False) -> str:
     """
     Recoller les lignes coupees au milieu d'une phrase.
 
@@ -326,6 +327,9 @@ def rejoindre_lignes(texte: str) -> str:
             and courante.strip()
             and not RE_FIN_DE_PHRASE.search(sortie[-1])
             and not RE_DEBUT_PARAGRAPHE.match(courante)
+            and (not preserve_scan_structure or not (
+                sortie[-1].startswith(("|", ILLEGIBLE)) or courante.startswith(("|", ILLEGIBLE))
+            ))
         ):
             sortie[-1] = f"{sortie[-1]} {courante.lstrip()}"
         else:
@@ -371,6 +375,7 @@ class ExtractionResult:
     annotations: int = 0
     #: Passages probablement mal reconnus, a verifier par le relecteur.
     suspicions: list = field(default_factory=list)
+    illegible_lines: int = 0
 
     @property
     def text(self) -> str:
@@ -494,7 +499,7 @@ def _open_document(pdf_path: Path):
     return doc
 
 
-def _page_texts(doc, pdf_name: str) -> tuple[list[str], bool]:
+def _page_texts(doc, pdf_name: str) -> tuple[list[str], bool, set[int]]:
     """
     Extraire le Markdown page par page, avec bascule OCR si la couche texte manque.
 
@@ -506,7 +511,12 @@ def _page_texts(doc, pdf_name: str) -> tuple[list[str], bool]:
     # Mesurer la couche texte AVANT la conversion : `to_markdown` océrise lui-même les
     # pages qui n'en ont pas et **écrit le résultat dans le document en mémoire**. Pris
     # après, ce relevé verrait le texte reconnu et conclurait à tort qu'il était natif.
-    native_chars = sum(len(page.get_text().strip()) for page in doc)
+    lengths = [len(page.get_text().strip()) for page in doc]
+    scan_pages = {index for index, length in enumerate(lengths) if length == 0}
+    native_pages = [index for index in range(len(lengths)) if index not in scan_pages]
+    legacy_scans = {index for index in scan_pages if prefers_legacy_ocr(doc[index])}
+    markdown_pages = sorted(set(native_pages) | legacy_scans)
+    native_chars = sum(lengths)
 
     try:
         chunks = pymupdf4llm.to_markdown(
@@ -521,28 +531,38 @@ def _page_texts(doc, pdf_name: str) -> tuple[list[str], bool]:
             # « hôpital » devient « hépital », « à 52 % » devient « 452 % ».
             # Forcer le français fait gagner plus de six points de fidélité.
             ocr_language=OCR_LANG,
-        )
+            **({"pages": markdown_pages} if scan_pages else {}),
+        ) if markdown_pages else []
     except Exception as exc:
         raise ExtractionError(f"Échec de la conversion Markdown de « {pdf_name} » : {exc}") from exc
 
-    texts = [
+    markdown_texts = [
         RE_HTML_RESIDUEL.sub(" ", RE_TEXTE_IMAGE.sub(" ", chunk.get("text") or ""))
         for chunk in chunks
     ]
-    useful = sum(len(t.strip()) for t in texts)
+    texts = [""] * len(lengths)
+    for index, value in zip(markdown_pages, markdown_texts, strict=True):
+        texts[index] = value
+    for index in sorted(scan_pages - legacy_scans):
+        texts[index] = ocr_scan_page(doc[index])
+    for index in legacy_scans:
+        texts[index] = (_restore_line_breaks(texts[index]) if texts[index].strip()
+                        else ocr_scan_page(doc[index]))
+    useful = sum(len(texts[index].strip()) for index in native_pages)
 
     # `pymupdf4llm` océrise lui-même les pages sans couche texte quand Tesseract est
     # disponible. Sans ce constat, `ocr_used` resterait faux sur un document
     # entièrement scanné, et l'utilisateur ne saurait pas que le texte provient d'une
     # reconnaissance de caractères — donc qu'il peut comporter des erreurs de lecture.
-    ocr_used = native_chars < MIN_CHARS_PER_PAGE and useful > native_chars
+    ocr_used = any(texts[index].strip() for index in scan_pages)
+    ocr_used = ocr_used or (native_chars < MIN_CHARS_PER_PAGE and useful > native_chars)
 
-    if useful < MIN_CHARS_PER_PAGE * max(1, len(texts)):
+    if native_pages and useful < MIN_CHARS_PER_PAGE * len(native_pages):
         logger.info("Couche texte insuffisante (%d caractères) : bascule OCR", useful)
         ocr_texts: list[str] = []
         for index, page in enumerate(doc):
             existing = texts[index] if index < len(texts) else ""
-            if len(existing.strip()) >= MIN_CHARS_PER_PAGE:
+            if index in scan_pages or len(existing.strip()) >= MIN_CHARS_PER_PAGE:
                 ocr_texts.append(existing)
                 continue
             recovered = ocr_page(page)
@@ -553,7 +573,7 @@ def _page_texts(doc, pdf_name: str) -> tuple[list[str], bool]:
     # Sur la page portant la formule d'appel, une relecture geometrique retire la
     # colonne d'en-tete que la conversion fusionne avec le debut du courrier.
     for index, page in enumerate(doc):
-        if index >= len(texts) or not RE_FORMULE_APPEL.search(texts[index]):
+        if index in scan_pages or index >= len(texts) or not RE_FORMULE_APPEL.search(texts[index]):
             continue
         propre = _texte_hors_colonne_entete(page)
         if propre and len(propre) < len(texts[index]):
@@ -571,7 +591,7 @@ def _page_texts(doc, pdf_name: str) -> tuple[list[str], bool]:
             "« 0 PHI détecté » sur un document qui en contient."
         )
 
-    return texts, ocr_used
+    return texts, ocr_used, scan_pages
 
 
 def _repeated_lines(pages: list[str]) -> set[str]:
@@ -696,6 +716,28 @@ def _strip_noise(pages: list[str]) -> tuple[str, list[str]]:
     return re.sub(r"\n{3,}", "\n\n", merged).strip(), removed
 
 
+def _clean_scan_pages(pages: list[str], scan_pages: set[int]) -> tuple[str, list[str], int]:
+    kept = []
+    removed = []
+    illegible = 0
+    for index, page in enumerate(pages):
+        if index not in scan_pages:
+            native, native_removed = _strip_noise([page])
+            kept.append(rejoindre_lignes(native))
+            removed.extend(native_removed)
+            continue
+        lines = []
+        for line in rejoindre_lignes(page, preserve_scan_structure=True).splitlines():
+            if not line.startswith("|") and _est_bruit_ocr(line):
+                removed.append(line.strip())
+                lines.append(ILLEGIBLE)
+                illegible += 1
+            else:
+                lines.append(line)
+        kept.append("\n".join(lines).strip())
+    return "\n\n".join(page for page in kept if page), removed, illegible
+
+
 def _body_bounds(lines: list[str]) -> tuple[int, int]:
     """
     Délimiter le contenu clinique : après le bloc administratif, avant la signature.
@@ -778,7 +820,7 @@ def extract(pdf_path: str | Path) -> ExtractionResult:
     logger.info("Extraction du contenu PDF : %s", document_id)
     doc = _open_document(path)
     try:
-        pages, ocr_used = _page_texts(doc, path.name)
+        pages, ocr_used, scan_pages = _page_texts(doc, path.name)
         page_count = doc.page_count
         metadata = _read_metadata(doc)
         annot_text, annot_count = _read_annotations(doc)
@@ -788,7 +830,11 @@ def extract(pdf_path: str | Path) -> ExtractionResult:
     if ocr_used:
         pages = [normaliser_unites(p) for p in pages]
 
-    cleaned, removed = _strip_noise(pages)
+    illegible_lines = 0
+    if scan_pages:
+        cleaned, removed, illegible_lines = _clean_scan_pages(pages, scan_pages)
+    else:
+        cleaned, removed = _strip_noise(pages)
     lines = cleaned.splitlines()
     start, end = _body_bounds(lines)
     body = re.sub(r"\n{3,}", "\n\n", "\n".join(lines[start:end]).strip())
@@ -804,8 +850,8 @@ def extract(pdf_path: str | Path) -> ExtractionResult:
     body = RE_CLOTURE_ORPHELINE.sub("", body).strip()
     # Uniformiser la mise en forme : des paragraphes, jamais de coupure en milieu de
     # phrase, quelle que soit la page d'origine.
-    body = rejoindre_lignes(body)
-    cleaned = rejoindre_lignes(cleaned)
+    body = rejoindre_lignes(body, preserve_scan_structure=bool(scan_pages))
+    cleaned = rejoindre_lignes(cleaned, preserve_scan_structure=bool(scan_pages))
 
     if not body.strip():
         body = cleaned
@@ -834,6 +880,7 @@ def extract(pdf_path: str | Path) -> ExtractionResult:
         metadata=metadata,
         metadata_phi=metadata_phi,
         annotations=annot_count,
+        illegible_lines=illegible_lines,
         # Ne signaler que sur un document ocerise : sur un PDF natif le texte est exact.
         suspicions=detecter_suspicions(body) if ocr_used else [],
     )

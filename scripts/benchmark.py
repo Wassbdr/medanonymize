@@ -100,9 +100,9 @@ def evaluate_document(report, pdf: Path, nlp, mode: str) -> dict:
     t0 = time.perf_counter()
     result = extract(pdf)
     body = result.body
-    spans = find_all_phi(body, nlp)
+    spans = find_all_phi(body, nlp, ocr=result.ocr_used)
     output = anonymize_text(body, nlp, require_model=mode == "model", date_mode="tag",
-                            seed=pdf.name)
+                            seed=pdf.name, ocr=result.ocr_used)
     elapsed = time.perf_counter() - t0
 
     # Les annotations sont dans l'ordre du texte : un curseur unique évite d'ancrer

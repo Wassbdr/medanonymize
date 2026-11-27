@@ -338,12 +338,18 @@ def main(argv: list[str] | None = None) -> int:
         detectors: dict[str, Detector] = {
             TOOLS[0]: lambda text: [(s.start, s.end) for s in find_all_phi(text)],
         }
+        ocr_detectors: dict[str, Detector] = {
+            TOOLS[0]: lambda text: [(s.start, s.end) for s in find_all_phi(text, ocr=True)],
+        }
         if args.with_ner:
             from medanonymize.phi_ner import load_ner
 
             local_ner = load_ner()
             detectors["MedAnonymize rules+NER"] = (
                 lambda text: [(s.start, s.end) for s in find_all_phi(text, local_ner)]
+            )
+            ocr_detectors["MedAnonymize rules+NER"] = (
+                lambda text: [(s.start, s.end) for s in find_all_phi(text, local_ner, ocr=True)]
             )
         if not args.rules_only:
             detectors.update({TOOLS[1]: presidio(), TOOLS[2]: spacy_ner(), TOOLS[3]: philter(work)})
@@ -372,7 +378,8 @@ def main(argv: list[str] | None = None) -> int:
                         gold, terms = align(report, text)
                         for name, detect in detectors.items():
                             start = time.perf_counter()
-                            mask = detect(text)
+                            detector = ocr_detectors.get(name, detect) if extracted.ocr_used else detect
+                            mask = detector(text)
                             r = group[name]
                             r["detect_seconds"] += time.perf_counter() - start
                             r["extract_seconds"] += extract_seconds

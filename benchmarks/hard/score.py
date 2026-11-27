@@ -9,14 +9,14 @@ import platform
 import tempfile
 import time
 from collections import Counter, defaultdict
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from importlib.metadata import version
 from pathlib import Path
 
-from medanonymize.extraction import extract
+from medanonymize.extraction import ExtractionResult, extract
 from medanonymize.ocr import ocr_language_available, ocr_version
 from medanonymize.pipeline import find_all_phi
-from scripts.comparison import Detector, align, measure, new_result, pct
+from scripts.comparison import Detector, align, measure, new_result, normalized, pct
 
 from .generator import generate
 from .render import font_path, render_pdf, scan
@@ -33,8 +33,8 @@ NER_VARIANTS = (("letter", None), ("twocol", None), ("paged", None),
                 ("letter", "office"), ("letter", "noisy"))
 
 
-def _rules(text: str) -> list[tuple[int, int]]:
-    return [(span.start, span.end) for span in find_all_phi(text)]
+def _rules(text: str, *, ocr: bool = False) -> list[tuple[int, int]]:
+    return [(span.start, span.end) for span in find_all_phi(text, ocr=ocr)]
 
 
 DETECTORS: dict[str, Detector] = {"MedAnonymize rules": _rules}
@@ -44,12 +44,15 @@ def _new_group() -> dict:
     return {
         **new_result(), "fully_redacted": 0, "by_category": defaultdict(Counter),
         "by_zone": defaultdict(Counter), "by_keep_category": defaultdict(Counter),
+        "pages": 0, "illegible_lines": 0,
+        "unmasked_within_two_edits": 0, "unmasked_with_one_or_two_edits": 0,
     }
 
 
 def score_document(result: dict, text: str, gold: list, terms: list,
-                   mask: list[tuple[int, int]], report_id: str) -> None:
+                   mask: list[tuple[int, int]], report_id: str, *, ocr: bool = False) -> None:
     caught_before = result["caught"].total()
+    missed_before = len(result["misses"])
 
     def identifier(item: dict, outcome: str) -> None:
         result["by_category"][item["cat"]][outcome] += 1
@@ -59,8 +62,28 @@ def score_document(result: dict, text: str, gold: list, terms: list,
         result["by_keep_category"][item["cat"]][outcome] += 1
 
     measure(result, text, gold, terms, mask, report_id, on_identifier=identifier, on_keep=keep)
+    if ocr:
+        for _, _, value, read in result["misses"][missed_before:]:
+            if read is None:
+                continue
+            left, _ = normalized(value)
+            right, _ = normalized(read)
+            if abs(len(left) - len(right)) > 2:
+                continue
+            distance = _edit_distance(left, right)
+            result["unmasked_within_two_edits"] += distance <= 2
+            result["unmasked_with_one_or_two_edits"] += 0 < distance <= 2
     result["fully_redacted"] += bool(gold) and result["caught"].total() - caught_before == len(gold)
     result["docs"] += 1
+
+
+def _edit_distance(left: str, right: str) -> int:
+    row = list(range(len(right) + 1))
+    for i, a in enumerate(left, 1):
+        prev, row = row, [i]
+        for j, b in enumerate(right, 1):
+            row.append(min(row[-1] + 1, prev[j] + 1, prev[j - 1] + (a != b)))
+    return row[-1]
 
 
 def _setup() -> dict:
@@ -88,7 +111,9 @@ def _cpu_seconds() -> float:
 def evaluate(splits: Mapping[str, int], detectors: Mapping[str, Detector], *,
              quick: bool = False,
              variants: tuple[tuple[str, str | None], ...] = VARIANTS,
-             cpu_timing: bool = False) -> dict:
+             cpu_timing: bool = False,
+             ocr_detectors: Mapping[str, Detector] | None = None,
+             extractor: Callable[[Path], ExtractionResult] = extract) -> dict:
     """Extract once per variant, then apply each registered detector to identical text."""
     if not detectors:
         raise ValueError("register at least one detector")
@@ -110,7 +135,7 @@ def evaluate(splits: Mapping[str, int], detectors: Mapping[str, Detector], *,
                         pdf = scan(pdf, work / "scan.pdf", profile, seed + i)
                     start = time.perf_counter()
                     extract_cpu_start = _cpu_seconds() if cpu_timing else 0.0
-                    extraction = extract(pdf)
+                    extraction = extractor(pdf)
                     extract_time = time.perf_counter() - start
                     extract_cpu = _cpu_seconds() - extract_cpu_start if cpu_timing else 0.0
                     if profile and not extraction.ocr_used:
@@ -120,14 +145,17 @@ def evaluate(splits: Mapping[str, int], detectors: Mapping[str, Detector], *,
                     for name, detect in detectors.items():
                         start = time.perf_counter()
                         detect_cpu_start = _cpu_seconds() if cpu_timing else 0.0
-                        mask = detect(text)
+                        detector = (ocr_detectors or {}).get(name, detect) if extraction.ocr_used else detect
+                        mask = detector(text)
                         result = group[name]
                         result["detect_seconds"] += time.perf_counter() - start
                         result["extract_seconds"] += extract_time
+                        result["pages"] += extraction.pages
+                        result["illegible_lines"] += extraction.illegible_lines
                         if cpu_timing:
                             result["cpu_seconds"] = (result.get("cpu_seconds", 0.0) + extract_cpu
                                                      + _cpu_seconds() - detect_cpu_start)
-                        score_document(result, text, gold, terms, mask, report.doc_id)
+                        score_document(result, text, gold, terms, mask, report.doc_id, ocr=bool(profile))
                 for result in group.values():
                     del result["misses"]
                 print(f"{split} / {variant}: {len(reports)} documents", flush=True)
@@ -184,9 +212,9 @@ def markdown(results: dict) -> str:
         lines += [
             f"## {title} (seed {data['seed']})", "",
             "| Variant | System | Recall | Unaligned | Recall on aligned | Char precision | "
-            "Keep touched | Non-trap keep touched | Fully redacted | s/doc |"
+            "Keep touched | Non-trap keep touched | Fully redacted | Illegible lines | s/page | s/doc |"
             + (" CPU s/doc |" if cpu_timing else ""),
-            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | ---: |"
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | ---: | ---: | ---: |"
             + (" ---: |" if cpu_timing else ""),
         ]
         for variant, systems in variants.items():
@@ -196,13 +224,16 @@ def markdown(results: dict) -> str:
                 unaligned = sum(r["missing"].values())
                 touched, keep_total = r["over_masked"], r["keep_total"]
                 trap_touched, traps = _table(r["by_keep_category"], "rule_trap")
-                secs = (r["extract_seconds"] + r["detect_seconds"]) / r["docs"]
+                total_seconds = r["extract_seconds"] + r["detect_seconds"]
+                secs = total_seconds / r["docs"]
+                page_seconds = total_seconds / (r.get("pages") or r["docs"])
                 lines.append(
                     f"| {variant} | {system} | {caught}/{total} ({pct(caught, total)}) | "
                     f"{unaligned} | {pct(caught, total - unaligned)} | "
                     f"{pct(r['true_chars'], r['predicted_chars'])} | {touched}/{keep_total} | "
                     f"{touched - trap_touched}/{keep_total - traps} | "
-                    f"{r['fully_redacted']}/{r['docs']} | {secs:.3f} |"
+                    f"{r['fully_redacted']}/{r['docs']} | {r.get('illegible_lines', 0)} | "
+                    f"{page_seconds:.3f} | {secs:.3f} |"
                     + (f" {r['cpu_seconds'] / r['docs']:.3f} |" if cpu_timing else "")
                 )
         for heading, key, outcome, label in (
@@ -227,6 +258,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("install Tesseract with French language data, or use --quick")
     splits = SPLITS if args.split == "all" else {args.split: SPLITS[args.split]}
     detectors = DETECTORS.copy()
+    ocr_detectors: dict[str, Detector] = {"MedAnonymize rules": lambda text: _rules(text, ocr=True)}
     if args.with_ner:
         from medanonymize.phi_ner import RAW_DEFAULT_THRESHOLD, GlinerNER, load_ner
 
@@ -235,10 +267,13 @@ def main(argv: list[str] | None = None) -> int:
         detectors["MedAnonymize rules+NER"] = (
             lambda text: [(s.start, s.end) for s in find_all_phi(text, model)]
         )
+        ocr_detectors["MedAnonymize rules+NER"] = (
+            lambda text: [(s.start, s.end) for s in find_all_phi(text, model, ocr=True)]
+        )
         detectors["GLiNER alone"] = lambda text: [(s.start, s.end) for s in raw(text)]
     results = evaluate(splits, detectors, quick=args.quick,
                        variants=NER_VARIANTS if args.with_ner else VARIANTS,
-                       cpu_timing=args.with_ner)
+                       cpu_timing=args.with_ner, ocr_detectors=ocr_detectors)
     if args.with_ner:
         results["setup"]["versions"].update({name: version(name) for name in ("gliner", "torch")})
     output = args.out

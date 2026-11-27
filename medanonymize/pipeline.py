@@ -41,7 +41,7 @@ from medanonymize.errors import ExtractionError, MedAnonymizeError, ModelUnavail
 from medanonymize.extraction import ExtractionResult, extract
 from medanonymize.generalisation import generalise, generalise_age
 from medanonymize.phi_ner import GlinerNER, guarded_ner_spans, load_ner, union_with_rules
-from medanonymize.phi_rules import NOT_A_NAME, date_shift_identity, find_phi
+from medanonymize.phi_rules import NOT_A_NAME, date_shift_identity, find_ocr_phi, find_phi
 from medanonymize.spans import PhiSpan, merge_spans
 
 logger = logging.getLogger(__name__)
@@ -318,12 +318,15 @@ def propager_noms(text: str, spans: list[PhiSpan]) -> list[PhiSpan]:
 
 def find_all_phi(
     text: str, nlp=None, *, propager: bool = True, entity_types: Collection[str] | None = None,
+    ocr: bool = False,
 ) -> list[PhiSpan]:
     """Réunir les empans du modèle et des règles."""
     selected = None if entity_types is None else frozenset(entity_types)
     if selected is not None and (unknown := selected - PHI_TAGS.keys()):
         raise ValueError(f"Types inconnus : {', '.join(sorted(unknown))}. Consulter PHI_TAGS.")
     rules = find_phi(text)
+    if ocr:
+        rules.extend(find_ocr_phi(text))
     spans = rules.copy()
     ner = nlp if isinstance(nlp, GlinerNER) else None
     if nlp is not None and ner is None:
@@ -356,6 +359,7 @@ def anonymize_text(
     birth_precision: str = "year",
     seed: str | None = None,
     entity_types: Collection[str] | None = None,
+    ocr: bool = False,
 ) -> str:
     """
     Pseudonymiser un texte en remplaçant chaque entité identifiante par sa balise.
@@ -370,7 +374,7 @@ def anonymize_text(
 
     spans, replacements = _resolve_dates(
         text,
-        find_all_phi(text, nlp, entity_types=entity_types),
+        find_all_phi(text, nlp, entity_types=entity_types, ocr=ocr),
         date_mode=date_mode,
         birthdate_mode=birthdate_mode,
         identity_text=text,
@@ -428,7 +432,7 @@ def process_pdf_pipeline(
 
     spans, replacements = _resolve_dates(
         source,
-        find_all_phi(source, nlp, entity_types=entity_types),
+        find_all_phi(source, nlp, entity_types=entity_types, ocr=result.ocr_used),
         date_mode=date_mode,
         birthdate_mode=birthdate_mode,
         identity_text=result.markdown,
@@ -482,7 +486,7 @@ def process_pdf_detailed(
     def treat(text: str) -> str:
         spans, replacements = _resolve_dates(
             text,
-            find_all_phi(text, nlp, entity_types=entity_types),
+            find_all_phi(text, nlp, entity_types=entity_types, ocr=result.ocr_used),
             date_mode=date_mode,
             birthdate_mode=birthdate_mode,
             identity_text=result.markdown,
@@ -510,7 +514,7 @@ def process_pdf_detailed(
                 "text": source[span.start : span.end],
                 "source": span.source,
             }
-            for span in find_all_phi(source, nlp, entity_types=entity_types)
+            for span in find_all_phi(source, nlp, entity_types=entity_types, ocr=result.ocr_used)
         ]
         return {
             "anonymized": source,
@@ -546,8 +550,8 @@ def process_pdf_detailed(
     # que l'outil doit eviter.
     ecartes = 0
     if body_only and result.markdown != source:
-        full = find_all_phi(result.markdown, nlp, entity_types=entity_types)
-        body = find_all_phi(source, nlp, entity_types=entity_types)
+        full = find_all_phi(result.markdown, nlp, entity_types=entity_types, ocr=result.ocr_used)
+        body = find_all_phi(source, nlp, entity_types=entity_types, ocr=result.ocr_used)
         ecartes = max(0, len(full) - len(body))
 
     return {

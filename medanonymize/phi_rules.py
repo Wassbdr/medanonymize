@@ -181,6 +181,13 @@ RE_MAIL = re.compile(
     r"(?<![\w.%+\-\u0300-\u036f])[\w.%+\-\u0300-\u036f]+"
     r"(?:@|\[(?i:at)\])[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b"
 )
+_OCR_MAIL_ATOM = r"[\w%+\-\u0300-\u036f]+"
+RE_OCR_MAIL = re.compile(
+    rf"(?<![\w.%+\-\u0300-\u036f]){_OCR_MAIL_ATOM}(?:[ \t]*\.[ \t]*{_OCR_MAIL_ATOM})*"
+    r"[ \t]*@[ \t]*(?P<domain>[A-Za-z0-9-]+(?:[ \t]*\.[ \t]*[A-Za-z0-9-]+)*"
+    r"[ \t]*\.[ \t]*[A-Za-z]{2,})(?![\w-])"
+)
+RE_OCR_MAIL_SENTENCE = re.compile(r"(?<=[A-Za-z])\.[ \t]+")
 RE_MAIL_LABEL = re.compile(
     r"\b(?:courriel|e-?mail|messagerie)[ \t]*:[ \t]*"
     r"([\w.%+\-]+[ \t]*@[ \t]*[\w\-]+(?:[ \t]*\.[ \t]*[\w\-]+)*[ \t]*\.[ \t]*[a-z]{2,})\b",
@@ -584,6 +591,76 @@ def _find_extra_names(text: str) -> list[PhiSpan]:
     for match in RE_PATIENT_MENTION.finditer(text):
         if trimmed := _contextual_name(text, *match.span("name")):
             _add(spans, match.start(1), trimmed[1], "NOM", max_len=60)
+    return spans
+
+
+_OCR_DIGIT = r"[0-9OoIlSB]"
+RE_OCR_NUMBER = re.compile(
+    rf"(?<![\w.,/])\+?{_OCR_DIGIT}+(?:[ ./-]{{1,2}}{_OCR_DIGIT}+){{0,8}}"
+    rf"(?!\w|[.,/]{_OCR_DIGIT})"
+)
+RE_OCR_DECIMAL = re.compile(rf"{_OCR_DIGIT}+[.,]{_OCR_DIGIT}+")
+RE_OCR_DATE_SEPARATORS = re.compile(r"(\d{2})7(\d{2})7((?:19|20)\d{2})")
+RE_OCR_LAB = re.compile(
+    r"\b(?:h[ée]moglobine|h[ée]matocrite|plaquettes|glyc[ée]mie|cr[ée]atinine|"
+    r"leucocytes|ALAT|ASAT|CRP)\b|\b(?:Na|K)\+", re.IGNORECASE,
+)
+OCR_DIGIT_SUBSTITUTIONS = str.maketrans("OoIlSB", "001158")
+OCR_ID_LABELS = frozenset({"IPP", "NDA", "SECU", "ID_PRO"})
+OCR_NUMERIC_LABELS = OCR_ID_LABELS | {"DATE", "DATE_NAISSANCE", "TEL"}
+
+
+def find_ocr_phi(text: str) -> list[PhiSpan]:
+    spans: list[PhiSpan] = []
+    for match in RE_OCR_MAIL.finditer(text):
+        end = match.end()
+        for period in RE_OCR_MAIL_SENTENCE.finditer(match["domain"]):
+            candidate = match.start("domain") + period.start()
+            if RE_MAIL.fullmatch(re.sub(r"[ \t]+", "", text[match.start():candidate])):
+                end = candidate
+                break
+        if re.search(r"[ \t]", text[match.start():end]):
+            spans.append(PhiSpan(match.start(), end, "MAIL", source="ocr"))
+    offset = 0
+    for line in text.splitlines(keepends=True):
+        if not RE_OCR_LAB.search(line):
+            normalized = list(line)
+            changed: set[int] = set()
+            slash_changes: set[int] = set()
+            for match in RE_OCR_NUMBER.finditer(line):
+                raw = match[0]
+                digits = sum(char.isdecimal() for char in raw)
+                substitutions = sum(ord(char) in OCR_DIGIT_SUBSTITUTIONS for char in raw)
+                before = line[max(0, match.start() - 48):match.start()]
+                after = line[match.end():].lstrip(" |\t")
+                if (digits < 4 or substitutions > 2 or RE_SCORE_CONTEXT.search(before)
+                        or RE_DATE_UNIT.match(after) or RE_OCR_DECIMAL.fullmatch(raw)):
+                    continue
+                proposed = raw.translate(OCR_DIGIT_SUBSTITUTIONS)
+                if date := RE_OCR_DATE_SEPARATORS.fullmatch(proposed):
+                    proposed = "/".join(date.groups())
+                if raw != proposed:
+                    changed.update(match.start() + i for i, char in enumerate(raw) if char != proposed[i])
+                    normalized[match.start():match.end()] = proposed
+                if raw.count("/") == 1:
+                    slash_changes.add(match.start() + raw.index("/"))
+            if changed:
+                spans.extend(
+                    PhiSpan(offset + span.start, offset + span.end, span.label, source="ocr")
+                    for span in find_phi("".join(normalized))
+                    if span.label in OCR_NUMERIC_LABELS
+                    and any(span.start <= index < span.end for index in changed)
+                )
+            if slash_changes:
+                for index in slash_changes:
+                    normalized[index] = "7"
+                spans.extend(
+                    PhiSpan(offset + span.start, offset + span.end, span.label, source="ocr")
+                    for span in find_phi("".join(normalized))
+                    if span.label in OCR_ID_LABELS
+                    and any(span.start <= index < span.end for index in slash_changes)
+                )
+        offset += len(line)
     return spans
 
 

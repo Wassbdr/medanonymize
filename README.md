@@ -121,6 +121,8 @@ Times Italic with a slanted baseline instead of a handwriting font.
 - Improve names degraded by OCR and names without a signature, title or other cue.
 - Add more PDF layouts and test more scan conditions. These fictitious results do
   not predict performance on your documents.
+- OCR uses Tesseract. A RapidOCR pilot with a Latin recognizer was slower and
+  caught fewer identifiers on the dev scan profiles, so it is not included.
 - Presidio and spaCy match the rules for some types, notably commune names.
   The benchmark does not show strictly higher recall for every identifier type.
 - The text output does not redact metadata, images or handwriting in the source
