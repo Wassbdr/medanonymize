@@ -10,10 +10,20 @@ jobs:
   # Les tests tournent sans le modèle eds-pseudo (accès HuggingFace protégé) : ils
   # mesurent le filet de règles et le comportement de l'application.
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
-        python: ['3.11', '3.12']
+        os: [ubuntu-latest]
+        python: ['3.11', '3.12', '3.13']
+        include:
+          - os: macos-latest
+            python: '3.13'
+          - os: windows-latest
+            python: '3.13'
+    env:
+      PYTHONUTF8: '1'
+      OMP_THREAD_LIMIT: '1'
     steps:
       - uses: actions/checkout@v4
 
@@ -25,8 +35,13 @@ jobs:
             requirements.lock
             requirements-dev.lock
 
-      - name: Install Tesseract (OCR)
+      - name: Install Tesseract (Linux)
+        if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-fra strace
+
+      - name: Install Tesseract (macOS)
+        if: runner.os == 'macOS'
+        run: brew install tesseract tesseract-lang
 
       - name: Install package
         run: |
@@ -34,7 +49,9 @@ jobs:
           python -m pip install --no-deps .
 
       - name: Lint
-        run: make lint
+        run: |
+          python -m ruff check .
+          python -m mypy
 
       - name: Tests
         env:
@@ -42,14 +59,14 @@ jobs:
         run: pytest -q
 
       - name: CLI from a clean install
+        shell: bash
         run: |
           python scripts/benchmark.py --make-sample sample.pdf
           medanonymize sample.pdf -o sample.txt --mode rules
           grep -Eq "<NOM_[0-9]+>" sample.txt
 
       - name: Offline batch in network namespace
-        env:
-          OMP_THREAD_LIMIT: '1'
+        if: runner.os == 'Linux'
         run: |
           if ! command -v unshare >/dev/null || ! unshare -rn true; then
             echo "::notice::Network namespaces unavailable; the socket-guard tests still ran."
@@ -67,4 +84,5 @@ jobs:
           fi
 
       - name: Benchmark (rules only)
+        if: runner.os == 'Linux'
         run: OMP_THREAD_LIMIT=1 python scripts/benchmark.py --mode rules --n 2 --out benchmark-ci

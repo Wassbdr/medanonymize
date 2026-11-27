@@ -215,6 +215,7 @@ def find_tesseract() -> tuple[Path, Path] | None:
         for candidate in (
             Path(env_prefix) if env_prefix else None,
             exe.parent / "tessdata",
+            exe.parent.parent / "share" / "tessdata",
             Path("/usr/share/tesseract-ocr/5/tessdata"),
             Path("/usr/share/tesseract-ocr/4.00/tessdata"),
             Path("/usr/share/tessdata"),
