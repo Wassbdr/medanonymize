@@ -8,10 +8,13 @@ dizaines de secondes de démarrage, et un risque de dépasser la limite de 2 Go 
 fichier des GitHub Releases. Le dossier produit est ensuite empaqueté par Inno Setup
 (`installer.iss`) en un vrai installeur `MedAnonymize-Setup.exe`.
 
-Ressources embarquées, pour un fonctionnement hors ligne complet :
-  * `models/eds-pseudo`  — modèle de pseudonymisation AP-HP (BSD-3-Clause) ;
-  * `tesseract/`         — moteur OCR + données de langue françaises ;
-  * `static/`            — interface web locale.
+Ressources embarquées :
+  * `tesseract/`            — moteur OCR + données de langue françaises ;
+  * `medanonymize/static/`  — interface web locale.
+
+Le modèle eds-pseudo n'est **jamais** embarqué : son accès HuggingFace est protégé et
+un artefact public ne doit pas le redistribuer. Le binaire le télécharge au premier
+lancement avec le jeton de l'utilisateur (voir `medanonymize/phi_model.py`).
 """
 
 from pathlib import Path
@@ -20,7 +23,7 @@ from PyInstaller.utils.hooks import collect_all, collect_data_files
 
 ROOT = Path(SPECPATH)
 
-datas = [("static", "static")]
+datas = [("medanonymize/static", "medanonymize/static")]
 binaries = []
 hiddenimports = [
     "uvicorn.logging",
@@ -34,6 +37,9 @@ hiddenimports = [
     "uvicorn.lifespan",
     "uvicorn.lifespan.on",
     "medanonymize",
+    "medanonymize.cli",
+    "medanonymize.server",
+    "huggingface_hub",
 ]
 
 # `collect_all` est réservé aux paquets qui résolvent leurs composants par registre à
@@ -94,17 +100,6 @@ for package in ("sentencepiece", "tokenizers", "safetensors"):
         datas += collect_data_files(package)
     except Exception:  # pragma: no cover
         pass
-
-# Modèle de pseudonymisation : embarqué pour que l'outil fonctionne réseau coupé.
-model_dir = ROOT / "build" / "models" / "eds-pseudo"
-if model_dir.is_dir():
-    datas.append((str(model_dir), "models/eds-pseudo"))
-    print(f"[spec] modèle embarqué depuis {model_dir}")
-else:
-    print(
-        "[spec] AVERTISSEMENT : aucun modèle dans build/models/eds-pseudo — "
-        "le binaire tentera un téléchargement au premier lancement."
-    )
 
 # Tesseract : le dossier d'installation est copié en entier. Le moteur est invoqué
 # en sous-processus, donc regrouper l'exécutable et ses DLL est plus robuste que

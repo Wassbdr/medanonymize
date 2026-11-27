@@ -165,3 +165,12 @@ def test_architecture_du_modele_declaree(modules_charges):
     assert not non_declarees, (
         f"architectures chargées mais absentes des hiddenimports : {non_declarees}"
     )
+
+
+def test_le_modele_n_est_jamais_embarque():
+    """Le modèle eds-pseudo est sous accès protégé : aucun artefact public ne l'inclut."""
+    source = _spec_source()
+    assert "build/models" not in source and '"models/eds-pseudo"' not in source
+    workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+    assert "snapshot_download" not in workflow
+    assert "HF_TOKEN" not in workflow

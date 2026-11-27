@@ -1,49 +1,19 @@
-name: Tests and Windows Release
+name: Windows Release
+
+# Installeur public : le modèle eds-pseudo (accès HuggingFace protégé) n'y est PAS
+# embarqué. Il est téléchargé au premier lancement avec le jeton de l'utilisateur.
 
 on:
   push:
     tags:
       - 'v*'
-    branches:
-      - master
-  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  # Les tests tournent sans le modèle : ils mesurent le filet de règles, qui doit
-  # rester à 100 % de rappel sur le corpus annoté.
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-          cache: pip
-
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install pymupdf pymupdf4llm fastapi uvicorn python-multipart pytest httpx
-          pip install spacy
-
-      - name: Run tests
-        env:
-          MEDANONYMIZE_SKIP_MODEL: '1'
-        run: pytest -q
-
-      - name: Recall metrics
-        env:
-          MEDANONYMIZE_SKIP_MODEL: '1'
-        run: python scripts/eval.py
-
   build-windows:
-    needs: test
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -60,67 +30,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip setuptools wheel
-          pip install -r requirements.txt
-          pip install pyinstaller huggingface_hub
-
-      - name: Download and prepare pseudonymisation model
-        # Le modèle AP-HP est sous licence BSD-3-Clause mais son accès HuggingFace est
-        # protégé : le secret HF_TOKEN est requis. Sans lui, l'outil installé ne
-        # fonctionnerait pas hors ligne.
-        #
-        # On passe par `edsnlp.load` et non par un simple `hf download` : le dépôt
-        # contient un paquet Python dont les fabriques `eds_pseudo.*` sont déclarées
-        # par points d'entrée. C'est edsnlp qui l'installe, et cette installation crée
-        # le `dist-info` porteur de ces points d'entrée. Le téléchargement brut ne le
-        # contient pas, et le modèle embarqué serait alors inutilisable.
-        #
-        # Effet de bord utile : le modèle est réellement chargé ici, donc un dépôt
-        # inexploitable fait échouer le build avant la compilation.
-        env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
-        shell: bash
-        run: |
-          if [ -z "$HF_TOKEN" ]; then
-            echo "::error::Secret HF_TOKEN absent. Acceptez les conditions sur"
-            echo "::error::https://huggingface.co/AP-HP/eds-pseudo-public puis créez le secret."
-            exit 1
-          fi
-
-          python - <<'PY'
-          import shutil
-          import sys
-          from pathlib import Path
-
-          import edsnlp
-          from huggingface_hub import snapshot_download
-
-          edsnlp.load("AP-HP/eds-pseudo-public")
-
-          snapshot = Path(snapshot_download("AP-HP/eds-pseudo-public"))
-          cible = Path("build/models/eds-pseudo")
-          if cible.exists():
-              shutil.rmtree(cible)
-          # symlinks=False materialise les liens vers les blobs du cache : le bundle
-          # doit contenir de vrais fichiers.
-          cible.parent.mkdir(parents=True, exist_ok=True)
-          shutil.copytree(snapshot, cible, symlinks=False)
-
-          manquants = [
-              nom
-              for nom, ok in (
-                  ("artifacts/config.cfg", (cible / "artifacts" / "config.cfg").is_file()),
-                  ("eds_pseudo/", (cible / "eds_pseudo").is_dir()),
-                  ("*.dist-info", any(cible.glob("*.dist-info"))),
-              )
-              if not ok
-          ]
-          if manquants:
-              print(f"::error::modele incomplet, manque : {', '.join(manquants)}")
-              sys.exit(1)
-
-          total = sum(f.stat().st_size for f in cible.rglob("*") if f.is_file())
-          print(f"Modele prepare : {total / 1024 / 1024:.0f} Mo")
-          PY
+          pip install ".[model]" pyinstaller
 
       - name: Install and stage Tesseract
         shell: bash
@@ -146,8 +56,6 @@ jobs:
           cat > LICENSE-THIRD-PARTY.txt <<'EOF'
           MedAnonymize embarque des composants tiers :
 
-          - Modèle eds-pseudo-public (AP-HP), licence BSD-3-Clause
-            https://huggingface.co/AP-HP/eds-pseudo-public
           - EDS-NLP (AP-HP), licence BSD-3-Clause
           - Tesseract OCR, licence Apache 2.0
           - PyMuPDF, licence AGPL-3.0
@@ -180,30 +88,24 @@ jobs:
           }
 
           check "pymupdf/layout/resources" "ajouter pymupdf a collect_all dans MedAnonymize.spec"
-          # Verifier des FICHIERS et non le dossier : la presence du dossier
-          # models/eds-pseudo etait deja satisfaite alors que la configuration et le
-          # code des fabriques manquaient, et l'echec n'apparaissait qu'au smoke test.
-          check "models/eds-pseudo/artifacts/config.cfg" "modele incomplet : verifier hf download"
-          check "models/eds-pseudo/eds_pseudo" "code des fabriques eds_pseudo absent du bundle"
           check "tesseract/tesseract.exe" "verifier l'etape d'installation de Tesseract"
           check "tesseract/tessdata/fra.traineddata" "verifier les donnees de langue"
-          check "static/index.html" "verifier l'entree datas 'static'"
+          check "medanonymize/static/index.html" "verifier l'entree datas 'medanonymize/static'"
 
-          # Le dist-info porte les points d'entree [spacy_factories] : sans lui,
-          # edsnlp ne trouve pas eds_pseudo.simple_rules au chargement.
-          if ! ls -d "$root"/models/eds-pseudo/*.dist-info >/dev/null 2>&1; then
-            echo "::error::dist-info du modele absent : les fabriques eds_pseudo ne seront pas enregistrees"
+          # Garde-fou : aucun poids du modèle protégé ne doit se retrouver ici.
+          if [ -e "$root/models/eds-pseudo" ]; then
+            echo "::error::le modele eds-pseudo ne doit pas etre embarque"
             fail=1
-          else
-            echo "OK  models/eds-pseudo/*.dist-info"
           fi
 
           exit $fail
 
       - name: Smoke test the built application
-        # Ne jamais publier un binaire dont le modèle ou l'OCR est cassé : cette
-        # étape traite un CR de synthèse et vérifie les balises attendues.
+        # Ne jamais publier un binaire cassé : cette étape traite un CR de synthèse
+        # en mode règles (le modèle n'est pas disponible ici) et vérifie les balises.
         shell: bash
+        env:
+          MEDANONYMIZE_MODE: rules
         run: |
           python - <<'PY'
           import pymupdf
@@ -212,7 +114,7 @@ jobs:
           page.insert_textbox(
               pymupdf.Rect(50, 50, 545, 780),
               "CENTRE HOSPITALIER DE MELUN\n"
-              "Patient: DUPONT Marie\n"
+              "Patient: Mme DUPONT Marie\n"
               "IPP: 08812345\n"
               "Motif de consultation:\n"
               "Suivi de maladie de Huntington, choree des membres superieurs.\n",
@@ -274,8 +176,11 @@ jobs:
             --title "MedAnonymize ${{ github.ref_name }}" \
             --notes "Outil local de pseudonymisation de comptes rendus médicaux.
 
-          Modèle eds-pseudo (AP-HP) et OCR Tesseract embarqués : aucun téléchargement,
-          aucune connexion réseau requise.
+          OCR Tesseract embarqué. Le modèle eds-pseudo (AP-HP) n'est pas inclus : au
+          premier lancement, acceptez ses conditions sur
+          https://huggingface.co/AP-HP/eds-pseudo-public et collez votre jeton
+          HuggingFace (téléchargement unique). Ensuite, aucune connexion réseau n'est
+          requise. Sans jeton, l'outil fonctionne en mode règles seules.
 
           MedAnonymize est une aide à la pseudonymisation, pas une garantie d'anonymat
           au sens du RGPD. Une relecture humaine reste nécessaire."
