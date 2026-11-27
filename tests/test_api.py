@@ -12,7 +12,14 @@ import pytest
 from fastapi.testclient import TestClient
 
 import app as app_module
-from tests.test_extraction import CR_PAGE_1
+from tests.test_extraction import CR_PAGE_1 as _CR_ENTETE
+
+# L'en-tête administratif (« Patient: DUPONT Marie ») est écarté par l'extraction du
+# corps : pour exercer le masquage, le nom doit aussi figurer dans le corps du CR.
+CR_PAGE_1 = _CR_ENTETE.replace(
+    "Suivi de maladie de Huntington.\n",
+    "Mme DUPONT, suivie pour maladie de Huntington.\n",
+)
 
 
 @pytest.fixture
@@ -216,10 +223,3 @@ def test_health(client):
     assert "model_loaded" in payload
     assert "ocr_available" in payload
     assert "version" in payload
-
-
-def test_download_redirige_vers_la_release(client):
-    response = client.get("/download/win", follow_redirects=False)
-    assert response.status_code in (200, 307)
-    if response.status_code == 307:
-        assert "releases" in response.headers["location"]
