@@ -250,7 +250,7 @@ RE_NOM_CIVILITE = re.compile(
 # laissaient ces noms en clair.
 RE_NOM_PARENTE = re.compile(
     r"\b(?i:(?:sa|son|ses|leur|la|le)[ \t]+"
-    r"(?:fille|fils|m[èe]re|p[èe]re|maman|papa|[ée]pouse?|mari|conjoint\.?e?|"
+    r"(?:fille|fils|m[èe]re|p[èe]re|maman|papa|[ée]pouse?|[ée]poux|mari|conjoint\.?e?|"
     r"compagne?|compagnon|s[oœ]ur|fr[èe]re|grand-m[èe]re|grand-p[èe]re|"
     r"tante|oncle|cousine?|ni[èe]ce|neveu|petite?-(?:fille|fils)|"
     r"tutrice|tuteur|aidante?|voisine?|amie?))"

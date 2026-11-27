@@ -212,15 +212,20 @@ def propager_noms(text: str, spans: list[PhiSpan]) -> list[PhiSpan]:
     « Olivier », « Pierre ») : longueur minimale, et comparaison sensible a la casse,
     qui exige la capitale initiale de l'occurrence propagee.
     """
+    # Chaque mot d'un nom composé est propagé séparément : « Hélène Fontaine »
+    # masqué ne protégeait pas « Fontaine décrit une fatigue » quelques lignes plus bas.
     noms = {
-        text[span.start : span.end]
+        mot
         for span in spans
         if span.label in ("NOM", "PRENOM")
+        for mot in text[span.start : span.end].split()
     }
     candidats = {
         nom
         for nom in noms
-        if len(nom) >= MIN_LONGUEUR_PROPAGATION and nom[:1].isupper() and nom.isalpha()
+        if len(nom) >= MIN_LONGUEUR_PROPAGATION
+        and nom[:1].isupper()
+        and nom.replace("-", "").replace("'", "").isalpha()
     }
     if not candidats:
         return spans
