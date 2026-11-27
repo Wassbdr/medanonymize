@@ -1,8 +1,8 @@
 """
 Politique de dates : conservation, masquage, décalage.
 
-Le mode par défaut est `keep` : masquer les dates détruirait la chronologie (délais,
-durée de séjour, ordre des événements), ce qui constitue un biais analytique réel.
+Le mode par défaut est `tag` : il protège les dates au prix de la chronologie
+(délais, durée de séjour, ordre des événements).
 Le mode `shift` est le compromis : intervalles préservés, dates absolues fausses.
 """
 
@@ -27,11 +27,12 @@ def _anonymize(text: str, mode: str, **kwargs) -> str:
     return anonymize_text(text, None, require_model=False, date_mode=mode, seed="t", **kwargs)
 
 
-def test_mode_keep_conserve_les_dates():
+def test_mode_keep_conserve_les_dates(caplog):
     sortie = _anonymize(TEXTE, "keep")
     assert "12/04/1958" in sortie
     assert "15/03/2024" in sortie
     assert "22/03/2024" in sortie
+    assert "Conservation explicite des dates" in caplog.text
     # Le nom reste masqué : seule la politique de dates change.
     assert "DUPONT" not in sortie
 
@@ -118,12 +119,20 @@ def test_date_partielle_non_decalee():
     assert "3 mai" in sortie
 
 
-def test_dates_conservees_par_defaut_dans_le_corpus():
+def test_dates_conservees_avec_keep_dans_le_corpus():
     from tests.corpus import CASES
 
     for case in CASES:
         if not case.date_leaks:
             continue
-        sortie = anonymize(case.text)
+        sortie = anonymize(case.text, date_mode="keep")
         for valeur in case.date_leaks:
             assert valeur in sortie, f"{case.name} : « {valeur} » masquée alors que keep"
+
+
+def test_default_masks_full_and_birth_dates():
+    sortie = anonymize_text(TEXTE, require_model=False)
+    assert "<DATE_NAISSANCE>" in sortie and sortie.count("<DATE>") == 2
+    assert "12/04/1958" not in sortie
+    assert "15/03/2024" not in sortie
+    assert "22/03/2024" not in sortie

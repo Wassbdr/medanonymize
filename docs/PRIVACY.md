@@ -37,14 +37,21 @@ librement ou envoyé à un service tiers au motif qu'il serait
   de PDF fictifs se traite dans la CLI et l'interface sans connexion externe.
 - **Écoute locale uniquement** : l'interface web écoute sur `127.0.0.1` et refuse
   d'écouter sur le réseau sans `MEDANONYMIZE_ALLOW_REMOTE=1` (elle n'a pas
-  d'authentification).
+  d'authentification). Elle vérifie l'en-tête Host et demande au navigateur
+  de ne pas mettre les réponses en cache.
 - **Pas de texte brut dans les réponses** : en mode pseudonymisation, l'API ne renvoie
-  que le texte balisé, jamais les entités en clair ; le mode « extraction seule » est
-  réservé aux appels locaux.
+  que le texte traité, sans le nom du fichier source ni la liste des entités
+  détectées en clair. Le mode « extraction seule » est réservé aux appels locaux.
 - **Aucune ressource distante** dans l'interface (polices, CDN) : rien ne signale à un
   tiers qu'un document est en cours de traitement.
-- **Pas de repli silencieux** : si le mode modèle est demandé et que le modèle est
-  absent, le traitement échoue au lieu de basculer sans prévenir sur les règles seules.
+- **Pas de repli silencieux** : le mode `auto` avertit avant de passer aux règles
+  si le modèle local ne peut pas être chargé. Le mode `model` refuse le traitement.
+- **Dates balisées par défaut** : la politique couvre les dates détectées, y compris
+  les dates de naissance. Le choix explicite `keep` laisse les dates en clair et avertit.
+- **Sorties locales protégées** : sous POSIX, les fichiers sont en mode 0600 et
+  les nouveaux dossiers de sortie en 0700. Les noms de sortie d'un lot sont neutres,
+  mais son `index.csv` contient les chemins d'origine et reste sensible. Gardez-le
+  local et excluez-le de tout partage.
 
 ## 3. Risques résiduels
 

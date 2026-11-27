@@ -15,12 +15,15 @@ coûte plus cher qu'un faux positif.
 from __future__ import annotations
 
 import argparse
+import csv
+import io
 import json
 import logging
 import os
 import re
 import sys
 from collections.abc import Collection
+from importlib.util import find_spec
 from pathlib import Path
 from typing import Literal
 
@@ -64,7 +67,7 @@ CRITICAL_LABELS = ("NOM", "PRENOM", "SECU", "IPP", "NDA")
 #: Politique par défaut pour les dates. Les masquer détruirait la chronologie
 #: (délais, durée de séjour, ordre des événements) : c'est un biais analytique réel.
 #: Voir `medanonymize.dates` pour la comparaison des trois modes.
-DEFAULT_DATE_MODE: DateMode = "keep"
+DEFAULT_DATE_MODE: DateMode = "tag"
 
 #: Labels soumis à la politique de dates. La date de naissance suit la même règle que
 #: les dates de soins ; `birthdate_mode` permet de la durcir séparément si besoin —
@@ -149,6 +152,11 @@ def _resolve_dates(
     return kept, replacements
 
 
+def _warn_if_keeping_dates(date_mode: DateMode, birthdate_mode: DateMode | None) -> None:
+    if date_mode == "keep" or birthdate_mode == "keep":
+        logger.warning("Conservation explicite des dates : des dates peuvent rester identifiantes.")
+
+
 def _render(
     text: str,
     spans: list[PhiSpan],
@@ -190,6 +198,29 @@ def build_nlp_pipeline(*, require_model: bool = True):
     from medanonymize.phi_model import load_model
 
     return load_model()
+
+
+def select_detection_mode(mode: str):
+    if mode == "model":
+        return "model", build_nlp_pipeline()
+    if mode == "rules":
+        logger.warning("Mode règles seules : relisez chaque sortie avant de la partager.")
+        return "rules", None
+
+    from medanonymize.phi_model import MODEL_ID, load_model, resolve_model_source
+
+    if find_spec("edsnlp") is not None:
+        try:
+            source = resolve_model_source()
+            if source != MODEL_ID:
+                return "model", load_model(source)
+        except ModelUnavailableError:
+            pass
+    logger.warning(
+        "Mode automatique : modèle local indisponible, utilisation des règles seules. "
+        "Relisez chaque sortie avant de la partager."
+    )
+    return "rules", None
 
 
 #: Longueur minimale d'un nom pour etre propage : en deca, le risque de collision
@@ -286,10 +317,11 @@ def anonymize_text(
     """
     Pseudonymiser un texte en remplaçant chaque entité identifiante par sa balise.
 
-    `date_mode` gouverne les dates : `keep` (défaut), `tag` ou `shift`.
+    `date_mode` gouverne les dates : `tag` (défaut), `keep` ou `shift`.
     """
     if not text.strip():
         return ""
+    _warn_if_keeping_dates(date_mode, birthdate_mode)
     if nlp is None and require_model:
         nlp = build_nlp_pipeline()
 
@@ -343,6 +375,7 @@ def process_pdf_pipeline(
     `body_only=True` (défaut) ne traite que le corps clinique du CR : en-têtes
     administratifs, pieds de page et formule de politesse sont écartés en amont.
     """
+    _warn_if_keeping_dates(date_mode, birthdate_mode)
     result = extract(input_pdf)
     source = result.body if body_only else result.markdown
 
@@ -371,9 +404,8 @@ def process_pdf_pipeline(
 
     if output_md:
         output_path = Path(output_md)
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        output_path.write_text(anonymized, encoding="utf-8")
-        logger.info("Fichier anonymisé sauvegardé dans : %s", output_path.resolve())
+        _write_private_text(output_path, anonymized)
+        logger.info("Fichier anonymisé sauvegardé")
 
     return anonymized
 
@@ -461,6 +493,7 @@ def process_pdf_detailed(
             ],
         }
 
+    _warn_if_keeping_dates(date_mode, birthdate_mode)
     anonymized = treat(source)
     total, stats = count_phi(anonymized)
 
@@ -517,11 +550,11 @@ def _build_parser() -> argparse.ArgumentParser:
                         + ", ".join(sorted(PHI_TAGS)))
     parser.add_argument(
         "--mode",
-        choices=("model", "rules"),
-        default=os.environ.get("MEDANONYMIZE_MODE", "model"),
+        choices=("auto", "model", "rules"),
+        default=os.environ.get("MEDANONYMIZE_MODE", "auto"),
         help=(
-            "model = eds-pseudo (AP-HP) + règles (défaut, recommandé) ; rules = règles "
-            "seules, sans téléchargement (rappel réduit sur les noms en texte libre)"
+            "auto (défaut) = modèle local s'il est disponible, sinon règles ; "
+            "model = modèle obligatoire ; rules = règles seules"
         ),
     )
     parser.add_argument(
@@ -539,8 +572,8 @@ def _build_parser() -> argparse.ArgumentParser:
         choices=("keep", "tag", "shift"),
         default=DEFAULT_DATE_MODE,
         help=(
-            "Politique de dates : keep = conserver telles quelles (défaut, aucun biais "
-            "analytique) ; tag = remplacer par <DATE> (détruit la chronologie) ; "
+            "Politique de dates : tag = remplacer par une balise (défaut) ; "
+            "keep = conserver en clair (risque de ré-identification) ; "
             "shift = décalage constant par document (préserve les intervalles)"
         ),
     )
@@ -584,8 +617,34 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _make_output_dir(path: Path) -> None:
+    if path.is_dir():
+        return
+    _make_output_dir(path.parent)
+    try:
+        path.mkdir(mode=0o700)
+    except FileExistsError:
+        if not path.is_dir():
+            raise
+    else:
+        if os.name != "nt":
+            path.chmod(0o700)
+
+
+def _write_private_text(path: Path, content: str) -> None:
+    _make_output_dir(path.parent)
+    if os.name == "nt":
+        path.write_text(content, encoding="utf-8")
+        return
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8", newline="") as stream:
+        os.fchmod(stream.fileno(), 0o600)
+        stream.truncate(0)
+        stream.write(content)
+
+
 def _process_cli_file(
-    source: Path, output: Path | None, args: argparse.Namespace, nlp=None,
+    source: Path, output: Path | None, args: argparse.Namespace, nlp, index: int,
 ) -> int:
     try:
         if output is not None and output.resolve() == source.resolve():
@@ -603,8 +662,7 @@ def _process_cli_file(
             entity_types=args.entities,
         )
         if output is not None:
-            output.parent.mkdir(parents=True, exist_ok=True)
-            output.write_text(detailed["anonymized"], encoding="utf-8")
+            _write_private_text(output, detailed["anonymized"])
     except FileNotFoundError as exc:
         logger.error(exc)
         return 2
@@ -622,7 +680,7 @@ def _process_cli_file(
         return 2
 
     if output is not None:
-        logger.info("Fichier anonymisé sauvegardé dans : %s", output.resolve())
+        logger.info("Document %04d : fichier anonymisé sauvegardé", index)
     elif args.sections:
         print(json.dumps(detailed["sections"], ensure_ascii=False, indent=2))
     else:
@@ -660,33 +718,44 @@ def main(argv: list[str] | None = None) -> int:
         level=logging.WARNING if args.quiet else logging.INFO,
         format="%(asctime)s - %(levelname)s - %(message)s",
     )
-    if args.mode == "rules":
-        logger.warning("Mode règles seules : relisez chaque sortie avant de la partager.")
-
     source = Path(args.pdf)
     output = Path(args.output) if args.output else None
+    if not source.is_file() and not source.is_dir():
+        logger.error("Le fichier PDF spécifié n'existe pas.")
+        return 2
+    try:
+        args.mode, nlp = select_detection_mode(args.mode)
+    except ModelUnavailableError as exc:
+        logger.error(exc)
+        return 4
     if not source.is_dir():
-        return _process_cli_file(source, output, args)
+        return _process_cli_file(source, output, args, nlp, 1)
     if output is None or (output.exists() and not output.is_dir()):
         parser.error("pour un dossier de PDF, indiquez un dossier de sortie avec -o")
     try:
         inputs = sorted(p for p in source.iterdir() if p.is_file() and p.suffix.lower() == ".pdf")
-        if not inputs:
-            parser.error("aucun fichier PDF trouvé dans le dossier d'entrée")
-        outputs = [output / f"{p.stem}.txt" for p in inputs]
-        if len({p.name.casefold() for p in outputs}) != len(outputs):
-            parser.error("renommez les PDF qui produiraient le même fichier de sortie")
-        nlp = build_nlp_pipeline() if args.mode == "model" else None
-    except ModelUnavailableError as exc:
-        logger.error(exc)
-        return 4
     except OSError as exc:
         logger.error("Impossible de lire le dossier : %s", exc)
         return 2
+    if not inputs:
+        parser.error("aucun fichier PDF trouvé dans le dossier d'entrée")
 
     status = 0
-    for pdf, destination in zip(inputs, outputs, strict=True):
-        status = _process_cli_file(pdf, destination, args, nlp) or status
+    manifest = io.StringIO(newline="")
+    writer = csv.writer(manifest)
+    writer.writerow(("input_path", "output_name"))
+    for index, pdf in enumerate(inputs, 1):
+        destination = output / f"doc_{index:04d}.txt"
+        result = _process_cli_file(pdf, destination, args, nlp, index)
+        if result:
+            status = result
+        else:
+            writer.writerow((str(pdf.absolute()), destination.name))
+    try:
+        _write_private_text(output / "index.csv", manifest.getvalue())
+    except OSError:
+        logger.error("Impossible d'écrire l'index des sorties. Vérifiez les droits d'accès.")
+        return 2
     return status
 
 

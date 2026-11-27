@@ -5,21 +5,27 @@ scans. Sous Debian ou Ubuntu, installez `tesseract-ocr` et `tesseract-ocr-fra`.
 
 ```sh
 pip install .
-medanonymize /local/entree -o /local/relecture --mode rules --full --date-mode tag
-medanonymize serve --mode rules
+medanonymize /local/entree -o /local/relecture --full
+medanonymize serve
 ```
 
-La commande écrit un fichier texte par PDF, sans parcourir les sous-dossiers.
+La commande écrit `doc_0001.txt`, etc., sans parcourir les sous-dossiers.
+L'index local `index.csv` associe le chemin source au nom neutre. Il est sensible :
+ne le partagez pas. Pour un PDF seul, `-o` conserve le nom choisi. Sous POSIX,
+les fichiers sont en mode 0600 et les nouveaux dossiers de sortie en mode 0700.
 Un PDF en erreur n'arrête pas le lot, mais le code de retour reste non nul.
 Sans `--full`, la sortie vise le corps clinique. Pour les scans, comparez le
 texte avec la page d'origine. Vérifiez aussi les en-têtes et les signatures.
 Le PDF n'est jamais réécrit.
 
 `--entities NOM,PRENOM,IPP,MAIL` limite les types à baliser. Les autres restent
-visibles. Les dates restent en clair par défaut : utilisez `--date-mode tag`
-pour les masquer. `--date-mode shift` conserve les écarts entre dates complètes.
+visibles. Par défaut, `--date-mode tag` balise les dates détectées, y compris
+les dates de naissance. `--date-mode keep` les conserve en clair avec un
+avertissement ; `--date-mode shift` conserve les écarts entre dates complètes.
 
-Le mode `model` demande un téléchargement distinct. Acceptez les conditions
+La CLI et le serveur utilisent le mode `auto` par défaut : avec edsnlp et les
+poids locaux, le modèle est chargé ; sinon, le traitement continue avec les
+règles et un avertissement. `--mode model` exige le modèle. Acceptez les conditions
 sur [AP-HP/eds-pseudo-public](https://huggingface.co/AP-HP/eds-pseudo-public),
 installez Torch CPU et `pip install '.[model]'`, puis lancez
 `medanonymize download-model` après `hf auth login`. Les poids ne sont pas

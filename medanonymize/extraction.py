@@ -13,6 +13,7 @@ l'OCR lève `ScannedPdfError`.
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import re
 from dataclasses import dataclass, field
@@ -773,7 +774,8 @@ def extract(pdf_path: str | Path) -> ExtractionResult:
     if not path.is_file():
         raise FileNotFoundError(f"Le fichier PDF spécifié n'existe pas : {path.resolve()}")
 
-    logger.info("Extraction du contenu PDF : %s", path.name)
+    document_id = hashlib.sha256(bytes(path.absolute())).hexdigest()[:10]
+    logger.info("Extraction du contenu PDF : %s", document_id)
     doc = _open_document(path)
     try:
         pages, ocr_used = _page_texts(doc, path.name)

@@ -56,7 +56,7 @@ def main(argv: list[str] | None = None) -> int:
 
         parser = argparse.ArgumentParser(prog="medanonymize serve")
         parser.add_argument("legacy_mode", nargs="?", choices=("rules",), help=argparse.SUPPRESS)
-        parser.add_argument("--mode", choices=("rules", "model"))
+        parser.add_argument("--mode", choices=("auto", "rules", "model"))
         args = parser.parse_args(argv[1:])
         if mode := args.mode or args.legacy_mode:
             os.environ["MEDANONYMIZE_MODE"] = mode

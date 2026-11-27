@@ -12,6 +12,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 import medanonymize.server as app_module
+from medanonymize import phi_model, pipeline
+from medanonymize.errors import ModelUnavailableError
 from tests.test_extraction import CR_PAGE_1 as _CR_ENTETE
 
 # L'en-tête administratif (« Patient: DUPONT Marie ») est écarté par l'extraction du
@@ -24,23 +26,9 @@ CR_PAGE_1 = _CR_ENTETE.replace(
 
 @pytest.fixture
 def client(monkeypatch):
-    """
-    Client de test avec le modèle simulé comme chargé.
-
-    Le modèle eds-pseudo n'est pas disponible en CI (accès HuggingFace) : on force
-    l'état « chargé » avec `nlp=None`, ce qui fait tourner les règles seules.
-    """
-    monkeypatch.setitem(app_module.state, "nlp", object())
-    monkeypatch.setitem(app_module.state, "model_error", None)
-
-    real = app_module.process_pdf_detailed
-    monkeypatch.setattr(
-        app_module,
-        "process_pdf_detailed",
-        lambda path, **kwargs: real(path, **{**kwargs, "nlp": None, "require_model": False}),
-    )
-    with TestClient(app_module.app) as test_client:
-        monkeypatch.setitem(app_module.state, "nlp", object())
+    monkeypatch.setenv("MEDANONYMIZE_MODE", "rules")
+    monkeypatch.setenv("MEDANONYMIZE_PORT", "8050")
+    with TestClient(app_module.app, base_url="http://127.0.0.1:8050") as test_client:
         yield test_client
 
 
@@ -58,6 +46,7 @@ def test_reponse_sans_texte_brut(client, pdf_factory):
     payload = response.json()
 
     assert "raw_markdown" not in payload
+    assert "filename" not in payload
     assert "DUPONT" not in payload["anonymized_markdown"]
     body = response.text
     assert "DUPONT" not in body, "le nom du patient apparaît dans la réponse HTTP"
@@ -135,11 +124,60 @@ def test_refus_si_modele_absent(monkeypatch, pdf_factory):
     Produire un résultat sous-anonymisé sans le dire est le mode de défaillance le
     plus dangereux pour un outil de pseudonymisation.
     """
-    with TestClient(app_module.app) as client:
-        monkeypatch.setitem(app_module.state, "nlp", None)
-        monkeypatch.setitem(app_module.state, "model_error", "modèle absent")
+    def missing():
+        raise ModelUnavailableError("modèle absent")
+
+    monkeypatch.setenv("MEDANONYMIZE_MODE", "model")
+    monkeypatch.setattr(phi_model, "load_model", missing)
+    with TestClient(app_module.app, base_url="http://127.0.0.1:8050") as client:
         response = _upload(client, pdf_factory(CR_PAGE_1))
     assert response.status_code == 503
+
+
+def test_api_auto_fallback_and_dates(monkeypatch, pdf_factory, caplog):
+    monkeypatch.delenv("MEDANONYMIZE_MODE", raising=False)
+    monkeypatch.setattr(pipeline, "find_spec", lambda name: None)
+    with TestClient(app_module.app, base_url="http://127.0.0.1:8050") as client:
+        response = _upload(
+            client, pdf_factory(CR_PAGE_1 + "Mme née le 12/04/1958, revue le 15/03/2024.\n")
+        )
+        assert client.get("/health").json()["model_error"] is None
+    assert response.status_code == 200
+    assert response.json()["mode"] == "rules"
+    output = response.json()["anonymized_markdown"]
+    assert "<DATE>" in output and "<DATE_NAISSANCE>" in output
+    assert "12/04/1958" not in output and "15/03/2024" not in output
+    assert sum("Mode automatique" in r.message for r in caplog.records) == 1
+
+
+@pytest.mark.parametrize("host", ["127.0.0.1:8050", "localhost:8050", "[::1]:8050"])
+def test_loopback_host_and_security_headers(client, host):
+    response = client.get("/", headers={"host": host})
+    assert response.status_code == 200
+    assert response.headers["Content-Security-Policy"] == "default-src 'self'"
+    assert response.headers["X-Frame-Options"] == "DENY"
+    assert response.headers["Cache-Control"] == "no-store"
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+    for asset in ("base.css", "app.css", "editor.js", "shield.svg"):
+        assert client.get(f"/{asset}", headers={"host": host}).status_code == 200
+
+
+@pytest.mark.parametrize("host", ["forged.example:8050", "localhost", "127.0.0.1:8051"])
+def test_forged_host_is_rejected(client, host):
+    response = client.get("/", headers={"host": host})
+    assert response.status_code == 400
+    assert response.headers["Cache-Control"] == "no-store"
+
+
+def test_remote_requires_explicit_bind_host_and_port(client, monkeypatch):
+    monkeypatch.setenv("MEDANONYMIZE_HOST", "bound.example")
+    monkeypatch.setenv("MEDANONYMIZE_PORT", "8181")
+    monkeypatch.delenv("MEDANONYMIZE_ALLOW_REMOTE", raising=False)
+    assert client.get("/", headers={"host": "bound.example:8181"}).status_code == 400
+    monkeypatch.setenv("MEDANONYMIZE_ALLOW_REMOTE", "1")
+    assert client.get("/", headers={"host": "bound.example:8181"}).status_code == 200
+    assert client.get("/", headers={"host": "forged.example:8181"}).status_code == 400
+    assert client.get("/", headers={"host": "localhost:8181"}).status_code == 200
 
 
 def test_mode_extraction_seule(client, pdf_factory):

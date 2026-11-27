@@ -27,5 +27,9 @@
   "Round 3, item 2: Locality": [
     ["Disable ONNX Runtime telemetry and test offline processing (20 fictitious PDFs, rules only)", "Non-loopback connect attempts: AF_INET / AF_INET6", "3 / 0 before; 0 / 0 after", "-3 / 0"],
     ["Same input, CLI and dependencies under strace", "All connect attempts: AF_INET / AF_INET6", "9 / 0 before; 0 / 0 after", "-9 / 0"]
+  ],
+  "Round 3, item 3: Safe defaults": [
+    ["24 hard dev text/letter PDFs, named for fictitious patients; old CLI defaults returned code 4 without edsnlp, so the before count uses the old rules mode with its unchanged date and naming defaults", "birth/full dates in clear in default output: 144 -> 0; names in output file names: 24 -> 0", "birth: 24 -> 0; full: 120 -> 0; output files: 24 -> 24", "-144 dates / -24 filenames"],
+    ["Rules detector, quick text/letter; held-out (7919) / dev (7001)", "Recall; keep touched", "735/1584 / 731/1584; 222/492 / 224/492", "unchanged"]
   ]
 }

@@ -161,6 +161,11 @@ main {
 
 /* --------------------------------------------------------------- Statistiques */
 
+#loader {
+  justify-content: center;
+  gap: 1rem;
+}
+
 .stats-bar {
   display: flex;
   align-items: center;

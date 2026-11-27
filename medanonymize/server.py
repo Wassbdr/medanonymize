@@ -16,10 +16,10 @@ import sys
 import tempfile
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import cast
+from typing import Awaitable, Callable, cast
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from medanonymize import __version__
@@ -36,8 +36,8 @@ from medanonymize.pipeline import (
     DEFAULT_DATE_MODE,
     PHI_TAGS,
     AgeMode,
-    build_nlp_pipeline,
     process_pdf_detailed,
+    select_detection_mode,
 )
 
 logger = logging.getLogger(__name__)
@@ -50,14 +50,21 @@ STATIC_DIR = BASE_DIR / "static"
 MAX_UPLOAD_BYTES = int(os.environ.get("MEDANONYMIZE_MAX_UPLOAD_MB", "50")) * 1024 * 1024
 CHUNK_SIZE = 1024 * 1024
 
-state: dict[str, object] = {"nlp": None, "model_error": None, "mode": "model"}
+state: dict[str, object] = {"nlp": None, "model_error": None, "mode": "auto"}
+LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost"}
+DEFAULT_PORT = "8050"
+SECURITY_HEADERS = {
+    "Content-Security-Policy": "default-src 'self'",
+    "X-Frame-Options": "DENY",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+}
 
 
 def server_mode() -> str:
-    """`model` (défaut) ou `rules` : choix explicite, jamais un repli silencieux."""
-    mode = os.environ.get("MEDANONYMIZE_MODE", "model")
-    if mode not in ("model", "rules"):
-        raise SystemExit(f"MEDANONYMIZE_MODE invalide : « {mode} » (attendu : model ou rules)")
+    mode = os.environ.get("MEDANONYMIZE_MODE", "auto")
+    if mode not in ("auto", "model", "rules"):
+        raise SystemExit(f"MEDANONYMIZE_MODE invalide : « {mode} » (attendu : auto, model ou rules)")
     return mode
 
 
@@ -65,20 +72,19 @@ def server_mode() -> str:
 async def lifespan(app: FastAPI):
     """Charger le modèle une seule fois : le chargement torch coûte plusieurs secondes."""
     state["mode"] = server_mode()
-    if state["mode"] == "rules":
-        logger.warning("Mode règles seules : le modèle eds-pseudo n'est pas chargé")
-        yield
-        return
+    state["model_error"] = None
+    state["nlp"] = None
     try:
-        state["nlp"] = build_nlp_pipeline()
-        logger.info("Modèle de pseudonymisation chargé")
+        state["mode"], state["nlp"] = select_detection_mode(server_mode())
     except ModelUnavailableError as exc:
         # On n'interrompt pas le démarrage : /health doit pouvoir expliquer la panne.
         # En revanche /api/anonymize refusera de traiter quoi que ce soit.
         state["model_error"] = str(exc)
         logger.error("Modèle indisponible : %s", exc)
-    yield
-    state["nlp"] = None
+    try:
+        yield
+    finally:
+        state["nlp"] = None
 
 
 app = FastAPI(
@@ -87,6 +93,30 @@ app = FastAPI(
     version=__version__,
     lifespan=lifespan,
 )
+
+
+@app.middleware("http")
+async def secure_local_response(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    hosts = LOOPBACK_HOSTS.copy()
+    if os.environ.get("MEDANONYMIZE_ALLOW_REMOTE") == "1":
+        hosts.add(os.environ.get("MEDANONYMIZE_HOST", "127.0.0.1").lower())
+    port = int(os.environ.get("MEDANONYMIZE_PORT", DEFAULT_PORT))
+    authorities = {f"[{host}]" if ":" in host else host for host in hosts}
+    trusted = {f"{host}:{port}" for host in authorities}
+    if port == 80:
+        trusted.update(authorities)
+    supplied = request.headers.getlist("host")
+    if len(supplied) != 1 or supplied[0].lower() not in trusted:
+        response: Response = JSONResponse(
+            status_code=400, content={"detail": "En-tête Host non autorisé."}
+        )
+    else:
+        response = await call_next(request)
+    response.headers.update(SECURITY_HEADERS)
+    return response
+
 
 STATIC_DIR.mkdir(exist_ok=True)
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
@@ -249,7 +279,6 @@ async def api_anonymize(
     return JSONResponse(
         {
             "status": "success",
-            "filename": file.filename,
             "anonymized_markdown": detailed["anonymized"],
             "sections": detailed["sections"],
             "pages": detailed["pages"],
@@ -281,9 +310,8 @@ def smoke(pdf_path: str) -> int:
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s - %(message)s")
     try:
-        detailed = run_pipeline(
-            pdf_path, body_only=False, require_model=server_mode() == "model"
-        )
+        mode, nlp = select_detection_mode(server_mode())
+        detailed = run_pipeline(pdf_path, nlp=nlp, body_only=False, require_model=mode == "model")
     except Exception as exc:
         print(f"SMOKE FAIL: {type(exc).__name__}: {exc}")
         return 1
@@ -291,9 +319,6 @@ def smoke(pdf_path: str) -> int:
     print(detailed["anonymized"])
     print(f"\nSMOKE OK: {detailed['total_phi']} entités masquées")
     return 0
-
-
-LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost"}
 
 
 def check_bind_address(host: str, *, allow_remote: bool) -> None:
@@ -325,7 +350,7 @@ def run() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 
     host = os.environ.get("MEDANONYMIZE_HOST", "127.0.0.1")
-    port = int(os.environ.get("MEDANONYMIZE_PORT", "8050"))
+    port = int(os.environ.get("MEDANONYMIZE_PORT", DEFAULT_PORT))
     allow_remote = os.environ.get("MEDANONYMIZE_ALLOW_REMOTE") == "1"
 
     check_bind_address(host, allow_remote=allow_remote)

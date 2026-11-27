@@ -111,7 +111,7 @@ def test_server_batch_without_network(batch: list[Path], blocked_connections: li
     monkeypatch.setenv("MEDANONYMIZE_MODE", "rules")
     monkeypatch.setitem(state, "mode", "rules")
     ocr_documents = 0
-    with TestClient(app, base_url="http://127.0.0.1") as client:
+    with TestClient(app, base_url="http://127.0.0.1:8050") as client:
         for path in batch:
             response = client.post(
                 "/api/anonymize", files={"file": (path.name, path.read_bytes(), "application/pdf")},

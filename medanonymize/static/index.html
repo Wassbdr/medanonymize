@@ -6,7 +6,7 @@
   <title>MedAnonymize — Traitement de comptes rendus médicaux</title>
   <link rel="stylesheet" href="base.css">
   <link rel="stylesheet" href="app.css">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🛡️</text></svg>">
+  <link rel="icon" href="shield.svg">
 </head>
 <body>
 
@@ -50,9 +50,9 @@
     <div class="option-group">
       <span class="option-label">Dates</span>
       <select id="date-mode" class="select-input">
-        <option value="keep" selected>Conserver (aucun biais chronologique)</option>
+        <option value="tag" selected>Masquer (&lt;DATE&gt;)</option>
         <option value="shift">Décaler (intervalles préservés)</option>
-        <option value="tag">Masquer (&lt;DATE&gt;)</option>
+        <option value="keep">Conserver en clair (risque de ré-identification)</option>
       </select>
       <p class="option-hint">
         Masquer les dates supprime les délais et les durées de séjour.
@@ -97,7 +97,7 @@
     <input type="file" id="file-input" accept=".pdf">
   </div>
 
-  <div id="loader" class="stats-bar hidden" style="justify-content: center; gap: 1rem;">
+  <div id="loader" class="stats-bar hidden">
     <div class="spinner"></div>
     <span id="loader-text">Extraction et pseudonymisation en cours…</span>
   </div>

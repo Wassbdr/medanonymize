@@ -43,18 +43,25 @@ flowchart LR
 
 Install `tesseract-ocr` and `tesseract-ocr-fra` for scans on Debian or Ubuntu.
 Native PDFs do not require OCR. To review a single file in the browser, run
-`medanonymize serve --mode rules` and open [127.0.0.1:8050](http://127.0.0.1:8050).
+`medanonymize serve` and open [127.0.0.1:8050](http://127.0.0.1:8050).
 
 For batch processing, give the CLI a directory and a separate output directory:
 
 ```sh
-medanonymize input/ -o review/ --mode rules --full --date-mode tag
+medanonymize input/ -o review/ --full
 ```
 
-By default, the CLI returns the clinical body and keeps dates. Pass `--full`
-to include extractable headers and signatures, or `--date-mode shift` to shift
-complete dates while retaining their intervals. `--entities NOM,PRENOM,IPP`
-restricts which types are masked; unselected types remain visible.
+By default, the CLI returns the clinical body and replaces detected dates,
+including dates of birth, with tags. Pass `--full` to include extractable headers
+and signatures. `--date-mode shift` shifts complete dates while retaining their
+intervals; `--date-mode keep` leaves dates visible and logs a warning.
+`--entities NOM,PRENOM,IPP` restricts which types are masked; unselected types
+remain visible.
+
+Batch outputs use neutral names (`doc_0001.txt`, etc.). The local `index.csv`
+maps original paths to output names and is sensitive: do not share it. A
+single-file output keeps the name passed to `-o`. On POSIX systems, files
+are written with mode 0600 and newly created output directories have mode 0700.
 
 ## Optional model
 
@@ -68,8 +75,10 @@ medanonymize download-model
 ```
 
 Authenticate with `hf auth login` or set `HF_TOKEN` in the shell before the
-download. Use `--mode model` once the download finishes. Weights are not
-distributed in the package, container or Windows installer.
+download. The CLI and local server default to `auto`: they use the model when
+edsnlp and local weights are available, otherwise they warn and continue with
+rules. Use `--mode model` to require the model, or `--mode rules` to run only
+rules. Weights are not distributed in the package, container or Windows installer.
 
 ## Reproduce
 
