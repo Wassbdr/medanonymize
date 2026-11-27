@@ -137,6 +137,92 @@ def test_unicode_email_and_url_without_scheme():
     assert not any(label == "URL" for _, label in _hits("nom@www.portail.example"))
 
 
+def test_table_rules_preserve_cells_and_use_original_offsets():
+    source = (
+        "Données d'identité :\r\n"
+        "| **Nom** | LE FABLE | Prénom | Élise |\r\n"
+        "| Né(e) le|11/04/1958|Sexe|F|\n"
+        "IPP|9515054508|Séjour|781937346\n"
+        "| INS | 1 58 04 59 826 096 91 | Chambre | B-21 |\n"
+        "| profession | infirmière | Adresse|12 rue des Lilas|Ville|Paris|\n"
+        "| validé par | FAUCON É. | Courriel | élise @ local.example |"
+    )
+    assert anonymize(source) == (
+        "Données d'identité :\r\n"
+        "| **Nom** | <NOM> | Prénom | <NOM> |\r\n"
+        "| Né(e) le|<DATE_NAISSANCE>|Sexe|F|\n"
+        "IPP|<IPP>|Séjour|<NDA>\n"
+        "| INS | <NIR> | Chambre | <CHAMBRE> |\n"
+        "| profession | <PROFESSION> | Adresse|<ADRESSE>|Ville|<VILLE>|\n"
+        "| validé par | <NOM> | Courriel | <EMAIL> |"
+    )
+
+
+def test_table_labels_work_in_glued_rows_without_crossing_empty_cells_or_lines():
+    source = (
+        "|patient|le fable élise||| |IPP|9515054508| |Séjour|781937346|\n"
+        "|Nom|Prénom|\n"
+        "|Nom||IPP|\n"
+        "|---|---|\n"
+        "|Patiente|sous Inexium|\n"
+        "|Fable|"
+    )
+    assert anonymize(source) == (
+        "|patient|<NOM>||| |IPP|<IPP>| |Séjour|<NDA>|\n"
+        "|Nom|Prénom|\n"
+        "|Nom||IPP|\n"
+        "|---|---|\n"
+        "|Patiente|sous Inexium|\n"
+        "|Fable|"
+    )
+
+
+@pytest.mark.parametrize(("source", "value", "label"), [
+    ("numéro 25H56194", "25H56194", "NDA"),
+    ("n°12345", "12345", "NDA"),
+    ("N° de série PJN7873667", "PJN7873667", "NDA"),
+    ("Pacemaker série PJN7873667", "PJN7873667", "ID_PRO"),
+    ("Ordonnance sécurisée n° 089058180", "089058180", "NDA"),
+    ("| Prélèvement n° | 25H56194 |", "25H56194", "NDA"),
+    ("Réf : AC/ih", "AC/ih", "NDA"),
+    ("Référence: AB12345-CD", "AB12345-CD", "NDA"),
+    ("RPPS 10001966860 - ADELI", "10001966860", "ID_PRO"),
+    ("RPPS 103579511117", "103579511117", "ID_PRO"),
+    ("ADELI 29 1 91330 1 Dicté par", "29 1 91330 1", "ID_PRO"),
+    ("FINESS : 295443577 57 route", "295443577", "ID_PRO"),
+    ("| FINESS | 295443577 |", "295443577", "ID_PRO"),
+])
+def test_reference_and_professional_id_spans(source, value, label):
+    assert (value, label) in _hits(source)
+
+
+@pytest.mark.parametrize("text", [
+    "Réf : mg/L", "n° 1234", "Dose n° 12345 mg", "n° 12345mg",
+    "Référence : 12345,6", "Réf. 12345 µmol/L", "| Réf | 12345 UI/L |",
+    "n° 12345/67", "Numéro 12345 %", "| CRP mg/L | 12,8 |", "| Réf | 12345 | UI/L |",
+])
+def test_reference_rule_does_not_mask_clinical_values(text):
+    assert anonymize(text) == text
+
+
+@pytest.mark.parametrize("text", [
+    "RPPS : 90512345678", "RPPS : 1000196686000",
+    "ADELI : 2919133010", "FINESS : 12345678",
+])
+def test_wrong_professional_id_shape_not_given_professional_label(text):
+    assert not any(label == "ID_PRO" for _, label in _hits(text))
+
+
+@pytest.mark.parametrize(("phone", "extension"), [
+    ("01.02.03.04.05", "(poste 1234)"), ("+33 1 02 03 04 05", "poste 1234"),
+    ("+41 22 555 01 23", "p. 1234"),
+])
+def test_extension_is_masked_only_after_phone(phone, extension):
+    assert (phone, "TEL") in _hits(f"{phone} {extension}")
+    assert ("1234", "TEL") in _hits(f"{phone} {extension}")
+    assert not any(label == "TEL" for _, label in _hits(f"Voir {extension}"))
+
+
 def test_admin_context_handles_particles_and_ocr_contact_formats():
     from medanonymize import anonymize_text
 

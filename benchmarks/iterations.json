@@ -40,5 +40,13 @@
     ["Hard dev text/letter", "Recall: id_std / id_rare / mail / url", "25/72 -> 25/72; 66/192 -> 71/192; 39/48 -> 48/48; 0/24 -> 24/24", "0 / +5 / +9 / +24"],
     ["Hard dev text/letter", "Keep touched by category", "age_normal 12/12 -> 0; commune_trap 18/24 -> 0; eponym 2/96 -> 0; rule_trap 168/168 -> 0; score_fraction 24/72 -> 0; drug, eponym_bare, relative_date and word_collision unchanged at 0", "-224 total; 21/492 keep annotations unaligned before and after"],
     ["Existing benchmark, rules only", "Recall: main text / scan; held-out text / scan; keep touched", "99.5% / 95.8%; 99.4% / 95.9%; 0/324 in each variant", "unchanged"]
+  ],
+  "Round 3, item 5: Table and labelled identifiers": [
+    ["Normalize adjacent pipe cells with source offsets; add guarded reference, extension and professional ID rules", "Hard held-out text/letter: recall; keep touched", "775/1584 -> 1081/1584; 0/492 -> 0/492", "+306 identifiers / 0 keep touched"],
+    ["Same rules, office scans", "Hard held-out scan/letter-office: recall; keep touched", "707/1584 -> 803/1584; 0/492 -> 0/492", "+96 identifiers / 0 keep touched"],
+    ["Tune on dev only", "Hard dev text/letter: recall; keep touched", "769/1584 -> 1074/1584; 0/492 -> 0/492", "+305 identifiers / 0 keep touched"],
+    ["Same rules, office scans", "Hard dev scan/letter-office: recall; keep touched", "707/1584 -> 808/1584; 0/492 -> 0/492", "+101 identifiers / 0 keep touched"],
+    ["Hard dev text/letter", "Recall: id_rare / id_std / tel_short / all name annotations in table zones", "71/192 -> 192/192; 25/72 -> 72/72; 0/24 -> 24/24; 0/55 -> 52/55", "+121 / +47 / +24 / +52"],
+    ["Existing benchmark, rules only", "Recall: main text / scan; held-out text / scan; clinical terms touched; aligned structured leaks", "1038/1043 (99.5%) / 999/1043 (95.8%); 1065/1071 (99.4%) / 1027/1071 (95.9%); 0/324 and 0 aligned structured leaks in each variant", "unchanged"]
   ]
 }

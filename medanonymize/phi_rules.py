@@ -141,6 +141,11 @@ RE_TEL = re.compile(
 RE_TEL_ETRANGER = re.compile(
     r"(?<![\d/\-])(?:\+|00)(?:1|[2-9][0-9])(?:[ \t.\-]?\d){6,12}(?!\d)"
 )
+_EXTENSION = r"(?:poste[ \t]*\d{2,6}|p\.[ \t]*\d{3,6})"
+RE_TEL_EXTENSION = re.compile(
+    rf"[ \t]*(?:\([ \t]*({_EXTENSION})[ \t]*\)|({_EXTENSION})(?!\w))",
+    re.IGNORECASE,
+)
 
 # IBAN : présent dans les CR contenant une prise en charge financière ou un devis.
 RE_IBAN = re.compile(r"\b[A-Z]{2}\d{2}(?:[ \t]?[A-Z0-9]{4}){2,7}(?:[ \t]?[A-Z0-9]{1,4})?\b")
@@ -166,7 +171,7 @@ RE_ID_ASSURANCE = re.compile(
 _SIV_BLOCK = r"(?!SS|WW)[A-HJ-NP-TV-Z]{2}"
 RE_PLAQUE = re.compile(
     rf"\b(?:{_SIV_BLOCK}[ \t-]?(?!000)\d{{3}}[ \t-]?{_SIV_BLOCK}|"
-    r"[1-9]\d{0,3}[ \t-]+[A-Z]{1,3}[ \t-]+(?:0[1-9]|[1-8]\d|9[0-5]|2[AB]|97[1-6]))\b"
+    r"(?!0+(?!\d))\d{1,4}[ \t-]+[A-Z]{1,3}[ \t-]+(?:0[1-9]|[1-8]\d|9[0-5]|2[AB]|97[1-6]))\b"
 )
 RE_VEHICULE = re.compile(
     r"\b(?:immatricul\w*|v[ée]hicules?|plaques?|voitures?)\b", re.IGNORECASE
@@ -211,15 +216,46 @@ RE_IPP = re.compile(
 RE_NDA = re.compile(
     r"\b(?:NDA|N\.D\.A\.?|num[ée]ro[ \t]+de[ \t]+dossier|n[°o][ \t]*(?:de[ \t]*)?"
     r"(?:dossier|s[ée]jour|venue|admission|passage)|dossier[ \t]+n[°o]|"
-    r"s[ée]jour[ \t]+n[°o]|venue[ \t]+n[°o])"
+    r"s[ée]jour[ \t]+n[°o]|venue[ \t]+n[°o]|s[ée]jour(?=[ \t]*:))"
     r"[ \t]*(?:n[°o])?[ \t]*:?[ \t]*((?:[A-Z]-?)?\d[\dA-Z\-]{2,19})\b",
     re.IGNORECASE,
 )
 
+RE_RPPS = re.compile(
+    r"\bRPPS\b[ \t]*(?:n[°o])?[ \t]*:?[ \t]*(1[ \t-]*0(?:[ \t-]*\d){9}\d?)\b",
+    re.IGNORECASE,
+)
+RE_ADELI_FINESS = re.compile(
+    r"\b(?:ADELI|FINESS)\b[ \t]*(?:n[°o])?[ \t]*:?[ \t]*(\d(?:[ \t-]*\d){8})\b",
+    re.IGNORECASE,
+)
 RE_ID_PRO = re.compile(
-    r"\b(?:RPPS|ADELI|FINESS|SIRET|N[°o][ \t]*(?:d')?(?:ordre|inscription))"
+    r"\b(?:SIRET|N[°o][ \t]*(?:d')?(?:ordre|inscription))"
     r"[ \t]*(?:n[°o])?[ \t]*:?[ \t]*([\d \t\-]{8,20})",
     re.IGNORECASE,
+)
+_NUM_CUE = r"(?:n[°ºo]|num[ée]ro)"
+_NUMBER_SIGN = r"n[°º](?=[^\W_])"
+_REF_CUE = r"(?:r[ée]f\.?|r[ée]f[ée]rence)"
+_VALUE_SEPARATOR = r"(?:[ \t]*:[ \t]*|[ \t]+)"
+RE_NUMBER_REFERENCE = re.compile(
+    rf"\b(?:(?:(?P<device>pacemaker[ \t]+(?:{_NUM_CUE}[ \t]+(?:de[ \t]+)?)?s[ée]rie)|"
+    rf"{_NUM_CUE}(?:[ \t]+(?:de[ \t]+)?s[ée]rie)?|{_REF_CUE}){_VALUE_SEPARATOR}|{_NUMBER_SIGN})"
+    r"(?P<value>[^\W_]+(?:-[^\W_]+)*)\b",
+    re.IGNORECASE,
+)
+RE_DICTATION_REF = re.compile(
+    rf"\b(?i:{_REF_CUE}){_VALUE_SEPARATOR}([A-ZÀ-Ÿ]{{2,4}}/[A-Za-zÀ-ÿ]{{2,4}})\b"
+)
+_CLINICAL_UNIT = (
+    r"(?:[mµμun]?g|kg|[mµμu]?mol|(?:m|d|c|µ|μ)?l(?!['’])|mm(?:hg)?|cm|"
+    r"UI|IU|U|mUI|Giga|bpm|Hz|kPa|kcal|ans?|unit[ée]s?|cellules?|comprim[ée]s?)\b|%"
+)
+RE_REFERENCE_UNIT = re.compile(rf"\d+[ \t]*(?:\|[ \t]*)?(?:{_CLINICAL_UNIT})", re.IGNORECASE)
+RE_REFERENCE_MEASUREMENT = re.compile(r"(?:[.,/]\d|[ \t]*[%/])")
+RE_CLINICAL_REFERENCE_CUE = re.compile(
+    r"\b(?:dose|posologie|concentration|valeur|r[ée]sultat|glyc[ée]mie|"
+    r"cr[ée]atinine|h[ée]moglobine|plaquettes|leucocytes|CRP)[ \t]+$", re.IGNORECASE
 )
 
 RE_CHAMBRE = re.compile(
@@ -234,10 +270,10 @@ RE_ZIP_VILLE = re.compile(
     r"(?:[ \t]+([A-ZÀ-Ÿ][A-ZÀ-Ÿa-zà-ÿ\-']{1,24}(?:[ \t\-][A-ZÀ-Ÿ][A-ZÀ-Ÿa-zà-ÿ\-']{1,24}){0,3}))?"
 )
 
-# Adresse : borne à 60 caractères et s'arrête au premier `\n`, `,` ou code postal.
+# Adresse : borne à 60 caractères et s'arrête en fin de cellule ou devant un code postal.
 RE_ADRESSE = re.compile(
     rf"\b\d{{1,4}}(?:[ \t]?(?:bis|ter|quater))?[ \t]+(?:{VOIES})\b[ \t]+"
-    r"[^\n,;]{2,60}?(?=[,;\n]|[ \t]\d{5}|$)",
+    r"[^\n,;|]{2,60}?(?=[,;\n|]|[ \t]\d{5}|$)",
     re.IGNORECASE,
 )
 
@@ -304,7 +340,7 @@ RE_PROFESSION = re.compile(
     r"(?P<role>exerce[ \t]+(?:comme|en[ \t]+tant[ \t]+que)|travaille[ \t]+comme)|"
     r"travaille[ \t]+(?:chez|[àa])|salari[ée]e?[ \t]+(?:chez|de)|"
     r"employ[ée]e?[ \t]+(?:chez|de))"
-    r"(?:[ \t]*:[ \t]*|[ \t]+)(?P<value>[^\n,.;:!?]{3,45})"
+    r"(?:[ \t]*:[ \t]*|[ \t]+)(?P<value>[^\n,.;:!?|]{3,45})"
 )
 RE_PROFESSION_STOP = re.compile(
     r"\b(?:[àa]|au|aux|avec|chez|de|des|du|dans|en|depuis|pour|par|sous|sans|"
@@ -341,15 +377,23 @@ RE_NOM_MAJUSCULES = re.compile(
 
 # Les libellés les plus spécifiques d'abord : « nom de naissance » doit être essayé
 # avant « nom », sinon l'alternance s'arrête sur le préfixe court.
-RE_NOM_APRES_LABEL = re.compile(
-    r"\b(?i:nom[ \t]+de[ \t]+naissance|nom[ \t]+d'usage|nom[ \t]+de[ \t]+jeune[ \t]+fille|"
+_NAME_LABELS = (
+    r"nom[ \t]+de[ \t]+naissance|nom[ \t]+d'usage|nom[ \t]+de[ \t]+jeune[ \t]+fille|"
     r"patiente|patient|pr[ée]nom|nom|b[ée]n[ée]ficiaire|assur[ée]e?|adress[ée]e?[ \t]+par|"
     r"demandeur|prescripteur|op[ée]rateur|r[ée]dacteur|signataire|correspondant|destinataire|"
     r"[àa][ \t]+l['’]attention[ \t]+de|sign[ée]e?[ \t]+par|valid[ée]e?[ \t]+par|"
-    r"m[ée]decin[ \t]+(?:traitant|prescripteur|adresseur|r[ée]f[ée]rent))"
-    r"[ \t]*:?[ \t]+"
-    rf"({_PREFIXE_MINUSCULE}{_TOKEN_NOM}{_SUITE_NOM})"
+    r"m[ée]decin[ \t]+(?:traitant|prescripteur|adresseur|r[ée]f[ée]rent)"
 )
+RE_NOM_APRES_LABEL = re.compile(
+    rf"\b(?i:{_NAME_LABELS}){_VALUE_SEPARATOR}"
+    rf"({_PREFIXE_MINUSCULE}{_TOKEN_NOM}{_SUITE_NOM}(?:[ \t]+[A-ZÀ-Ÿ]\.)?)"
+)
+_TABLE_NAME_TOKEN = r"[^\W\d_]+(?:['’\-][^\W\d_]+)*\.?"
+RE_TABLE_NAME = re.compile(
+    rf"(?i:{_NAME_LABELS})[ \t]*:[ \t]*({_TABLE_NAME_TOKEN}(?:[ \t]+{_TABLE_NAME_TOKEN}){{0,4}})"
+)
+RE_NAME_LABEL = re.compile(_NAME_LABELS, re.IGNORECASE)
+RE_TABLE_PIPE = re.compile(r"(?<!\\)\|")
 
 # Longueur maximale acceptée pour un empan issu des règles : garde-fou contre toute
 # sur-capture résiduelle qui effacerait du contenu clinique.
@@ -362,6 +406,7 @@ def _digits(raw: str) -> str:
 
 def _trim_tokens(
     text: str, start: int, end: int, stopset: set[str], *, keep_leading: set[str] | None = None,
+    lowercase_particles: bool = False,
 ) -> tuple[int, int] | None:
     """
     Rogner aux extrémités les tokens qui ne peuvent pas appartenir à l'entité.
@@ -377,7 +422,8 @@ def _trim_tokens(
         tokens.pop()
     while tokens and _clean(tokens[0][0]) in stopset:
         raw = tokens[0][0]
-        if len(tokens) > 1 and keep_leading and raw[0].isupper() and _clean(raw) in keep_leading:
+        if (len(tokens) > 1 and keep_leading and _clean(raw) in keep_leading
+                and (raw[0].isupper() or lowercase_particles)):
             break
         tokens.pop(0)
     if not tokens:
@@ -385,9 +431,14 @@ def _trim_tokens(
     return start + tokens[0][1], start + tokens[-1][2]
 
 
-def _trim_name(text: str, start: int, end: int) -> tuple[int, int] | None:
+def _trim_name(
+    text: str, start: int, end: int, *, lowercase_particles: bool = False,
+) -> tuple[int, int] | None:
     """Rogner les tokens capitalisés qui ne sont pas des noms de personne."""
-    return _trim_tokens(text, start, end, NOT_A_NAME, keep_leading={"le", "la", "du", "des"})
+    return _trim_tokens(
+        text, start, end, NOT_A_NAME, keep_leading={"le", "la", "du", "des"},
+        lowercase_particles=lowercase_particles,
+    )
 
 
 def _add(
@@ -399,32 +450,10 @@ def _add(
     spans.append(PhiSpan(start, end, label, source="rules"))
 
 
-def find_phi(text: str) -> list[PhiSpan]:
-    """Localiser toutes les entités identifiantes détectables par règles."""
+def _find_labelled_phi(
+    text: str, *, table: bool = False, unit_after_value: bool = False,
+) -> list[PhiSpan]:
     spans: list[PhiSpan] = []
-
-    for regex, label in (
-        (RE_MAIL, "MAIL"),
-        (RE_TEL, "TEL"),
-        (RE_TEL_ETRANGER, "TEL"),
-        (RE_IBAN, "IBAN"),
-        (RE_DATE_NUM, "DATE"),
-        (RE_DATE_TXT, "DATE"),
-        (RE_DATE_PARTIELLE, "DATE"),
-    ):
-        for match in regex.finditer(text):
-            _add(spans, match.start(), match.end(), label)
-
-    for match in RE_URL.finditer(text):
-        end = match.start() + len(match[0].rstrip(".,;:!?)]}"))
-        _add(spans, match.start(), end, "URL", max_len=124)
-
-    for match in RE_PLAQUE.finditer(text):
-        before = text[max(0, match.start() - VEHICLE_CONTEXT):match.start()].rsplit("\n", 1)[-1]
-        after = text[match.end():match.end() + VEHICLE_CONTEXT].split("\n", 1)[0]
-        if RE_VEHICULE.search(before) or RE_VEHICULE.search(after):
-            _add(spans, match.start(), match.end(), "PLAQUE")
-
     for match in RE_DATE_NAISSANCE.finditer(text):
         _add(spans, match.start(1), match.end(1), "DATE_NAISSANCE")
 
@@ -434,11 +463,6 @@ def find_phi(text: str) -> list[PhiSpan]:
     for match in RE_IBAN_LABEL.finditer(text):
         _add(spans, match.start(1), match.end(1), "IBAN")
 
-    # NIR : valider par comptage de chiffres (13 sans clé, 15 avec).
-    for match in RE_SECU_CANDIDAT.finditer(text):
-        raw = match.group(0).rstrip(" \t.-")
-        if len(_digits(raw)) in (13, 15):
-            _add(spans, match.start(), match.start() + len(raw), "SECU")
     for match in RE_SECU_MOTCLE.finditer(text):
         raw = match.group(1).rstrip(" \t.-")
         if len(_digits(raw)) >= 13:
@@ -447,6 +471,8 @@ def find_phi(text: str) -> list[PhiSpan]:
     for regex, label in (
         (RE_IPP, "IPP"),
         (RE_NDA, "NDA"),
+        (RE_RPPS, "ID_PRO"),
+        (RE_ADELI_FINESS, "ID_PRO"),
         (RE_ID_PRO, "ID_PRO"),
         (RE_CHAMBRE, "CHAMBRE"),
         (RE_ID_ASSURANCE, "ID_ASSURANCE"),
@@ -454,6 +480,21 @@ def find_phi(text: str) -> list[PhiSpan]:
         for match in regex.finditer(text):
             raw = match.group(1).rstrip(" \t.-")
             _add(spans, match.start(1), match.start(1) + len(raw), label, max_len=24)
+
+    for match in RE_NUMBER_REFERENCE.finditer(text):
+        start, end = match.span("value")
+        if len(_digits(match["value"])) < 5:
+            continue
+        if RE_REFERENCE_UNIT.match(text, start) or (unit_after_value and match["value"].isdigit()):
+            continue
+        if RE_REFERENCE_MEASUREMENT.match(text, end):
+            continue
+        if RE_CLINICAL_REFERENCE_CUE.search(text[max(0, match.start() - 32):match.start()]):
+            continue
+        _add(spans, start, end, "ID_PRO" if match["device"] else "NDA", max_len=32)
+
+    for match in RE_DICTATION_REF.finditer(text):
+        _add(spans, *match.span(1), "NDA")
 
     for match in RE_PROFESSION.finditer(text):
         value = match["value"].strip()
@@ -469,6 +510,106 @@ def find_phi(text: str) -> list[PhiSpan]:
         start = match.start("value") + len(match["value"]) - len(match["value"].lstrip())
         _add(spans, start, start + len(value), "PROFESSION", max_len=45)
 
+    if table:
+        name = RE_TABLE_NAME.fullmatch(text)
+        if (name and not re.match(r"(?i:sous)\b", name[1])
+                and not RE_NAME_LABEL.fullmatch(name[1])):
+            trimmed = _trim_name(text, *name.span(1), lowercase_particles=True)
+            if trimmed:
+                _add(spans, *trimmed, "NOM", max_len=60)
+
+    for regex in (RE_NOM_CIVILITE, RE_NOM_PARENTE, RE_NOM_APRES_LABEL):
+        if table and regex is RE_NOM_APRES_LABEL:
+            continue
+        for match in regex.finditer(text):
+            if re.match(r"(?i:sous)\b", match[1]):
+                continue
+            trimmed = _trim_name(text, *match.span(1))
+            if trimmed:
+                _add(spans, *trimmed, "NOM", max_len=60)
+
+    for match in RE_INITIALE.finditer(text):
+        raw = match.group(1).rstrip(" \t")
+        _add(spans, match.start(1), match.start(1) + len(raw), "NOM", max_len=12)
+
+    for start, end in find_communes(text):
+        if RE_WEAK_CITY_CUE.search(text[max(0, start - 12):start]):
+            if not text[start].isupper() or text[start:end].casefold() in WEAK_CITY_WORDS:
+                continue
+        _add(spans, start, end, "VILLE")
+    return spans
+
+
+def _find_table_phi(text: str) -> list[PhiSpan]:
+    spans: list[PhiSpan] = []
+    row_start = 0
+    for line in text.splitlines(keepends=True):
+        row = line.rstrip("\r\n")
+        pipes = [m.start() for m in RE_TABLE_PIPE.finditer(row)]
+        if pipes:
+            cells = [
+                (row[start:end], start)
+                for start, end in zip([0, *(pos + 1 for pos in pipes)], [*pipes, len(row)], strict=True)
+            ]
+            for (raw_label, _), (raw_value, offset) in zip(cells, cells[1:]):
+                label, value = raw_label.strip().strip("*").strip(), raw_value.strip()
+                if not label or not value:
+                    continue
+                prefix = label.rstrip(":") + " : "
+                value_start = row_start + offset + len(raw_value) - len(raw_value.lstrip())
+                unit_after_value = value.isdigit() and RE_REFERENCE_UNIT.match(row, value_start - row_start)
+                for span in _find_labelled_phi(
+                    prefix + value, table=True, unit_after_value=bool(unit_after_value),
+                ):
+                    if span.start >= len(prefix):
+                        _add(spans, value_start + span.start - len(prefix),
+                             value_start + span.end - len(prefix), span.label)
+        row_start += len(line)
+    return spans
+
+
+def find_phi(text: str) -> list[PhiSpan]:
+    """Localiser toutes les entités identifiantes détectables par règles."""
+    spans = _find_labelled_phi(text)
+    if "|" in text:
+        spans.extend(_find_table_phi(text))
+
+    for regex, label in (
+        (RE_MAIL, "MAIL"),
+        (RE_IBAN, "IBAN"),
+        (RE_DATE_NUM, "DATE"),
+        (RE_DATE_TXT, "DATE"),
+        (RE_DATE_PARTIELLE, "DATE"),
+    ):
+        for match in regex.finditer(text):
+            _add(spans, match.start(), match.end(), label)
+
+    for regex in (RE_TEL, RE_TEL_ETRANGER):
+        for match in regex.finditer(text):
+            _add(spans, match.start(), match.end(), "TEL")
+            extension = RE_TEL_EXTENSION.match(text, match.end())
+            if extension:
+                value = extension[1] or extension[2]
+                digits = _digits(value)
+                end = extension.end(1 if extension[1] else 2)
+                _add(spans, end - len(digits), end, "TEL")
+
+    for match in RE_URL.finditer(text):
+        end = match.start() + len(match[0].rstrip(".,;:!?)]}"))
+        _add(spans, match.start(), end, "URL", max_len=124)
+
+    for match in RE_PLAQUE.finditer(text):
+        before = text[max(0, match.start() - VEHICLE_CONTEXT):match.start()].rsplit("\n", 1)[-1]
+        after = text[match.end():match.end() + VEHICLE_CONTEXT].split("\n", 1)[0]
+        if RE_VEHICULE.search(before) or RE_VEHICULE.search(after):
+            _add(spans, match.start(), match.end(), "PLAQUE")
+
+    # NIR : valider par comptage de chiffres (13 sans clé, 15 avec).
+    for match in RE_SECU_CANDIDAT.finditer(text):
+        raw = match.group(0).rstrip(" \t.-")
+        if len(_digits(raw)) in (13, 15):
+            _add(spans, match.start(), match.start() + len(raw), "SECU")
+
     # Seuls les âges élevés sont masqués : « 45 ans » n'identifie personne, « 97 ans »
     # singularise. Le pipeline peut aussi les généraliser (voir `generalisation`).
     for match in RE_AGE.finditer(text):
@@ -479,6 +620,9 @@ def find_phi(text: str) -> list[PhiSpan]:
             continue
 
     for match in RE_ZIP_VILLE.finditer(text):
+        if (RE_REFERENCE_UNIT.match(text, match.start(1))
+                or RE_REFERENCE_MEASUREMENT.match(text, match.end(1))):
+            continue
         _add(spans, match.start(1), match.end(1), "ZIP", max_len=6)
         if match.group(2):
             # Le nom de commune peut être suivi d'un libellé administratif quand le
@@ -490,13 +634,7 @@ def find_phi(text: str) -> list[PhiSpan]:
                 _add(spans, *trimmed, "VILLE", max_len=40)
 
     for match in RE_ADRESSE.finditer(text):
-        _add(spans, match.start(), match.end(), "ADRESSE")
-
-    for start, end in find_communes(text):
-        if RE_WEAK_CITY_CUE.search(text[max(0, start - 12):start]):
-            if not text[start].isupper() or text[start:end].casefold() in WEAK_CITY_WORDS:
-                continue
-        _add(spans, start, end, "VILLE")
+        _add(spans, match.start(), match.start() + len(match[0].rstrip()), "ADRESSE")
 
     for regex in (RE_ETAB_LONG, RE_ETAB_ABBR):
         for match in regex.finditer(text):
@@ -512,18 +650,6 @@ def find_phi(text: str) -> list[PhiSpan]:
             tail = tail.rstrip()
             if tail and _clean(tail.split()[-1]) not in {"de", "du", "des", "le", "la", "les"}:
                 _add(spans, match.start(), match.start() + head.end() + len(tail), "HOPITAL")
-
-    for regex in (RE_NOM_CIVILITE, RE_NOM_APRES_LABEL, RE_NOM_PARENTE):
-        for match in regex.finditer(text):
-            if re.match(r"(?i:sous)\b", match[1]):
-                continue
-            trimmed = _trim_name(text, match.start(1), match.end(1))
-            if trimmed:
-                _add(spans, *trimmed, "NOM", max_len=60)
-
-    for match in RE_INITIALE.finditer(text):
-        raw = match.group(1).rstrip(" \t")
-        _add(spans, match.start(1), match.start(1) + len(raw), "NOM", max_len=12)
 
     for match in RE_NOM_MAJUSCULES.finditer(text):
         surname, given = match.group(1), match.group(2)
