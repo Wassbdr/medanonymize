@@ -23,10 +23,17 @@ import logging
 import os
 import re
 import sys
-from collections.abc import Callable, Collection
+from collections import Counter, deque
+from collections.abc import Callable, Collection, Iterator
+from concurrent.futures import ProcessPoolExecutor
+from contextlib import redirect_stdout
+from dataclasses import dataclass, field
 from datetime import date
 from importlib.util import find_spec
+from itertools import islice
+from multiprocessing import get_context
 from pathlib import Path
+from time import perf_counter
 from typing import Literal
 
 from medanonymize.clinical_guards import (
@@ -205,6 +212,7 @@ def _render(
     name_tags: NameTags | None = None,
     generalise_mode: bool = False,
     birth_precision: str = "year",
+    output_spans: list[dict[str, int | str]] | None = None,
 ) -> str:
     """
     Remplacer chaque empan par sa balise, sa valeur décalée, ou sa forme généralisée.
@@ -216,16 +224,23 @@ def _render(
     spans = merge_spans(spans)
     if name_tags is not None:
         replacements = replacements | name_tags.replacements(text, spans)
-    out = text
-    for span in reversed(spans):
+    out: list[str] = []
+    cursor = offset = 0
+    for span in spans:
         literal = replacements.get(span.start)
         if literal is None and generalise_mode:
             literal = generalise(
                 span.label, text[span.start : span.end], birth_precision=birth_precision
             )
         tag = literal if literal is not None else PHI_TAGS.get(span.label, f"<{span.label}>")
-        out = out[: span.start] + tag + out[span.end :]
-    return out
+        out.extend((text[cursor:span.start], tag))
+        offset += span.start - cursor
+        if output_spans is not None:
+            output_spans.append({"start": offset, "end": offset + len(tag), "label": span.label})
+        offset += len(tag)
+        cursor = span.end
+    out.append(text[cursor:])
+    return "".join(out)
 
 
 def build_nlp_pipeline(*, require_model: bool = True):
@@ -462,6 +477,23 @@ def process_pdf_pipeline(
     return anonymized
 
 
+def _pdf_redactions(
+    input_pdf: str | Path, result: ExtractionResult, text: str, nlp, *,
+    date_mode: DateMode, birthdate_mode: DateMode | None, age_mode: AgeMode,
+    entity_types: Collection[str] | None,
+) -> tuple[list[PhiSpan], dict[int, str]]:
+    spans, replacements = _resolve_dates(
+        text,
+        find_all_phi(text, nlp, entity_types=entity_types, ocr=result.ocr_used),
+        date_mode=date_mode,
+        birthdate_mode=birthdate_mode,
+        identity_text=result.markdown,
+        fallback_seed=lambda: _pdf_date_seed(input_pdf),
+    )
+    spans, ages = _resolve_ages(text, spans, age_mode=age_mode)
+    return spans, replacements | ages
+
+
 def process_pdf_detailed(
     input_pdf: str | Path,
     *,
@@ -494,16 +526,13 @@ def process_pdf_detailed(
         nlp = build_nlp_pipeline()
 
     def treat(text: str) -> str:
-        spans, replacements = _resolve_dates(
-            text,
-            find_all_phi(text, nlp, entity_types=entity_types, ocr=result.ocr_used),
+        spans, replacements = _pdf_redactions(
+            input_pdf, result, text, nlp,
             date_mode=date_mode,
             birthdate_mode=birthdate_mode,
-            identity_text=result.markdown,
-            fallback_seed=lambda: _pdf_date_seed(input_pdf),
+            age_mode=age_mode,
+            entity_types=entity_types,
         )
-        spans, remplacements_age = _resolve_ages(text, spans, age_mode=age_mode)
-        replacements |= remplacements_age
         return _render(
             text,
             spans,
@@ -602,9 +631,13 @@ def _build_parser() -> argparse.ArgumentParser:
             "`medanonymize download-model` (télécharge eds-pseudo avec votre accès HuggingFace)."
         ),
     )
-    parser.add_argument("pdf", nargs="?", help="Fichier PDF ou dossier de PDF (non récursif)")
+    parser.add_argument("pdf", nargs="?", help="Fichier PDF ou dossier de PDF")
     parser.add_argument("--pdf", dest="pdf_option", help=argparse.SUPPRESS)
-    parser.add_argument("-o", "--output", help="Fichier texte ou dossier de sortie")
+    parser.add_argument("-o", "--output", help="Fichier ou dossier de sortie")
+    parser.add_argument("--jobs", type=int, default=1, metavar="N", help="Nombre de processus pour un lot")
+    parser.add_argument("--recursive", action="store_true", help="Inclure les sous-dossiers")
+    parser.add_argument("--report", type=Path, metavar="FICHIER", help="Écrire un rapport JSON sans identifiants")
+    parser.add_argument("--format", choices=("text", "json"), default="text", help="Format des sorties")
     parser.add_argument("--entities", metavar="TYPES", help="Types séparés par des virgules : "
                         + ", ".join(sorted(PHI_TAGS)))
     parser.add_argument(
@@ -697,7 +730,7 @@ def _make_output_dir(path: Path) -> None:
 def _write_private_text(path: Path, content: str) -> None:
     _make_output_dir(path.parent)
     if os.name == "nt":
-        path.write_text(content, encoding="utf-8")
+        path.write_text(content, encoding="utf-8", newline="")
         return
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
     with os.fdopen(fd, "w", encoding="utf-8", newline="") as stream:
@@ -706,67 +739,172 @@ def _write_private_text(path: Path, content: str) -> None:
         stream.write(content)
 
 
-def _process_cli_file(
-    source: Path, output: Path | None, args: argparse.Namespace, nlp, index: int,
-    name_tags: NameTags | None = None,
-) -> int:
+@dataclass
+class _CliDocument:
+    text: str = ""
+    spans: list[PhiSpan] = field(default_factory=list)
+    replacements: dict[int, str] = field(default_factory=dict)
+    sections: dict[str, tuple[str, list[PhiSpan], dict[int, str]]] = field(default_factory=dict)
+    pages: int | None = None
+    ocr_used: bool | None = None
+    warnings: list[str] = field(default_factory=list)
+    seconds: float = 0
+    status: int = 0
+
+
+def _prepare_cli_file(source: Path, args: argparse.Namespace, nlp) -> _CliDocument:
+    started = perf_counter()
+    document = _CliDocument()
     try:
-        if output is not None and output.resolve() == source.resolve():
-            raise ValueError("Choisissez une sortie distincte du fichier PDF source.")
-        detailed = process_pdf_detailed(
-            source,
-            nlp=nlp,
-            body_only=not args.full,
-            require_model=args.mode == "model",
-            date_mode=args.date_mode,
-            birthdate_mode=args.birthdate_mode,
-            age_mode=args.age_mode,
-            generalise_mode=args.generalise,
-            birth_precision=args.birth_precision,
-            entity_types=args.entities,
-            tags=args.tags,
-            name_tags=name_tags,
-            include_sections=args.sections and output is None,
-        )
-        if output is not None:
-            _write_private_text(output, detailed["anonymized"])
-    except FileNotFoundError as exc:
-        logger.error(exc)
-        return 2
-    except ModelUnavailableError as exc:
-        logger.error(exc)
-        return 4
-    except ExtractionError as exc:
-        logger.error(exc)
-        return 5
-    except MedAnonymizeError as exc:
-        logger.critical("Échec de l'exécution du pipeline : %s", exc)
-        return 3
-    except (OSError, ValueError) as exc:
-        logger.error("%s. Vérifiez les chemins et les droits d'accès.", exc)
-        return 2
+        result = extract(source)
+        document.pages = result.pages
+        document.ocr_used = result.ocr_used
+        if result.metadata_phi:
+            document.warnings.append("identifying_pdf_metadata")
+        if result.illegible_lines:
+            document.warnings.append("unreadable_lines")
+        if "keep" in (args.date_mode, args.birthdate_mode):
+            document.warnings.append("dates_kept")
+        if args.age_mode == "keep":
+            document.warnings.append("ages_kept")
 
-    if output is not None:
-        logger.info("Document %04d : fichier anonymisé sauvegardé", index)
-    elif args.sections:
-        print(json.dumps(detailed["sections"], ensure_ascii=False, indent=2))
-    else:
-        print("\n--- TEXTE ANONYMISÉ ---\n")
-        print(detailed["anonymized"])
+        def prepare(text: str) -> tuple[str, list[PhiSpan], dict[int, str]]:
+            spans, replacements = _pdf_redactions(
+                source, result, text, nlp, date_mode=args.date_mode,
+                birthdate_mode=args.birthdate_mode, age_mode=args.age_mode, entity_types=args.entities,
+            )
+            return text, spans, replacements
 
-    logger.info(
-        "%d entités identifiantes remplacées (dates : %s)%s",
-        detailed["total_phi"],
-        args.date_mode,
-        " (OCR utilisé)" if detailed["ocr_used"] else "",
-    )
-    if detailed["metadata_phi"]:
-        logger.warning(
-            "Métadonnées identifiantes dans le PDF source (%s) : le fichier d'origine "
-            "n'est pas anonymisé, seul le texte extrait l'est.",
-            ", ".join(detailed["metadata_phi"]),
+        document.text, document.spans, document.replacements = prepare(
+            result.markdown if args.full else result.body
         )
-    return 0
+        if args.sections and not args.output:
+            document.sections = {name: prepare(text) for name, text in result.sections.items()}
+    except ModelUnavailableError:
+        document.status = 4
+        document.warnings.append("model_unavailable")
+    except ExtractionError:
+        document.status = 5
+        document.warnings.append("extraction_failed")
+    except MedAnonymizeError:
+        document.status = 3
+        document.warnings.append("processing_failed")
+    except (OSError, ValueError):
+        document.status = 2
+        document.warnings.append("input_unavailable")
+    document.seconds = perf_counter() - started
+    return document
+
+
+_worker_args: argparse.Namespace
+_worker_nlp = None
+_worker_mode_ready = False
+
+
+def _init_cli_worker(args: argparse.Namespace) -> None:
+    global _worker_args, _worker_mode_ready, _worker_nlp
+    _worker_args, _worker_mode_ready, _worker_nlp = args, False, None
+    logging.basicConfig(level=logging.WARNING)
+
+
+def _prepare_in_worker(path: Path) -> _CliDocument:
+    global _worker_mode_ready, _worker_nlp
+    if not _worker_mode_ready:
+        try:
+            _, _worker_nlp = select_detection_mode(_worker_args.mode)
+        except ModelUnavailableError as exc:
+            logger.error(exc)
+            return _CliDocument(warnings=["model_unavailable"], status=4)
+        _worker_mode_ready = True
+    return _prepare_cli_file(path, _worker_args, _worker_nlp)
+
+
+def _prepare_batch(inputs: list[Path], args: argparse.Namespace, nlp) -> Iterator[_CliDocument]:
+    if args.jobs == 1:
+        for pdf in inputs:
+            yield _prepare_cli_file(pdf, args, nlp)
+        return
+
+    workers = min(args.jobs, len(inputs))
+    with ProcessPoolExecutor(
+        max_workers=workers, mp_context=get_context("spawn"),
+        initializer=_init_cli_worker, initargs=(args,),
+    ) as pool:
+        paths = iter(inputs)
+        pending = deque(pool.submit(_prepare_in_worker, pdf) for pdf in islice(paths, 2 * workers))
+        while pending:
+            document = pending.popleft().result()
+            if path := next(paths, None):
+                pending.append(pool.submit(_prepare_in_worker, path))
+            yield document
+
+
+def _finish_cli_file(
+    document: _CliDocument, output: Path | None, args: argparse.Namespace, index: int,
+    name_tags: NameTags | None,
+) -> tuple[int, dict]:
+    started = perf_counter()
+    output_spans: list[dict[str, int | str]] = []
+
+    def render(text: str, spans: list[PhiSpan], replacements: dict[int, str], *, collect=False) -> str:
+        return _render(
+            text, spans, replacements, name_tags=name_tags,
+            generalise_mode=args.generalise, birth_precision=args.birth_precision,
+            output_spans=output_spans if collect else None,
+        )
+
+    if not document.status:
+        try:
+            anonymized = render(document.text, document.spans, document.replacements, collect=True)
+            content = anonymized
+            if args.format == "json":
+                content = json.dumps({"text": anonymized, "spans": output_spans}, ensure_ascii=False, indent=2)
+            if output is not None:
+                _write_private_text(output, content)
+                logger.info("Document %04d : fichier anonymisé sauvegardé", index)
+            elif args.sections:
+                sections = {name: render(*parts) for name, parts in document.sections.items()}
+                print(json.dumps(sections, ensure_ascii=False, indent=2))
+            elif args.format == "json":
+                print(content)
+            else:
+                print("\n--- TEXTE ANONYMISÉ ---\n")
+                print(content)
+            logger.info(
+                "%d entités identifiantes remplacées (dates : %s)%s",
+                len(output_spans), args.date_mode, " (OCR utilisé)" if document.ocr_used else "",
+            )
+        except MedAnonymizeError as exc:
+            logger.critical("Échec de l'exécution du pipeline : %s", exc)
+            document.status = 3
+            document.warnings.append("processing_failed")
+        except (OSError, ValueError):
+            document.status = 2
+            document.warnings.append("output_unavailable")
+
+    if document.status:
+        logger.error("Document %04d : traitement impossible (%s).", index, document.warnings[-1])
+    if "identifying_pdf_metadata" in document.warnings:
+        logger.warning("Métadonnées identifiantes : le PDF source n'est pas anonymisé.")
+    return document.status, {
+        "output_name": output.name if output is not None else None,
+        "pages": document.pages,
+        "ocr_used": document.ocr_used,
+        "counts": dict(sorted(Counter(span["label"] for span in output_spans).items())),
+        "warnings": document.warnings,
+        "seconds": round(document.seconds + perf_counter() - started, 6),
+    }
+
+
+def _write_cli_report(path: Path | None, reports: list[dict]) -> bool:
+    if path is None:
+        return True
+    try:
+        _write_private_text(path, json.dumps({"files": reports}, ensure_ascii=False, indent=2) + "\n")
+    except OSError:
+        logger.error("Impossible d'écrire le rapport. Vérifiez les droits d'accès.")
+        return False
+    return True
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -777,6 +915,10 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("indiquez le PDF à traiter : medanonymize compte_rendu.pdf -o sortie.txt")
     if args.no_model:
         args.mode = "rules"
+    if args.jobs < 1 or (os.name == "nt" and args.jobs > 61):
+        parser.error("--jobs doit être positif et ne peut pas dépasser 61 sous Windows")
+    if args.sections and args.format == "json":
+        parser.error("--sections et --format json sont incompatibles")
     if args.entities is not None:
         args.entities = {name.strip().upper() for name in args.entities.split(",")}
         if unknown := args.entities - PHI_TAGS.keys():
@@ -790,17 +932,40 @@ def main(argv: list[str] | None = None) -> int:
     if not source.is_file() and not source.is_dir():
         logger.error("Le fichier PDF spécifié n'existe pas.")
         return 2
-    try:
-        args.mode, nlp = select_detection_mode(args.mode)
-    except ModelUnavailableError as exc:
-        logger.error(exc)
-        return 4
+    nlp = None
+    if args.jobs == 1 or not source.is_dir():
+        try:
+            args.mode, nlp = select_detection_mode(args.mode)
+        except ModelUnavailableError as exc:
+            logger.error(exc)
+            return 4
+    if args.report is not None and args.report.resolve().suffix.lower() == ".pdf":
+        parser.error("--report ne doit pas écraser un PDF")
+    _warn_if_keeping_dates(args.date_mode, args.birthdate_mode)
+    name_tags = NameTags() if args.tags == "numbered" else None
     if not source.is_dir():
-        return _process_cli_file(source, output, args, nlp, 1)
+        if args.recursive or args.jobs != 1:
+            parser.error("--recursive et --jobs sont réservés aux dossiers")
+        if output is not None and output.resolve() == source.resolve():
+            logger.error("Choisissez une sortie distincte du fichier PDF source.")
+            return 2
+        if output is not None and args.report is not None and args.report.resolve() == output.resolve():
+            parser.error("--report et -o doivent désigner des fichiers distincts")
+        if args.format == "json" and output is None:
+            with redirect_stdout(sys.stderr):
+                document = _prepare_cli_file(source, args, nlp)
+        else:
+            document = _prepare_cli_file(source, args, nlp)
+        status, details = _finish_cli_file(document, output, args, 1, name_tags)
+        return status if _write_cli_report(args.report, [details]) else 2
     if output is None or (output.exists() and not output.is_dir()):
         parser.error("pour un dossier de PDF, indiquez un dossier de sortie avec -o")
     try:
-        inputs = sorted(p for p in source.iterdir() if p.is_file() and p.suffix.lower() == ".pdf")
+        paths = source.rglob("*") if args.recursive else source.iterdir()
+        inputs = sorted(
+            (p for p in paths if p.is_file() and p.suffix.lower() == ".pdf"),
+            key=lambda p: p.relative_to(source).as_posix(),
+        )
     except OSError as exc:
         logger.error("Impossible de lire le dossier : %s", exc)
         return 2
@@ -808,23 +973,34 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("aucun fichier PDF trouvé dans le dossier d'entrée")
 
     status = 0
+    reports = []
     manifest = io.StringIO(newline="")
     writer = csv.writer(manifest)
     writer.writerow(("input_path", "output_name"))
-    name_tags = NameTags() if args.tags == "numbered" else None
-    for index, pdf in enumerate(inputs, 1):
-        destination = output / f"doc_{index:04d}.txt"
-        result = _process_cli_file(pdf, destination, args, nlp, index, name_tags)
+    suffix = "json" if args.format == "json" else "txt"
+    destinations = [output / f"doc_{index:04d}.{suffix}" for index in range(1, len(inputs) + 1)]
+    index_path = output / "index.csv"
+    if args.report is not None and args.report.resolve() in {
+        path.resolve() for path in [*destinations, index_path]
+    }:
+        parser.error("--report ne doit pas écraser une sortie du lot")
+    for index, (pdf, destination, document) in enumerate(
+        zip(inputs, destinations, _prepare_batch(inputs, args, nlp), strict=True), 1
+    ):
+        result, details = _finish_cli_file(document, destination, args, index, name_tags)
+        if args.report is not None:
+            reports.append(details)
         if result:
             status = result
         else:
-            writer.writerow((str(pdf.absolute()), destination.name))
+            path = pdf.relative_to(source).as_posix() if args.recursive else str(pdf.absolute())
+            writer.writerow((path, destination.name))
     try:
-        _write_private_text(output / "index.csv", manifest.getvalue())
+        _write_private_text(index_path, manifest.getvalue())
     except OSError:
         logger.error("Impossible d'écrire l'index des sorties. Vérifiez les droits d'accès.")
         return 2
-    return status
+    return status if _write_cli_report(args.report, reports) else 2
 
 
 if __name__ == "__main__":

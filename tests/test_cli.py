@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import json
 import logging
 import os
 import stat
@@ -149,6 +150,78 @@ def test_entite_inconnue_expliquee(capsys):
     with pytest.raises(SystemExit):
         main(["note.pdf", "--entities", "OTHER"])
     assert "types inconnus : OTHER" in capsys.readouterr().err
+
+
+def test_recursive_parallel_batch_is_byte_identical(pdf_factory, tmp_path, monkeypatch):
+    src = tmp_path / "lot"
+    (src / "dossier-nom").mkdir(parents=True)
+    prefix = "COMPTE RENDU DE CONSULTATION\nMotif de consultation : suivi clinique.\n"
+    first = prefix + "Mme Lucie Faucon, IPP 08812345, revue le 15/03/2024.\n"
+    second = prefix + "Dr Paul Morel voit Mme FAUCON, IPP 08812345, le 15/03/2024.\n"
+    pdf_factory(first).rename(src / "01-faucon.pdf")
+    pdf_factory(second).rename(src / "dossier-nom" / "02-faucon.PDF")
+    (src / "00-invalid.pdf").write_bytes(b"invalid")
+    (src / "zz-invalid.pdf").write_bytes(b"invalid")
+    monkeypatch.setenv("MEDANONYMIZE_KEY_FILE", str(tmp_path / "secret"))
+    for jobs in (1, 4):
+        output = tmp_path / str(jobs)
+        report = output / "report.json"
+        assert main([
+            str(src), "--recursive", "--jobs", str(jobs), "--format", "json", "--mode", "rules",
+            "--date-mode", "shift", "--full", "-o", str(output), "--report", str(report),
+        ]) == 5
+        if os.name == "posix":
+            assert stat.S_IMODE(report.stat().st_mode) == 0o600
+    assert {p.name for p in (tmp_path / "4").iterdir()} == {
+        "doc_0002.json", "doc_0003.json", "index.csv", "report.json",
+    }
+    for filename in ("doc_0002.json", "doc_0003.json", "index.csv"):
+        assert (tmp_path / "1" / filename).read_bytes() == (tmp_path / "4" / filename).read_bytes()
+    with (tmp_path / "4" / "index.csv").open(encoding="utf-8", newline="") as handle:
+        assert list(csv.DictReader(handle)) == [
+            {"input_path": "01-faucon.pdf", "output_name": "doc_0002.json"},
+            {"input_path": "dossier-nom/02-faucon.PDF", "output_name": "doc_0003.json"},
+        ]
+    docs = [json.loads((tmp_path / "4" / f"doc_000{i}.json").read_bytes()) for i in (2, 3)]
+    for doc in docs:
+        assert "<NOM_1>" in doc["text"]
+        assert "15/03/2024" not in doc["text"]
+        assert "<IPP>" in {doc["text"][s["start"]:s["end"]] for s in doc["spans"]}
+
+    def dates(doc):
+        return [doc["text"][s["start"]:s["end"]] for s in doc["spans"] if s["label"] == "DATE"]
+
+    assert dates(docs[0]) == dates(docs[1]) and len(dates(docs[0])) == 1
+    assert "<NOM_2>" in docs[1]["text"]
+    summaries = []
+    for jobs in (1, 4):
+        raw = (tmp_path / str(jobs) / "report.json").read_text(encoding="utf-8")
+        assert not any(value in raw for value in ("faucon", "dossier-nom", "08812345", "15/03/2024"))
+        summary = json.loads(raw)["files"]
+        for row in summary:
+            assert row.pop("seconds") > 0
+        summaries.append(summary)
+    assert summaries[0] == summaries[1]
+    assert summaries[0][0]["warnings"] == ["extraction_failed"]
+    assert summaries[0][1]["counts"] == {"DATE": 1, "IPP": 1, "NOM": 1}
+    assert summaries[0][1]["pages"] == 1 and summaries[0][1]["ocr_used"] is False
+
+
+def test_single_json_stdout(pdf_factory, capsys):
+    assert main([str(pdf_factory(CR)), "--mode", "rules", "--format", "json"]) == 0
+    doc = json.loads(capsys.readouterr().out)
+    assert any(doc["text"][s["start"]:s["end"]] == "<NOM_1>" for s in doc["spans"])
+
+
+def test_invalid_jobs_and_report_collision(pdf_factory, tmp_path, capsys):
+    pdf = pdf_factory(CR)
+    output = tmp_path / "out.txt"
+    with pytest.raises(SystemExit, match="2"):
+        main([str(pdf), "--jobs", "0"])
+    assert "--jobs" in capsys.readouterr().err
+    with pytest.raises(SystemExit, match="2"):
+        main([str(pdf), "--mode", "rules", "-o", str(output), "--report", str(output)])
+    assert not output.exists()
 
 
 def test_sortie_ne_remplace_pas_la_source(pdf_factory):

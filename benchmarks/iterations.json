@@ -112,5 +112,10 @@
     ["Rules, hard dev text/letter", "Same measures; tuning on dev only", "24/168 (14.3%) -> 156/168 (92.9%); 1540/1584 -> 1540/1584; 0/492 -> 0/492", "+132 person distinctions; 113/117 persons with at least two fully name-tagged mentions received exactly one index"],
     ["Rules, two fictitious PDFs in a CLI batch", "Same patient tag across files; distinguish doctor and patient in one file", "plain: 1 collapsed name tag; numbered: patient <NOM_1> in both files, doctor <NOM_2>", "Distinct people distinguished in this fixture; 1/1 repeated patient keeps the index across files"],
     ["Existing benchmark, rules only", "Recall: held-out text / scan; main text / scan; clinical terms touched; aligned structured leaks", "99.4% / 97.0%; 99.5% / 96.9%; 0/324 and 0 aligned structured leaks in each variant", "unchanged"]
+  ],
+  "11. Parallel CLI batches and portable distributions": [
+    ["Rules, 100 fictitious hard text letters (generator seed 7001)", "Wall seconds, jobs 1 -> 8", "32.505 -> 30.374", "1.07x; outputs and index byte-identical"],
+    ["Rules, office scans of the first 24 of the same letters", "Wall seconds, jobs 1 -> 8", "46.863 -> 6.913", "6.78x; outputs and index byte-identical"],
+    ["Measurement setup", "Linux x86-64, 8 logical Intel Xeon CPUs, Python 3.11.18, single OCR thread per process", "CLI --full --mode rules; PDF generation excluded; one run per setting", "Totals for both batches: 79.368 -> 37.287 seconds"]
   ]
 }
