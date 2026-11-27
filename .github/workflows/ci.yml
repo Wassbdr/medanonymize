@@ -11,12 +11,15 @@ jobs:
   # mesurent le filet de règles et le comportement de l'application.
   test:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ['3.11', '3.12']
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: ${{ matrix.python }}
           cache: pip
 
       - name: Install Tesseract (OCR)
@@ -28,7 +31,7 @@ jobs:
           pip install ".[dev]"
 
       - name: Lint
-        run: ruff check .
+        run: make lint
 
       - name: Tests
         env:
@@ -42,4 +45,4 @@ jobs:
           grep -q "<NOM>" sample.txt
 
       - name: Benchmark (rules only)
-        run: python scripts/benchmark.py --mode rules --out benchmark-ci
+        run: OMP_THREAD_LIMIT=1 python scripts/benchmark.py --mode rules --n 2 --out benchmark-ci

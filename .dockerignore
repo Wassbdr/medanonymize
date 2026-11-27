@@ -1,0 +1,8 @@
+**
+!Dockerfile
+!pyproject.toml
+!README.md
+!LICENSE
+!medanonymize/
+!medanonymize/**
+**/__pycache__/
