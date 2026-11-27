@@ -11,7 +11,7 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-import app as app_module
+import medanonymize.server as app_module
 from tests.test_extraction import CR_PAGE_1 as _CR_ENTETE
 
 # L'en-tête administratif (« Patient: DUPONT Marie ») est écarté par l'extraction du

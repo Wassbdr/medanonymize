@@ -457,3 +457,8 @@ $('download-btn').addEventListener('click', () => {
   link.click();
   URL.revokeObjectURL(url);
 });
+
+fetch('/health')
+  .then((response) => response.json())
+  .then((health) => { $('mode-banner').hidden = health.mode !== 'rules'; })
+  .catch(() => {});
