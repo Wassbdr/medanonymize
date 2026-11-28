@@ -115,3 +115,62 @@ def test_nonidentifying_structures_and_invalid_inputs():
     assert not _values(text, "NOM")
     assert not find_phi("")
     assert not find_phi("x.y[at]mail")
+
+
+@pytest.mark.parametrize("title", [
+    "Mr.", "mr", "m.", "mme", "mlle", "docteur", "dr", "pr", "professeur", "madame", "monsieur",
+])
+def test_title_bounds_lower_and_mixed_case_names(title):
+    text = f"Relais : {title} gaelle Beaumel derval revient demain."
+    assert "gaelle Beaumel derval" in _values(text, "NOM")
+
+
+@pytest.mark.parametrize("text", [
+    "Le docteur traitant est informe.", "madame est vue en consultation.", "monsieur presente une toux.",
+    "mr. petit epanchement persistant.", "Le dr lasègue reste positif.", "pr.\nLes suites sont simples.",
+])
+def test_title_keeps_clinical_and_ordinary_text(text):
+    assert not _values(text, "NOM")
+
+
+@pytest.mark.parametrize("address", ["19 Saules Rue", "42 Grand Chemin", "5 rue Haute", "30 du Moulin Avenue"])
+def test_numbered_street_without_postcode(address):
+    assert _values(f"Adresse : {address}\nLe bilan est rassurant.", "ADRESSE") == {address}
+
+
+def test_street_without_number_and_clinical_fraction_stay_clear():
+    assert not _values("Route de soins. Sous surveillance, EVA 3/10. Les Saules Rue.", "ADRESSE")
+
+
+@pytest.mark.parametrize(("text", "city"), [
+    ("Il conduit un car a Annecy et rentre en fin de semaine.", "Annecy"),
+    ("Il travaille pres de Carcassonne.", "Carcassonne"),
+    ("Elle revient de Strasbourg demain.", "Strasbourg"),
+    ("Il est domicilie a Morlaix.", "Morlaix"),
+    ("hopital des Pivoines Cuivrees Amiens\nSecretariat", "Amiens"),
+    ("clinique du Sureau Argent, Montauban\nSecretariat", "Montauban"),
+])
+def test_gazetteer_in_prose_and_letterheads(text, city):
+    assert _values(text, "VILLE") == {city}
+
+
+def test_generic_preposition_preserves_ambiguous_and_clinical_terms():
+    assert not _values("Examen du Sens de position. Score de Nantes. Fatigue en Orange.", "VILLE")
+
+
+@pytest.mark.parametrize(("text", "value", "label"), [
+    ("ne le 17/05/1958", "17/05/1958", "DATE_NAISSANCE"),
+    ("nee le 23 fevrier 1970", "23 fevrier 1970", "DATE_NAISSANCE"),
+    ("Ne\u0301e le 1er aou\u0302t 1970.", "1er aou\u0302t 1970", "DATE_NAISSANCE"),
+    ("me\u0301decin traitant : gaelle Beaumel", "gaelle Beaumel", "NOM"),
+    ("medecin traitant : gaelle Beaumel", "gaelle Beaumel", "NOM"),
+    ("hopital des Pivoines Cuivrees", "hopital des Pivoines Cuivrees", "HOPITAL"),
+    ("secretariat, telephone : 01 99 00 00 21", "01 99 00 00 21", "TEL"),
+    ("chambre 014", "014", "CHAMBRE"),
+    ("Adresse : rue des Pivoines", "rue des Pivoines", "ADRESSE"),
+    ("Il est domicilie a rue des Pivoines.", "rue des Pivoines", "ADRESSE"),
+    ("Ancienne boulangere.", "boulangere", "PROFESSION"),
+    ("Pendant 93 annees.", "93", "AGE"),
+])
+def test_unaccented_and_decomposed_cues_keep_original_offsets(text, value, label):
+    assert value in _values(text, label)

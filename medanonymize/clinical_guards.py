@@ -8,18 +8,18 @@ from collections.abc import Iterator
 from medanonymize.phi_rules import RE_SCORE_CONTEXT, WEAK_CITY_WORDS
 
 _EPONYM_HEAD = (
-    r"(?:maladie|syndrome|signe|score|test|m[ée]thode|[ée]chelle|man[oœ]uvre|"
+    r"(?:maladie|syndrome|signe|score|test|m[ée]thode|[ée]chelle|man(?:oe|œ|o)uvre|"
     r"lymphome|tumeur|montage|anse[ \t]+en[ \t]+Y|r[ée]action)"
 )
 _EPONYM_CUE = rf"\b{_EPONYM_HEAD}[ \t]+(?:de[ \t]+|d['’])"
 RE_EPONYME = re.compile(_EPONYM_CUE + "$", re.IGNORECASE)
-COMMON_SURNAME_ADJECTIVES = {"blanc", "court", "grand", "léger", "long", "petit", "rose", "roux"}
+COMMON_SURNAME_ADJECTIVES = {"blanc", "court", "grand", "léger", "leger", "long", "petit", "rose", "roux"}
 SURNAME_EPONYMS = {
-    "alzheimer", "crohn", "hodgkin", "huntington", "ménière", "parkinson", "raynaud", "roux",
+    "alzheimer", "crohn", "hodgkin", "huntington", "ménière", "meniere", "parkinson", "raynaud", "roux",
 }
 RE_CLINICAL_NOUN = re.compile(
     r"[ \t]+(?:[ée]panchement|[ée]pisode|souffle|axe|discours|cutan[ée]|"
-    r"de[ \t]+l['’][oœ]il|foyer|fracture|nodule|œdème|oedème|h[ée]matome|"
+    r"de[ \t]+l['’](?:oe|œ|o)il|foyer|fracture|nodule|(?:œ|oe)d[èe]me|h[ée]matome|"
     r"douleur|ulc[èe]re|[ée]ryth[èe]me)\b"
 )
 RE_CLINICAL_EPONYM_SUFFIX = re.compile(

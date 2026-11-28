@@ -27,6 +27,7 @@ import re
 import secrets
 import stat
 import tempfile
+import unicodedata
 from calendar import monthrange
 from datetime import date, timedelta
 from pathlib import Path
@@ -70,7 +71,7 @@ _ABBREVIATED_MONTH = "|".join(key for key in MONTH_NAMES if len(key) <= 5 and ke
 ))
 _MONTH = rf"(?:(?:{_ABBREVIATED_MONTH})\b\.|(?:{MONTH_PATTERN})\b)"
 _PERIOD = r"(?:d[ée]but[ \t]+|fin[ \t]+|mi[ \t-]+)"
-FULL_PROSE_DATE = rf"{_DAY}[ \t]+{_MONTH}\.?[ \t]+\d{{2,4}}\b(?![ \t]*(?:ans?|années?)\b)"
+FULL_PROSE_DATE = rf"{_DAY}[ \t]+{_MONTH}\.?[ \t]+\d{{2,4}}\b(?![ \t]*(?:ans?|ann[ée]es?)\b)"
 RE_FULL_DATE = re.compile(
     rf"\b(?:{_WEEKDAY}[ \t]+)?(?:{NUMERIC_DATE_PATTERN}\b|{FULL_PROSE_DATE})",
     re.IGNORECASE,
@@ -165,7 +166,7 @@ def parse_date(raw: str) -> tuple[date, str] | None:
 
     Le format est conservé pour réécrire la date décalée à l'identique.
     """
-    text = RE_WEEKDAY.sub("", raw.strip())
+    text = RE_WEEKDAY.sub("", unicodedata.normalize("NFC", raw.strip()))
 
     match = RE_NUM_SLASH.match(text)
     if match:
@@ -297,6 +298,6 @@ def shift_date(raw: str, offset_days: int, *, anchor: date | None = None) -> str
         if parsed:
             value, fmt = parsed
             return format_date(value + delta, fmt)
-        return _shift_partial(raw.strip(), delta, anchor)
+        return _shift_partial(unicodedata.normalize("NFC", raw.strip()), delta, anchor)
     except (ValueError, OverflowError):
         return None

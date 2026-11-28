@@ -19,7 +19,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
-from medanonymize.communes import commune_end, find_communes
+from medanonymize.communes import COMMON_WORDS, commune_end, find_communes
 from medanonymize.dates import (
     FULL_PROSE_DATE,
     NUMERIC_DATE_PATTERN,
@@ -107,6 +107,19 @@ NOT_A_HEADER_NAME = {
 
 def _clean(token: str) -> str:
     return token.strip(" \t.,;:()[]").lower()
+
+
+def _fold_accents(text: str) -> tuple[str, list[int] | None]:
+    if text.isascii():
+        return text, None
+    parts, offsets = [], []
+    for i, char in enumerate(text):
+        if unicodedata.combining(char):
+            continue
+        base = "".join(c for c in unicodedata.normalize("NFD", char) if not unicodedata.combining(c))
+        parts.append(base if len(base) == 1 else char)
+        offsets.append(i)
+    return "".join(parts), [*offsets, len(text)] if len(parts) != len(text) else None
 
 
 # --------------------------------------------------------------------------------------
@@ -308,6 +321,10 @@ RE_ETAB_CLINICAL = re.compile(
     rf"respiratoires?|objectifs?|objectives?|inchang[ée]e?s?|{_CLINICAL_SCORE}|SpO2|FC)\b",
     re.IGNORECASE,
 )
+RE_NUMBERED_STREET_SUFFIX = re.compile(
+    rf"(?<![/\w])\d{{1,4}}(?:[ \t]?(?i:bis|ter|quater))?"
+    rf"(?:[ \t]+{_MOT_ETAB}){{1,4}}[ \t]+(?i:{VOIES})(?!\w)"
+)
 RE_WEAK_CITY_CUE = re.compile(r"\b(?:en|de|du|des)[ \t]*$", re.IGNORECASE)
 WEAK_CITY_WORDS = {"son", "sa", "ses", "leur", "leurs", "ville", "domicile"}
 RE_CITY_LETTER = re.compile(
@@ -321,6 +338,10 @@ RE_CITY_CEDEX = re.compile(r"\b[A-ZÀ-Ÿ][^\W\d_]*(?=[^\n,;|]{0,64}[ \t]+(?i:ced
 RE_CITY_GAP = re.compile(r"[ \t]*,?[ \t]*\([ \t]*(?=[A-ZÀ-Ÿ])")
 RE_CITY_END = re.compile(r"(?=[ \t]*(?:[,.;!?|)\n]|$|(?i:sign[ée]e?[ \t]+le)\b))")
 RE_CITY_PAREN_END = re.compile(r"[ \t]*\)")
+RE_CITY_PREPOSITION = re.compile(
+    r"\b(?i:[àa]|au|aux|en|de|pr[èe]s[ \t]+de)[ \t]+(?=[A-ZÀ-Ÿ])"
+)
+RE_CITY_HEADER_END = re.compile(r"(?=[ \t]*(?:[,.;|\n]|\d{5}\b|$))")
 
 # Un token de nom : capitale initiale, puis composition par trait d'union ou apostrophe
 # avec capitale interne autorisée — « Jean-Pierre », « D'Artagnan », « Saint-Exupéry ».
@@ -350,7 +371,7 @@ RE_NOM_CIVILITE = re.compile(
 RE_NOM_PARENTE = re.compile(
     r"\b(?i:(?:sa|son|ses|leur|la|le)[ \t]+"
     r"(?:fille|fils|m[èe]re|p[èe]re|maman|papa|[ée]pouse?|[ée]poux|mari|conjoint\.?e?|"
-    r"compagne?|compagnon|s[oœ]ur|fr[èe]re|grand-m[èe]re|grand-p[èe]re|"
+    r"compagne?|compagnon|s(?:oe|œ|o)ur|fr[èe]re|grand-m[èe]re|grand-p[èe]re|"
     r"tante|oncle|cousine?|ni[èe]ce|neveu|petite?-(?:fille|fils)|"
     r"tutrice|tuteur|aidante?|voisine?|amie?))"
     rf"[ \t]+((?:(?i:M\.|Mme|Mlle|Dr)[ \t]+)?{_TOKEN_NOM}(?:[ \t]+{_TOKEN_NOM}){{0,2}})"
@@ -371,9 +392,10 @@ RE_INV_INITIAL = re.compile(
     rf"(?m)^[ \t]*([A-ZÀ-Ÿ]{{2,}}(?:[-'’][A-ZÀ-Ÿ]{{2,}})*[ \t]+{_INITIAL})[ \t]*(?=\||$)"
 )
 RE_LOWER_NAME_CUE = re.compile(
-    r"\b(?i:mme\.?|mlle\.?|madame|monsieur|m\.)[ \t]+"
-    r"(?P<name>[a-zà-ÿ]{2,}(?:[-'’][a-zà-ÿ]+)*)\b"
+    r"\b(?i:mr\.?|m\.|mme\.?|mlle\.?|docteur|dr\.?|pr\.?|professeur|madame|monsieur)"
+    r"(?:[ \t]*:[ \t]*|[ \t]+)"
 )
+_TITLE_TOKEN = re.compile(r"[^\W\d_]{2,}(?:[-'’][^\W\d_]+)*\b")
 RE_BARE_M_NAME = re.compile(rf"\bM[ \t]+({_NOM_CONTEXTUEL})")
 RE_PATIENT_MENTION = re.compile(
     rf"\b(?i:(?:avons[ \t]+)?(?:revu[e]?|re[çc]u[e]?|examin[ée]e?))[ \t]+"
@@ -397,9 +419,16 @@ NAME_CONTEXT_STOP = NOT_A_NAME | NOT_A_HEADER_NAME | {
     "tous", "toutes", "sauf", "vous", "interne", "spécialité", "nutrition", "diplômé",
 }
 _INITIAL_CUE_STOP = NAME_CONTEXT_STOP | {"a", "d", "l", "nécessaire", "puis"}
+_TITLE_STOP = NAME_CONTEXT_STOP | {
+    "a", "avec", "bien", "cette", "chez", "comme", "dans", "demande", "depuis", "dit",
+    "doit", "elle", "est", "fait", "ici", "il", "mais", "mentionne", "nous", "pas",
+    "peut", "prend", "puis", "rapporte", "reste", "retourne", "revient", "sans", "se",
+    "sera", "soit", "son", "souffre", "une", "un", "vient", "voir",
+}
 RE_CITY_CEDEX_END = re.compile(r"[ \t]+cedex\b", re.IGNORECASE)
 RE_ADDRESS_CONTEXT = re.compile(
-    rf"\b(?i:domicile[ \t]*:|(?:habite|vit|r[ée]side)[ \t]+(?:(?:dans|sur|[àa]|au)[ \t]+)?)"
+    rf"\b(?i:(?:adresse|domicile|domicili[ée]e?)[ \t]*:|"
+    rf"(?:habite|vit|r[ée]side|domicili[ée]e?)[ \t]+(?:(?:dans|sur|[àa]|au)[ \t]+)?)"
     rf"[ \t]*((?i:(?:{VOIES})\b)[ \t]+(?:{_ETAB_PARTICLE}){{0,2}}{_ETAB_CAPITAL}"
     rf"(?:[ \t]+{_MOT_ETAB}){{0,3}})"
 )
@@ -437,10 +466,10 @@ RE_PROFESSION_STOP = re.compile(
 )
 RE_OCCUPATION = re.compile(
     r"(?:agricul(?:teur|trice)|aide-soignant[e]?|artisan[e]?|avocat[e]?|"
-    r"boulanger|boulangère|chauffeur|commercial[e]?|comptable|cuisini(?:er|ère)|"
-    r"[ée]lectricien(?:ne)?|enseignant[e]?|infirmi(?:er|ère)|institut(?:eur|rice)|"
+    r"boulanger|boulang[èe]re|chauffeur|commercial[e]?|comptable|cuisini(?:er|[èe]re)|"
+    r"[ée]lectricien(?:ne)?|enseignant[e]?|infirmi(?:er|[èe]re)|institut(?:eur|rice)|"
     r"ing[ée]nieur[e]?|ma[çc]on|m[ée]canicien(?:ne)?|m[ée]decin|menuisier|"
-    r"ouvri(?:er|ère)|plombier|professeur[e]?|secr[ée]taire|technicien(?:ne)?|"
+    r"ouvri(?:er|[èe]re)|plombier|professeur[e]?|secr[ée]taire|technicien(?:ne)?|"
     r"vendeu(?:r|se)|marin(?:-p[êe]cheur)?|maire|architecte)\b", re.IGNORECASE,
 )
 RE_FORMER_PROFESSION = re.compile(
@@ -462,7 +491,7 @@ RE_FORMER_STOP = re.compile(
 # consiste à ne pas publier les âges au-delà de 89 ans en clair.
 RE_AGE = re.compile(
     r"\b(?:[âa]g[ée]e?[ \t]+de[ \t]+|[âa]ge[ \t]*:?[ \t]*)?(\d{1,3})[ \t]*"
-    r"(?:ans?|années?)\b",
+    r"(?:ans?|ann[ée]es?)\b",
     re.IGNORECASE,
 )
 
@@ -517,6 +546,8 @@ RE_NAME_CIVILITY_PREFIX = re.compile(rf"^(?:{CIVILITES}|M)[ \t]+", re.IGNORECASE
 # Longueur maximale acceptée pour un empan issu des règles : garde-fou contre toute
 # sur-capture résiduelle qui effacerait du contenu clinique.
 MAX_SPAN_LEN = 80
+for _stopset in (NOT_A_NAME, NOT_A_HEADER_NAME, NAME_CONTEXT_STOP, _INITIAL_CUE_STOP, _TITLE_STOP):
+    _stopset.update({_fold_accents(word)[0] for word in _stopset})
 
 
 def _digits(raw: str) -> str:
@@ -578,16 +609,38 @@ def _contextual_name(text: str, start: int, end: int) -> tuple[int, int] | None:
     return _trim_name(text, start, end, lowercase_particles=True)
 
 
-def _find_extra_names(text: str) -> list[PhiSpan]:
+def _is_protected(start: int, end: int, protected: tuple[tuple[int, int], ...]) -> bool:
+    return any(start < stop and end > begin for begin, stop in protected)
+
+
+def _lower_title_names(text: str, protected: tuple[tuple[int, int], ...]) -> list[PhiSpan]:
+    spans: list[PhiSpan] = []
+    for cue in RE_LOWER_NAME_CUE.finditer(text):
+        start = end = pos = cue.end()
+        lower = False
+        for _ in range(3):
+            token = _TITLE_TOKEN.match(text, pos)
+            if (not token or _clean(token[0]) in _TITLE_STOP
+                    or _is_protected(*token.span(), protected)):
+                break
+            lower |= token[0][0].islower()
+            end = token.end()
+            pos = end
+            while pos < len(text) and text[pos] in " \t":
+                pos += 1
+        if lower:
+            _add(spans, start, end, "NOM", max_len=60)
+    return spans
+
+
+def _find_extra_names(text: str, protected: tuple[tuple[int, int], ...]) -> list[PhiSpan]:
     spans: list[PhiSpan] = []
     for regex in (RE_INITIAL_CONTEXT, RE_INV_INITIAL, RE_BARE_M_NAME, RE_GREET_NAME,
                   RE_SIGN_NAME, RE_CALL_NAME, RE_ROLE_NAME):
         for match in regex.finditer(text):
             if trimmed := _contextual_name(text, *match.span(1)):
                 _add(spans, *trimmed, "NOM", max_len=60)
-    for match in RE_LOWER_NAME_CUE.finditer(text):
-        if match["name"] not in NAME_CONTEXT_STOP:
-            _add(spans, *match.span("name"), "NOM")
+    spans.extend(_lower_title_names(text, protected))
     for match in RE_PATIENT_MENTION.finditer(text):
         if trimmed := _contextual_name(text, *match.span("name")):
             _add(spans, match.start(1), trimmed[1], "NOM", max_len=60)
@@ -664,7 +717,9 @@ def find_ocr_phi(text: str) -> list[PhiSpan]:
     return spans
 
 
-def _find_extra_cities(text: str, spans: list[PhiSpan]) -> list[PhiSpan]:
+def _find_extra_cities(
+    text: str, spans: list[PhiSpan], protected: tuple[tuple[int, int], ...],
+) -> list[PhiSpan]:
     cities: list[PhiSpan] = []
     for regex in (RE_CITY_LETTER, RE_CITY_COPY, RE_CITY_CEDEX):
         for match in regex.finditer(text):
@@ -682,12 +737,42 @@ def _find_extra_cities(text: str, spans: list[PhiSpan]) -> list[PhiSpan]:
         if gap := RE_CITY_GAP.match(text, span.end):
             if (end := commune_end(text, gap.end())) and RE_CITY_PAREN_END.match(text, end):
                 _add(cities, gap.end(), end, "VILLE")
+    for cue in RE_CITY_PREPOSITION.finditer(text):
+        start = cue.end()
+        if end := commune_end(text, start):
+            name = text[start:end].casefold()
+            if (name in COMMON_WORDS or name in WEAK_CITY_WORDS or name in NAME_CONTEXT_STOP
+                    or _is_protected(cue.start(), end, protected)):
+                continue
+            _add(cities, start, end, "VILLE")
     return cities
+
+
+def _header_city(text: str, facility: int, name_start: int, name_end: int) -> tuple[int, int] | None:
+    line_start = text.rfind("\n", 0, facility) + 1
+    if text[line_start:facility].strip(" \t*#"):
+        return None
+    line_end = text.find("\n", name_end)
+    if line_end < 0:
+        line_end = len(text)
+    for token in _TITLE_TOKEN.finditer(text, name_start, line_end):
+        start = token.start()
+        if not token[0][0].isupper():
+            continue
+        preceding = text[name_start:start].strip(" \t,;")
+        if not preceding or (start > name_end and text[name_end:start].strip(" \t,;")):
+            continue
+        if preceding.split()[-1].casefold() in {"de", "du", "des", "le", "la", "les"}:
+            continue
+        if end := commune_end(text, start):
+            if text[start:end].casefold() not in COMMON_WORDS and RE_CITY_HEADER_END.match(text, end):
+                return start, end
+    return None
 
 
 def _find_extra_addresses(text: str) -> list[PhiSpan]:
     spans: list[PhiSpan] = []
-    for regex in (RE_ADDRESS_CONTEXT, RE_ADDRESS_RESIDENCE, RE_ADDRESS_UNIT):
+    for regex in (RE_ADDRESS_CONTEXT, RE_ADDRESS_RESIDENCE, RE_ADDRESS_UNIT, RE_NUMBERED_STREET_SUFFIX):
         for match in regex.finditer(text):
             start, end = match.span(1 if regex is RE_ADDRESS_CONTEXT else 0)
             if regex is RE_ADDRESS_UNIT and (gap := RE_CITY_GAP.match(text, end)):
@@ -891,8 +976,11 @@ def date_shift_identity(text: str) -> str | None:
     return f"birth:{birth.isoformat()}:{surname_key}" if surname_key else None
 
 
-def find_phi(text: str) -> list[PhiSpan]:
+def _find_phi(text: str) -> list[PhiSpan]:
     """Localiser toutes les entités identifiantes détectables par règles."""
+    from medanonymize.clinical_guards import protected_clinical_spans
+
+    protected = tuple(protected_clinical_spans(text))
     spans = _find_labelled_phi(text)
     if "|" in text:
         spans.extend(_find_table_phi(text))
@@ -989,7 +1077,14 @@ def find_phi(text: str) -> list[PhiSpan]:
                 tail = tail[:clinical.start()]
             tail = tail.rstrip()
             if tail and _clean(tail.split()[-1]) not in {"de", "du", "des", "le", "la", "les"}:
-                _add(spans, match.start(), match.start() + head.end() + len(tail), "HOPITAL")
+                name_start = match.start() + head.end()
+                facility_end = name_start + len(tail)
+                city = _header_city(text, match.start(), name_start, facility_end)
+                if city:
+                    _add(spans, *city, "VILLE")
+                    if city[0] < facility_end:
+                        facility_end = len(text[match.start():city[0]].rstrip(" \t,;")) + match.start()
+                _add(spans, match.start(), facility_end, "HOPITAL")
 
     for match in RE_NOM_MAJUSCULES.finditer(text):
         surname, given = match.group(1), match.group(2)
@@ -1002,11 +1097,11 @@ def find_phi(text: str) -> list[PhiSpan]:
             continue
         _add(spans, match.start(1), match.end(2), "NOM", max_len=60)
 
-    spans.extend(_find_extra_names(text))
+    spans.extend(_find_extra_names(text, protected))
     spans.extend(_find_extra_ages(text))
     spans.extend(_find_former_professions(text))
     spans.extend(_find_extra_addresses(text))
-    spans.extend(_find_extra_cities(text, spans))
+    spans.extend(_find_extra_cities(text, spans, protected))
     for context in RE_CARE_CONTEXT.finditer(text):
         date = RE_FULL_DATE.match(text, context.end()) or RE_PROSE_DATE.match(text, context.end())
         if date and (site := RE_CARE_SITE.match(text, date.end())):
@@ -1014,4 +1109,13 @@ def find_phi(text: str) -> list[PhiSpan]:
                        if _clean(word) not in {"de", "du", "des", "le", "la", "les"}):
                 _add(spans, *site.span(1), "HOPITAL")
 
+    return spans
+
+
+def find_phi(text: str) -> list[PhiSpan]:
+    """Match on an accent-folded copy and return offsets into the original text."""
+    folded, offsets = _fold_accents(text)
+    spans = _find_phi(folded)
+    if offsets is not None:
+        return [PhiSpan(offsets[s.start], offsets[s.end], s.label, s.source) for s in spans]
     return spans

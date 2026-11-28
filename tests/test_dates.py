@@ -129,6 +129,7 @@ def test_birthdate_mode_independant():
         ("15.03.24", date(2024, 3, 15)),
         ("2024-03-15", date(2024, 3, 15)),
         ("15 mars 2024", date(2024, 3, 15)),
+        ("15 fe\u0301vrier 2024", date(2024, 2, 15)),
         ("1er janvier 2023", date(2023, 1, 1)),
         ("12/04/58", date(1958, 4, 12)),
     ],
