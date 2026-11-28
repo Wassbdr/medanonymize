@@ -326,8 +326,9 @@ def markdown(results: dict) -> str:
                 f"## {title} (seed {data['seed']})", "",
                 "The ASCII referral memos are held out from tuning. "
                 "Counts are recall, keep phrases touched and fully redacted documents.", "",
-                "Native paged extraction drops recurring page furniture before detection. "
-                "These source identifiers remain in gold and count as unaligned, not detector misses.", "",
+                "Native paged extraction removes common page prefixes and suffixes and filters "
+                "repeated lines before detection. Removed source identifiers remain in gold "
+                "and count as unaligned, not detector misses.", "",
                 "| Variant | System | Family 2 held-out |",
                 "| --- | --- | --- |",
             ]

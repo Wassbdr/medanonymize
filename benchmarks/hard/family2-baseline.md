@@ -9,7 +9,7 @@ Unaligned identifiers count as missed, even when extraction removed them from ou
 
 The ASCII referral memos are held out from tuning. Counts are recall, keep phrases touched and fully redacted documents.
 
-Native paged extraction drops recurring page furniture before detection. These source identifiers remain in gold and count as unaligned, not detector misses.
+All 480 native paged identifiers align before extraction cleanup. The native repeated-page cleanup removes common prefixes and suffixes from the extracted text, leaving 144 source annotations unaligned: 48 communes and 24 each of names, birth dates, IPPs and telephone numbers. Disabling only common-prefix/suffix removal still removes the 72 names, birth dates and IPPs through repeated-line filtering; disabling both filters aligns all 480. The scorer uses the cleaned Markdown, so the removed spans are extraction losses, not renderer, alignment or detector errors. The source gold and baseline totals are unchanged.
 
 | Variant | System | Family 2 held-out |
 | --- | --- | --- |
