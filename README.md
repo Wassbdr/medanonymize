@@ -44,6 +44,8 @@ The audit quotes these model-card scores on a different test set. They are not c
 
 **Limits:** The hard-set generator was written after reading the rules, and its author tuned the rules on the dev split. Held-out uses different seeds from the same generator and template family: it measures generalisation across seeds, not across writers. Treat these numbers as an optimistic upper bound for field performance, not a guarantee. Even at 99.0% recall, only 10/24 held-out text letters were fully redacted with rules+NER. Fax is weak: neither MedAnonymize mode fully redacted any of the 24 fax scans.
 
+**Out-of-distribution:** On three unaccented ASCII letters written by hand outside the generator in a different layout, rules mode with default flags found 33/39 identifiers (85%) and over-masked 0/11 keep phrases. Misses included lowercase names after `Mr.` or `docteur`, a street type after the street name with no postcode on the same line, communes present in the gazetteer in prose and letterheads, and unaccented cues. Until a second template family is available, this is the only check on letters outside the generator.
+
 **Private by design:** Documents, text and tags stay on the workstation. The
 output is pseudonymized text, not an anonymized PDF. Review it before sharing.
 
