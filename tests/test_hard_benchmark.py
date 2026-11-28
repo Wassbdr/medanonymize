@@ -1,10 +1,11 @@
+import json
 from collections import Counter
 from pathlib import Path
 
 import pymupdf
 import pytest
 
-from benchmarks.hard import generate, render_pdf, scan
+from benchmarks.hard import family2, generate, render_pdf, scan, score
 from benchmarks.hard.render import LAYOUTS, PROFILES
 from benchmarks.hard.score import (
     OUTPUT,
@@ -52,6 +53,57 @@ def test_heldout_gold_is_frozen():
     reports = generate(REPORTS_PER_SPLIT, SPLITS["heldout"])
     assert [f"{report.gold_sha256()}  {report.doc_id}" for report in reports] == expected
     assert generate(1, SPLITS["dev"])[0].gold_sha256() != reports[0].gold_sha256()
+
+
+def test_family2_heldout_gold_is_frozen():
+    reports = family2.generate(REPORTS_PER_SPLIT)
+    expected = (OUTPUT / "family2-heldout.sha256").read_text(encoding="utf-8").splitlines()
+    assert len(reports) == 24
+    assert family2.SEED not in SPLITS.values()
+    assert family2.SPLIT not in SPLITS
+    assert [f"{report.gold_sha256()}  {report.doc_id}" for report in reports] == expected
+    for report in reports:
+        _check_offsets(report)
+        assert report.text.isascii()
+        assert sum(span["cat"] == "city_nocue" for span in report.entities) == 2
+        assert {"eponym", "drug", "rule_trap", "relative_date"} <= {span["cat"] for span in report.keep}
+    assert family2.generate(0) == []
+    with pytest.raises(ValueError, match="non-negative"):
+        family2.generate(-1)
+
+
+@pytest.mark.parametrize("layout", LAYOUTS)
+def test_family2_render_stays_ascii(tmp_path: Path, layout: str):
+    report = family2.generate(1)[0]
+    path = tmp_path / "memo.pdf"
+    rendered = render_pdf(report, layout, path)
+    assert rendered.text.isascii()
+    _check_offsets(rendered)
+    with pymupdf.open(path) as pdf:
+        assert len(pdf) == (2 if layout == "paged" else 1)
+        assert all(page.get_text().isascii() for page in pdf)
+        if layout == "letter":
+            blocks = pdf[0].get_text("blocks")
+            head = next(b for b in blocks if "secretariat / liaison interne" in b[4])
+            body = next(b for b in blocks if "Objet :" in b[4])
+            assert head[0] == pytest.approx(body[0])
+            assert head[3] < body[1]
+
+
+def test_family2_cli_reporting(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(score, "REPORTS_PER_SPLIT", 1)
+    assert score.main(["--quick", "--split", family2.SPLIT, "--out", str(tmp_path)]) == 0
+    data = json.loads((tmp_path / "results.json").read_text(encoding="utf-8"))
+    assert list(data["splits"]) == [family2.SPLIT]
+    split = data["splits"][family2.SPLIT]
+    assert split["seed"] == family2.SEED
+    assert list(split["variants"]) == ["text/letter"]
+    row = split["variants"]["text/letter"]["MedAnonymize rules"]
+    assert row["docs"] == 1
+    assert sum(row["gold"].values()) == len(family2.generate(1)[0].entities)
+    assert "| Family 2 held-out |" in (tmp_path / "results.md").read_text(encoding="utf-8")
+    with pytest.raises(ValueError, match="fixed held-out seed"):
+        score.evaluate({family2.SPLIT: family2.SEED + 1}, score.DETECTORS, quick=True)
 
 
 @pytest.mark.parametrize("layout", LAYOUTS)

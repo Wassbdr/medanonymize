@@ -56,16 +56,18 @@ def _copy_block(b: Builder, report: Report, block: dict) -> None:
 def _paged(report: Report) -> Report:
     b = Builder()
     meta = report.meta
+    memo = meta.get("style") == "memo"
     for i, blocks in enumerate((report.blocks[:3], report.blocks[3:]), start=1):
         b.block("banner")
         b.person_at[b.size] = meta["patient"]
-        b.e("NOM", meta["patient"], "name_nocue").t(" - né(e) le ")
+        b.e("NOM", meta["patient"], "name_nocue").t(" - ne(e) le " if memo else " - né(e) le ")
         b.e("DATE", meta["birth_date"], "date_birth").t(" - IPP ")
         b.e("IPP", meta["ipp"], "id_std").t("\n")
         for block in blocks:
             _copy_block(b, report, block)
         b.block("banner")
-        b.t("Centre hospitalier de ").e("VILLE", meta["city"], "city_cue").t(" - Tél. ")
+        b.t("Centre hospitalier de ").e("VILLE", meta["city"], "city_cue")
+        b.t(" - Tel. " if memo else " - Tél. ")
         b.e("TEL", meta["phone"], "tel").t(f" - Page {i}\n")
     return b.report(report.doc_id, dict(meta))
 
@@ -158,7 +160,9 @@ def render_pdf(report: Report, layout: str, path: str | Path) -> Report:
         else:
             gold = report
             page = _Page(doc.new_page(width=PAGE_WIDTH, height=PAGE_HEIGHT), font)
-            if layout == "letter":
+            if layout == "letter" and report.meta.get("style") == "memo":
+                end = page.blocks(gold, gold.blocks, 64, 58, 467, 11)
+            elif layout == "letter":
                 page.blocks(gold, gold.blocks[:1], 25, 49, 128, 6)
                 end = page.blocks(gold, gold.blocks[1:], 170, 49, 395, 9.5)
             else:

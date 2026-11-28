@@ -22,6 +22,7 @@ from medanonymize.pipeline import find_all_phi
 from medanonymize.spans import PhiSpan
 from scripts.comparison import Detector, align, measure, new_result, normalized, pct
 
+from . import family2
 from .generator import generate
 from .render import font_path, render_pdf, scan
 
@@ -152,7 +153,12 @@ def evaluate(splits: Mapping[str, int], detectors: Mapping[str, Detector], *,
     with tempfile.TemporaryDirectory(prefix="medanonymize-hard-") as directory:
         work = Path(directory)
         for split, seed in splits.items():
-            reports = generate(REPORTS_PER_SPLIT, seed)
+            if split == family2.SPLIT:
+                if seed != family2.SEED:
+                    raise ValueError("family 2 has a fixed held-out seed")
+                reports = family2.generate(REPORTS_PER_SPLIT)
+            else:
+                reports = generate(REPORTS_PER_SPLIT, seed)
             groups = {}
             person_tags: Counter = Counter()
             results["splits"][split] = {"seed": seed, "variants": groups, "person_tags": person_tags}
@@ -312,11 +318,28 @@ def markdown(results: dict) -> str:
         if effort := setup.get("presidio_fr_effort"):
             lines += [effort, ""]
     for split, data in results["splits"].items():
-        title = "Held-out" if split == "heldout" else "Dev"
+        title = family2.TITLE if split == family2.SPLIT else "Held-out" if split == "heldout" else "Dev"
         variants = data["variants"]
         cpu_timing = any("cpu_seconds" in r for systems in variants.values() for r in systems.values())
+        if split == family2.SPLIT:
+            lines += [
+                f"## {title} (seed {data['seed']})", "",
+                "The ASCII referral memos are held out from tuning. "
+                "Counts are recall, keep phrases touched and fully redacted documents.", "",
+                "| Variant | System | Family 2 held-out |",
+                "| --- | --- | --- |",
+            ]
+            for variant, systems in variants.items():
+                for system, r in systems.items():
+                    caught, total = sum(r["caught"].values()), sum(r["gold"].values())
+                    lines.append(
+                        f"| {variant} | {system} | {caught}/{total} ({pct(caught, total)}); "
+                        f"{r['over_masked']}/{r['keep_total']}; {r['fully_redacted']}/{r['docs']} |"
+                    )
+            lines += ["", "### Detailed scores", ""]
+        else:
+            lines += [f"## {title} (seed {data['seed']})", ""]
         lines += [
-            f"## {title} (seed {data['seed']})", "",
             "| Variant | System | Recall | Unaligned | Recall on aligned | Char precision | "
             "Keep touched | Non-trap keep touched | Fully redacted | Illegible lines | s/page | "
             "Detect only (s/doc) | Extract + detect (s/doc) |"
@@ -376,9 +399,10 @@ def markdown(results: dict) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--quick", action="store_true", help="score only text/letter")
-    parser.add_argument("--split", choices=(*SPLITS, "all"), default="all")
+    parser.add_argument("--split", choices=(*SPLITS, family2.SPLIT, "all"), default="all",
+                        help="all selects the original family; family2-heldout is reporting only")
     parser.add_argument("--with-ner", action="store_true",
-                        help="compare rules, guarded local NER and raw GLiNER on five variants")
+                        help="compare rules and guarded local NER; adds raw GLiNER for family 1")
     parser.add_argument("--all-systems", action="store_true", help="include all seven final comparison systems")
     parser.add_argument("--jobs", type=int, default=1, help="variant workers for --all-systems")
     parser.add_argument("--out", type=Path, help="directory for results.json and results.md")
@@ -387,7 +411,11 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("use positive --jobs and only one of --all-systems or --with-ner")
     if not args.quick and not ocr_language_available():
         parser.error("install Tesseract with French language data, or use --quick")
-    splits = SPLITS if args.split == "all" else {args.split: SPLITS[args.split]}
+    family2_only = args.split == family2.SPLIT
+    if family2_only:
+        splits = {family2.SPLIT: family2.SEED}
+    else:
+        splits = SPLITS if args.split == "all" else {args.split: SPLITS[args.split]}
     detectors = DETECTORS.copy()
     ocr_detectors: dict[str, Detector] = {"MedAnonymize rules": lambda text: _rules(text, ocr=True)}
     if args.with_ner:
@@ -401,12 +429,13 @@ def main(argv: list[str] | None = None) -> int:
         ocr_detectors["MedAnonymize rules+NER"] = (
             lambda text: [(s.start, s.end) for s in find_all_phi(text, model, ocr=True)]
         )
-        detectors["GLiNER alone"] = lambda text: raw_gliner(model.model, text)
+        if not family2_only:
+            detectors["GLiNER alone"] = lambda text: raw_gliner(model.model, text)
     if args.all_systems:
         results = evaluate_final(splits, jobs=args.jobs, quick=args.quick)
     else:
         results = evaluate(splits, detectors, quick=args.quick,
-                           variants=NER_VARIANTS if args.with_ner else VARIANTS,
+                           variants=NER_VARIANTS if args.with_ner and not family2_only else VARIANTS,
                            cpu_timing=args.with_ner, ocr_detectors=ocr_detectors)
     if args.with_ner:
         results["setup"]["versions"].update({name: version(name) for name in ("gliner", "torch")})
