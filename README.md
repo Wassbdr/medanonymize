@@ -12,7 +12,7 @@ python scripts/benchmark.py --make-sample sample.pdf
 medanonymize sample.pdf -o review.txt --mode rules --full --date-mode tag
 ```
 
-### Held-out hard set
+### Held-out hard set: Family 1
 
 Recall for all systems. The two MedAnonymize columns also give **keep phrases touched / 492** and **fully redacted documents / 24**. Time is extract + detect in seconds per document, rules / rules+NER.
 
@@ -26,6 +26,38 @@ Recall for all systems. The two MedAnonymize columns also give **keep phrases to
 | Scan / paged noisy | 87.0%; 0/492; 0/24 | **90.3%**; 0/492; 0/24 | 51.3% | 77.5% | 34.5% | 49.3% | 58.8% | 3.251 / 8.488 |
 
 `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 make bench-hard BENCH_HARD_FLAGS="--all-systems --jobs 5"`. Both runs used an Intel Xeon (8 cores), 31.3 GiB RAM, no GPU, Python 3.11.18, Tesseract 4.1.1. The [hard-set report](benchmarks/hard/results.md) includes dev results, all variants and detect-only times. Presidio-FR was written within a 2-hour budget from French ID formats, not from `phi_rules.py`.
+
+**Family 1 limits:** The hard-set generator was written after reading the rules, and its author tuned the rules on the dev split. Held-out uses different seeds from the same generator and template family: it measures generalisation across seeds, not across writers. Treat these numbers as an optimistic upper bound for field performance, not a guarantee. Even at 99.0% recall, only 10/24 held-out text letters were fully redacted with rules+NER. Fax is weak: neither MedAnonymize mode fully redacted any of the 24 fax scans.
+
+### Held-out hard set: Family 2
+
+Each cell gives **identifier recall; keep phrases touched / 216; fully redacted documents / 24** on 24 fictitious ASCII memos.
+
+| Variant | Rules | Rules+NER |
+| --- | ---: | ---: |
+| Text / letter | 240/240 (100.0%); 0/216; 24/24 | 240/240 (100.0%); 4/216; 24/24 |
+| Text / two-column | 240/240 (100.0%); 0/216; 24/24 | 240/240 (100.0%); 4/216; 24/24 |
+| Text / paged | 336/480 (70.0%); 0/216; 0/24 | 336/480 (70.0%); 5/216; 0/24 |
+| Scan / clean | 240/240 (100.0%); 0/216; 24/24 | 240/240 (100.0%); 4/216; 24/24 |
+| Scan / office | 240/240 (100.0%); 0/216; 24/24 | 240/240 (100.0%); 4/216; 24/24 |
+| Scan / noisy | 240/240 (100.0%); 0/216; 24/24 | 240/240 (100.0%); 3/216; 24/24 |
+| Scan / fax | 224/240 (93.3%); 0/216; 16/24 | 228/240 (95.0%); 6/216; 16/24 |
+| Scan / paged noisy | 479/480 (99.8%); 0/216; 23/24 | 479/480 (99.8%); 0/216; 23/24 |
+
+Reproduce with French Tesseract and the local NER weights installed:
+
+```sh
+OMP_THREAD_LIMIT=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+  python -m benchmarks.hard --split family2-heldout --with-ner
+```
+
+**Family 2 limits:** The same author wrote Family 2 and the rules. Family 2 was written after the owner's miss classes were known, and the rules that now reach 100% on several of its variants were written next. It is not independent: it is a regression check for those classes. 100% on Family 2 does not mean 100% out of distribution.
+
+Rules+NER adds no detections except four identifiers on fax. It touches 3 to 6 more keep phrases than rules alone on seven variants; neither mode touches any on the paged noisy scan.
+
+In native paged PDFs, 144 identifiers sit in repeated page banners. Extraction removes those banners, so the identifiers are absent from the output but count as misses.
+
+**Out-of-distribution:** On three unaccented ASCII letters written by hand outside the generator in a different layout, rules mode with default flags found 33/39 identifiers (85%) and over-masked 0/11 keep phrases. Misses included lowercase names after `Mr.` or `docteur`, a street type after the street name with no postcode on the same line, communes present in the gazetteer in prose and letterheads, and unaccented cues. This check predates the fixes above and has not been rerun because the letters are not in the repository.
 
 ### Existing set
 
@@ -41,10 +73,6 @@ Recall for all systems. The two MedAnonymize columns also give **keep phrases to
 | [eds-pseudo](https://huggingface.co/AP-HP/eds-pseudo-public) (model card, not run here) | 97.0% | 97.8% | 97.4% | 98.8% | 63.1% |
 
 The audit quotes these model-card scores on a different test set. They are not comparable to the measurements above.
-
-**Limits:** The hard-set generator was written after reading the rules, and its author tuned the rules on the dev split. Held-out uses different seeds from the same generator and template family: it measures generalisation across seeds, not across writers. Treat these numbers as an optimistic upper bound for field performance, not a guarantee. Even at 99.0% recall, only 10/24 held-out text letters were fully redacted with rules+NER. Fax is weak: neither MedAnonymize mode fully redacted any of the 24 fax scans.
-
-**Out-of-distribution:** On three unaccented ASCII letters written by hand outside the generator in a different layout, rules mode with default flags found 33/39 identifiers (85%) and over-masked 0/11 keep phrases. Misses included lowercase names after `Mr.` or `docteur`, a street type after the street name with no postcode on the same line, communes present in the gazetteer in prose and letterheads, and unaccented cues. The [Family 2 held-out baseline](benchmarks/hard/family2-baseline.md) adds a separate synthetic memo template; it does not replace the handwritten check.
 
 **Private by design:** Documents, text and tags stay on the workstation. The
 output is pseudonymized text, not an anonymized PDF. Review it before sharing.
