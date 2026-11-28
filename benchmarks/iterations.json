@@ -129,6 +129,6 @@
     ["Existing-set fixture refresh", "Identifier recall after replacing facility names in the fictitious generator; held-out text / held-out scan / main text / main scan", "Rules: +2 / +2 / -1 / -2; rules+NER: +2 / +2 / -1 / 0", "0/324 clinical terms touched and 0 aligned structured leaks for both modes in every variant; 501.3 s with three workers"]
   ],
   "Round 3. Family 2 held-out baseline": [
-    ["Original rules vs guarded NER on 24 ASCII memos, seed 9353", "Text/letter recall, keep phrases touched and fully redacted", "165 -> 240/240; 0 -> 4/216; 0 -> 24/24", "New held-out family, never used for tuning. All layouts and scan profiles in hard/family2-baseline.md."]
+    ["Original rules vs guarded NER on 24 ASCII memos, seed 9353", "Text/letter recall, keep phrases touched and fully redacted", "165 -> 240/240; 0 -> 4/216; 0 -> 24/24", "Held out from tuning. Native paged extraction removes 144 recurring banner identifiers before detection; the baseline counts these as unaligned. All layouts and scan profiles in hard/family2-baseline.md."]
   ]
 }

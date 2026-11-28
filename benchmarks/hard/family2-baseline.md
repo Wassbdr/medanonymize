@@ -9,6 +9,8 @@ Unaligned identifiers count as missed, even when extraction removed them from ou
 
 The ASCII referral memos are held out from tuning. Counts are recall, keep phrases touched and fully redacted documents.
 
+Native paged extraction drops recurring page furniture before detection. These source identifiers remain in gold and count as unaligned, not detector misses.
+
 | Variant | System | Family 2 held-out |
 | --- | --- | --- |
 | text/letter | MedAnonymize rules | 165/240 (68.8%); 0/216; 0/24 |
