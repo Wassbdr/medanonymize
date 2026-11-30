@@ -166,3 +166,12 @@ def test_ocr_mail_keeps_original_offsets_and_sentence_boundary(address):
 @pytest.mark.parametrize("text", ["", "Contact @ accueil.", "nom@\nhost.example", "nom@host.example. Suite clinique."])
 def test_ocr_mail_leaves_incomplete_or_already_clean_addresses_to_regular_rules(text):
     assert not any(span.label == "MAIL" for span in find_ocr_phi(text))
+
+
+def test_tesseract_runs_single_threaded_unless_configured(monkeypatch):
+    from medanonymize import ocr
+
+    monkeypatch.delenv("OMP_THREAD_LIMIT", raising=False)
+    assert ocr._tesseract_env()["OMP_THREAD_LIMIT"] == "1"
+    monkeypatch.setenv("OMP_THREAD_LIMIT", "3")
+    assert ocr._tesseract_env()["OMP_THREAD_LIMIT"] == "3"

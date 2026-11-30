@@ -1,0 +1,67 @@
+{
+  "assets": [
+    {
+      "path": "showcase/hero.gif",
+      "kind": "gif",
+      "duration": 19.0,
+      "size": 3306868,
+      "width": 960,
+      "height": 540,
+      "caption": "Review UI on a fictitious scanned letter: identifiers tagged, a surname kept apart from a diagnosis, one span corrected by hand."
+    },
+    {
+      "path": "showcase/videos/demo.mp4",
+      "kind": "video",
+      "duration": 69.8,
+      "size": 4237123,
+      "width": 1920,
+      "height": 1080,
+      "caption": "Real run of the review UI, the batch command with --jobs and the same batch with the network removed."
+    },
+    {
+      "path": "showcase/videos/explainer.mp4",
+      "kind": "video",
+      "duration": 71.5,
+      "size": 6967738,
+      "width": 1920,
+      "height": 1080,
+      "caption": "How a scan becomes word boxes, layout, span decisions, tags and shifted dates, with the measured held-out results."
+    },
+    {
+      "path": "showcase/videos/demo.png",
+      "kind": "image",
+      "duration": 0,
+      "size": 271761,
+      "width": 1280,
+      "height": 720,
+      "caption": "Still frame of the demo video."
+    },
+    {
+      "path": "showcase/videos/explainer.png",
+      "kind": "image",
+      "duration": 0,
+      "size": 680897,
+      "width": 1280,
+      "height": 720,
+      "caption": "Still frame of the explainer video."
+    },
+    {
+      "path": "showcase/poster.png",
+      "kind": "image",
+      "duration": 0,
+      "size": 365743,
+      "width": 1280,
+      "height": 720,
+      "caption": "Poster: OCR word boxes, pseudonymised output and the held-out headline figures."
+    },
+    {
+      "path": "showcase/pipeline.png",
+      "kind": "image",
+      "duration": 0,
+      "size": 51761,
+      "width": 2240,
+      "height": 520,
+      "caption": "Pipeline diagram from PDF to reviewed pseudonymised text."
+    }
+  ]
+}

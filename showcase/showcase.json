@@ -16,11 +16,11 @@
     "PyInstaller"
   ],
   "demo": {
-    "gif": "showcase/demo.gif",
-    "mp4": "showcase/demo.mp4",
+    "gif": "showcase/hero.gif",
+    "mp4": "showcase/videos/demo.mp4",
     "poster": "showcase/poster.png",
     "kind": "replay",
-    "caption": "Dépôt d'un PDF fictif dans l'interface locale, balises automatiques, masquage d'un âge pendant la relecture, puis export Markdown."
+    "caption": "Lettre scannée fictive dans l'interface locale : balises automatiques, nom de famille distingué d'un diagnostic, correction d'un nom à la main."
   },
   "reproduce": [
     "SKIP_BENCH=1 bash showcase/make_showcase.sh",
@@ -49,7 +49,7 @@
     },
     {
       "label": "Rappel des identifiants, scan du jeu existant (OCR)",
-      "value": "97.2 %",
+      "value": "95.9 %",
       "command": "OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 make bench BENCH_FLAGS=\"--all-systems --jobs 3\"",
       "setup": "36 CR fictifs par variante du jeu existant de test, graines 2026, 2027, 2028, mode règles, CPU Intel(R) Xeon(R) Processor (8 vCPU), sans GPU, scan 160 dpi, tesseract 4.1.1"
     },
@@ -67,7 +67,7 @@
     },
     {
       "label": "Temps par CR (texte / scan)",
-      "value": "0.25 s / 1.29 s",
+      "value": "0.28 s / 2.01 s",
       "command": "OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 make bench BENCH_FLAGS=\"--all-systems --jobs 3\"",
       "setup": "36 CR fictifs par variante du jeu existant de test, graines 2026, 2027, 2028, mode règles, CPU Intel(R) Xeon(R) Processor (8 vCPU), sans GPU"
     }

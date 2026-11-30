@@ -45,12 +45,12 @@ def main() -> int:
         "stack": ["Python", "FastAPI", "PyMuPDF", "Tesseract OCR", "EDS-NLP / spaCy",
                   "eds-pseudo (AP-HP)", "JavaScript", "Playwright", "PyInstaller"],
         "demo": {
-            "gif": "showcase/demo.gif",
-            "mp4": "showcase/demo.mp4",
+            "gif": "showcase/hero.gif",
+            "mp4": "showcase/videos/demo.mp4",
             "poster": "showcase/poster.png",
             "kind": "replay",
-            "caption": "Dépôt d'un PDF fictif dans l'interface locale, balises automatiques, "
-                       "masquage d'un âge pendant la relecture, puis export Markdown.",
+            "caption": "Lettre scannée fictive dans l'interface locale : balises automatiques, "
+                       "nom de famille distingué d'un diagnostic, correction d'un nom à la main.",
         },
         "reproduce": [
             "SKIP_BENCH=1 bash showcase/make_showcase.sh",

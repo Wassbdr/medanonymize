@@ -8,7 +8,7 @@ All recognizers receive the same full extracted Markdown, including headers and 
 
 Presidio: French spaCy pipeline, phone region FR, French context and NIR pattern (score threshold 0.35). spaCy: all NER spans. Philter: stock English delta filters, with inline regex flags moved to the start for Python 3.11.
 
-Total run wall time: 501.3 s. Per-document timings are elapsed under concurrent benchmark load.
+Total run wall time: 524.1 s. Per-document timings are elapsed under concurrent benchmark load.
 
 After `make bench-setup`, CPU NER installation and `medanonymize download-ner`, rerun with:
 
@@ -28,13 +28,13 @@ Presidio + French recognizers replaces the unvalidated NIR pattern with a key ch
 
 | Tool | Recall | Unaligned | Char precision | Structured leaks | Clinical terms masked | Fully redacted | Detect only (s/doc) | Extract + detect (s/doc) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| MedAnonymize rules | 1067/1071 (99.6%) | 4 | 91.2% | 0 | 0/324 | 32/36 | 0.006 | 0.247 |
-| MedAnonymize rules+NER | 1067/1071 (99.6%) | 4 | 89.8% | 0 | 0/324 | 32/36 | 2.699 | 2.940 |
-| Presidio repo config | 635/1071 (59.3%) | 4 | 64.1% | 153 | 120/324 | 0/36 | 0.034 | 0.275 |
-| Presidio + French recognizers | 979/1071 (91.4%) | 4 | 70.4% | 7 | 120/324 | 0/36 | 0.028 | 0.269 |
-| spaCy fr_core_news_lg | 466/1071 (43.5%) | 4 | 57.9% | 225 | 120/324 | 0/36 | 0.025 | 0.266 |
-| Philter stock | 616/1071 (57.5%) | 4 | 47.7% | 99 | 272/324 | 0/36 | 0.229 | 0.470 |
-| GLiNER alone | 909/1071 (84.9%) | 4 | 90.6% | 90 | 13/324 | 0/36 | 3.154 | 3.395 |
+| MedAnonymize rules | 1067/1071 (99.6%) | 4 | 91.2% | 0 | 0/324 | 32/36 | 0.014 | 0.282 |
+| MedAnonymize rules+NER | 1067/1071 (99.6%) | 4 | 89.8% | 0 | 0/324 | 32/36 | 2.693 | 2.961 |
+| Presidio repo config | 635/1071 (59.3%) | 4 | 64.1% | 153 | 120/324 | 0/36 | 0.036 | 0.304 |
+| Presidio + French recognizers | 979/1071 (91.4%) | 4 | 70.4% | 7 | 120/324 | 0/36 | 0.030 | 0.299 |
+| spaCy fr_core_news_lg | 466/1071 (43.5%) | 4 | 57.9% | 225 | 120/324 | 0/36 | 0.026 | 0.294 |
+| Philter stock | 616/1071 (57.5%) | 4 | 47.7% | 99 | 272/324 | 0/36 | 0.292 | 0.561 |
+| GLiNER alone | 909/1071 (84.9%) | 4 | 90.6% | 90 | 13/324 | 0/36 | 3.183 | 3.451 |
 
 Clinical terms unaligned: 3/324.
 
@@ -59,13 +59,13 @@ Clinical terms unaligned: 3/324.
 
 | Tool | Recall | Unaligned | Char precision | Structured leaks | Clinical terms masked | Fully redacted | Detect only (s/doc) | Extract + detect (s/doc) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| MedAnonymize rules | 1041/1071 (97.2%) | 20 | 91.2% | 0 | 0/324 | 8/36 | 0.006 | 1.292 |
-| MedAnonymize rules+NER | 1043/1071 (97.4%) | 20 | 88.8% | 0 | 0/324 | 9/36 | 2.758 | 4.044 |
-| Presidio repo config | 641/1071 (59.9%) | 20 | 53.1% | 138 | 123/324 | 0/36 | 0.037 | 1.323 |
-| Presidio + French recognizers | 951/1071 (88.8%) | 20 | 61.1% | 8 | 123/324 | 0/36 | 0.031 | 1.317 |
-| spaCy fr_core_news_lg | 464/1071 (43.3%) | 20 | 45.4% | 216 | 123/324 | 0/36 | 0.028 | 1.314 |
-| Philter stock | 604/1071 (56.4%) | 20 | 42.1% | 99 | 272/324 | 0/36 | 0.240 | 1.526 |
-| GLiNER alone | 892/1071 (83.3%) | 20 | 88.0% | 94 | 13/324 | 0/36 | 3.251 | 4.537 |
+| MedAnonymize rules | 1027/1071 (95.9%) | 31 | 90.0% | 0 | 0/324 | 1/36 | 0.010 | 2.010 |
+| MedAnonymize rules+NER | 1033/1071 (96.5%) | 31 | 87.6% | 0 | 0/324 | 1/36 | 2.811 | 4.810 |
+| Presidio repo config | 628/1071 (58.6%) | 31 | 50.9% | 148 | 116/324 | 0/36 | 0.043 | 2.042 |
+| Presidio + French recognizers | 943/1071 (88.0%) | 31 | 59.0% | 12 | 116/324 | 0/36 | 0.034 | 2.033 |
+| spaCy fr_core_news_lg | 453/1071 (42.3%) | 31 | 43.6% | 225 | 116/324 | 0/36 | 0.029 | 2.029 |
+| Philter stock | 598/1071 (55.8%) | 31 | 39.7% | 99 | 272/324 | 0/36 | 0.300 | 2.299 |
+| GLiNER alone | 889/1071 (83.0%) | 31 | 87.5% | 94 | 14/324 | 0/36 | 3.247 | 5.247 |
 
 Clinical terms unaligned: 3/324.
 
@@ -74,29 +74,29 @@ Clinical terms unaligned: 3/324.
 | ADRESSE | 36 | 0 | 100.0% | 100.0% | 0.0% | 100.0% | 0.0% | 0.0% | 72.2% |
 | DATE | 144 | 1 | 99.3% | 99.3% | 36.1% | 74.3% | 0.0% | 36.1% | 99.3% |
 | DATE_NAISSANCE | 72 | 0 | 100.0% | 100.0% | 63.9% | 100.0% | 0.0% | 63.9% | 100.0% |
-| HOPITAL | 72 | 0 | 100.0% | 100.0% | 40.3% | 40.3% | 40.3% | 52.8% | 100.0% |
-| IBAN | 10 | 0 | 100.0% | 100.0% | 90.0% | 90.0% | 10.0% | 0.0% | 100.0% |
-| ID_PRO | 36 | 0 | 100.0% | 100.0% | 2.8% | 100.0% | 2.8% | 100.0% | 100.0% |
-| IPP | 72 | 0 | 100.0% | 100.0% | 62.5% | 90.3% | 62.5% | 100.0% | 41.7% |
+| HOPITAL | 72 | 0 | 98.6% | 100.0% | 40.3% | 40.3% | 40.3% | 52.8% | 97.2% |
+| IBAN | 10 | 0 | 100.0% | 100.0% | 80.0% | 80.0% | 10.0% | 0.0% | 100.0% |
+| ID_PRO | 36 | 0 | 100.0% | 100.0% | 2.8% | 91.7% | 2.8% | 100.0% | 100.0% |
+| IPP | 72 | 0 | 100.0% | 100.0% | 48.6% | 90.3% | 48.6% | 100.0% | 43.1% |
 | MAIL | 72 | 0 | 100.0% | 100.0% | 50.0% | 100.0% | 22.2% | 50.0% | 100.0% |
-| NDA | 36 | 0 | 100.0% | 100.0% | 0.0% | 100.0% | 0.0% | 100.0% | 2.8% |
-| NOM | 324 | 19 | 91.0% | 91.7% | 81.8% | 90.1% | 81.5% | 58.0% | 80.6% |
+| NDA | 36 | 0 | 100.0% | 100.0% | 2.8% | 100.0% | 2.8% | 100.0% | 0.0% |
+| NOM | 324 | 30 | 87.3% | 88.6% | 80.9% | 88.9% | 80.9% | 56.2% | 80.2% |
 | SECU | 17 | 0 | 100.0% | 100.0% | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% |
 | TEL | 36 | 0 | 100.0% | 100.0% | 91.7% | 100.0% | 0.0% | 0.0% | 100.0% |
-| VILLE | 108 | 0 | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 59.3% | 99.1% |
+| VILLE | 108 | 0 | 99.1% | 100.0% | 100.0% | 100.0% | 100.0% | 59.3% | 99.1% |
 | ZIP | 36 | 0 | 100.0% | 100.0% | 0.0% | 100.0% | 0.0% | 100.0% | 72.2% |
 
 ## main / text
 
 | Tool | Recall | Unaligned | Char precision | Structured leaks | Clinical terms masked | Fully redacted | Detect only (s/doc) | Extract + detect (s/doc) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| MedAnonymize rules | 1037/1043 (99.4%) | 6 | 92.9% | 0 | 0/324 | 30/36 | 0.006 | 0.265 |
-| MedAnonymize rules+NER | 1037/1043 (99.4%) | 6 | 91.3% | 0 | 0/324 | 30/36 | 2.670 | 2.929 |
-| Presidio repo config | 656/1043 (62.9%) | 6 | 64.8% | 110 | 138/324 | 0/36 | 0.032 | 0.290 |
-| Presidio + French recognizers | 983/1043 (94.2%) | 6 | 69.7% | 0 | 138/324 | 3/36 | 0.028 | 0.286 |
-| spaCy fr_core_news_lg | 439/1043 (42.1%) | 6 | 56.8% | 225 | 138/324 | 0/36 | 0.024 | 0.283 |
-| Philter stock | 610/1043 (58.5%) | 6 | 47.4% | 107 | 269/324 | 0/36 | 0.227 | 0.485 |
-| GLiNER alone | 866/1043 (83.0%) | 6 | 91.4% | 95 | 19/324 | 0/36 | 3.107 | 3.365 |
+| MedAnonymize rules | 1037/1043 (99.4%) | 6 | 92.9% | 0 | 0/324 | 30/36 | 0.010 | 0.272 |
+| MedAnonymize rules+NER | 1037/1043 (99.4%) | 6 | 91.3% | 0 | 0/324 | 30/36 | 2.783 | 3.046 |
+| Presidio repo config | 656/1043 (62.9%) | 6 | 64.8% | 110 | 138/324 | 0/36 | 0.036 | 0.299 |
+| Presidio + French recognizers | 983/1043 (94.2%) | 6 | 69.7% | 0 | 138/324 | 3/36 | 0.030 | 0.292 |
+| spaCy fr_core_news_lg | 439/1043 (42.1%) | 6 | 56.8% | 225 | 138/324 | 0/36 | 0.026 | 0.289 |
+| Philter stock | 610/1043 (58.5%) | 6 | 47.4% | 107 | 269/324 | 0/36 | 0.275 | 0.538 |
+| GLiNER alone | 866/1043 (83.0%) | 6 | 91.4% | 95 | 19/324 | 0/36 | 3.062 | 3.325 |
 
 Clinical terms unaligned: 9/324.
 
@@ -121,32 +121,32 @@ Clinical terms unaligned: 9/324.
 
 | Tool | Recall | Unaligned | Char precision | Structured leaks | Clinical terms masked | Fully redacted | Detect only (s/doc) | Extract + detect (s/doc) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| MedAnonymize rules | 1009/1043 (96.7%) | 18 | 93.3% | 0 | 0/324 | 6/36 | 0.004 | 1.219 |
-| MedAnonymize rules+NER | 1011/1043 (96.9%) | 18 | 91.2% | 0 | 0/324 | 7/36 | 2.675 | 3.890 |
-| Presidio repo config | 641/1043 (61.5%) | 18 | 58.1% | 111 | 135/324 | 0/36 | 0.031 | 1.246 |
-| Presidio + French recognizers | 951/1043 (91.2%) | 18 | 64.1% | 4 | 135/324 | 1/36 | 0.029 | 1.244 |
-| spaCy fr_core_news_lg | 411/1043 (39.4%) | 18 | 48.3% | 237 | 135/324 | 0/36 | 0.025 | 1.240 |
-| Philter stock | 603/1043 (57.8%) | 18 | 43.6% | 107 | 272/324 | 0/36 | 0.202 | 1.417 |
-| GLiNER alone | 865/1043 (82.9%) | 18 | 90.5% | 93 | 19/324 | 0/36 | 2.923 | 4.138 |
+| MedAnonymize rules | 1011/1043 (96.9%) | 20 | 93.6% | 0 | 0/324 | 7/36 | 0.006 | 1.790 |
+| MedAnonymize rules+NER | 1012/1043 (97.0%) | 20 | 91.0% | 0 | 0/324 | 8/36 | 2.555 | 4.339 |
+| Presidio repo config | 645/1043 (61.8%) | 20 | 57.2% | 111 | 139/324 | 0/36 | 0.032 | 1.816 |
+| Presidio + French recognizers | 954/1043 (91.5%) | 20 | 63.3% | 6 | 139/324 | 1/36 | 0.029 | 1.813 |
+| spaCy fr_core_news_lg | 416/1043 (39.9%) | 20 | 47.4% | 236 | 139/324 | 0/36 | 0.025 | 1.809 |
+| Philter stock | 600/1043 (57.5%) | 20 | 43.2% | 107 | 272/324 | 0/36 | 0.245 | 2.030 |
+| GLiNER alone | 862/1043 (82.6%) | 20 | 90.1% | 93 | 18/324 | 0/36 | 2.877 | 4.662 |
 
 Clinical terms unaligned: 5/324.
 
 | Identifier | Gold | Unaligned | MedAnonymize rules | MedAnonymize rules+NER | Presidio repo config | Presidio + French recognizers | spaCy fr_core_news_lg | Philter stock | GLiNER alone |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| ADRESSE | 36 | 0 | 100.0% | 100.0% | 0.0% | 100.0% | 0.0% | 0.0% | 77.8% |
+| ADRESSE | 36 | 0 | 100.0% | 100.0% | 0.0% | 100.0% | 0.0% | 0.0% | 75.0% |
 | DATE | 144 | 2 | 98.6% | 98.6% | 35.4% | 98.6% | 0.7% | 35.4% | 98.6% |
 | DATE_NAISSANCE | 72 | 0 | 100.0% | 100.0% | 75.0% | 100.0% | 0.0% | 75.0% | 100.0% |
-| HOPITAL | 72 | 0 | 97.2% | 100.0% | 27.8% | 27.8% | 27.8% | 50.0% | 98.6% |
+| HOPITAL | 72 | 0 | 100.0% | 100.0% | 29.2% | 29.2% | 29.2% | 50.0% | 100.0% |
 | IBAN | 13 | 0 | 100.0% | 100.0% | 84.6% | 84.6% | 0.0% | 0.0% | 100.0% |
-| ID_PRO | 36 | 0 | 100.0% | 100.0% | 0.0% | 94.4% | 0.0% | 100.0% | 100.0% |
-| IPP | 36 | 0 | 100.0% | 100.0% | 2.8% | 100.0% | 2.8% | 100.0% | 0.0% |
+| ID_PRO | 36 | 0 | 100.0% | 100.0% | 0.0% | 91.7% | 0.0% | 100.0% | 100.0% |
+| IPP | 36 | 0 | 100.0% | 100.0% | 5.6% | 100.0% | 5.6% | 100.0% | 0.0% |
 | MAIL | 36 | 0 | 100.0% | 100.0% | 100.0% | 100.0% | 36.1% | 100.0% | 100.0% |
 | NDA | 36 | 0 | 100.0% | 100.0% | 0.0% | 100.0% | 0.0% | 100.0% | 2.8% |
-| NOM | 324 | 16 | 90.7% | 90.7% | 82.7% | 89.5% | 82.7% | 64.2% | 79.6% |
+| NOM | 324 | 18 | 90.7% | 91.0% | 83.6% | 90.7% | 83.6% | 63.3% | 79.0% |
 | SECU | 22 | 0 | 100.0% | 100.0% | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% |
-| TEL | 72 | 0 | 100.0% | 100.0% | 97.2% | 100.0% | 0.0% | 0.0% | 100.0% |
+| TEL | 72 | 0 | 100.0% | 100.0% | 95.8% | 98.6% | 0.0% | 0.0% | 100.0% |
 | VILLE | 108 | 0 | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 68.5% | 100.0% |
-| ZIP | 36 | 0 | 100.0% | 100.0% | 0.0% | 100.0% | 0.0% | 100.0% | 77.8% |
+| ZIP | 36 | 0 | 100.0% | 100.0% | 0.0% | 100.0% | 0.0% | 100.0% | 75.0% |
 
 ## Iterations
 
@@ -329,3 +329,27 @@ Clinical terms unaligned: 5/324.
 | Change | Metric | Value | Delta |
 | --- | --- | --- | --- |
 | Existing-set fixture refresh | Identifier recall after replacing facility names in the fictitious generator; held-out text / held-out scan / main text / main scan | Rules: +2 / +2 / -1 / -2; rules+NER: +2 / +2 / -1 / 0 | 0/324 clinical terms touched and 0 aligned structured leaks for both modes in every variant; 501.3 s with three workers |
+
+### Round 3. Family 2 held-out baseline
+
+| Change | Metric | Value | Delta |
+| --- | --- | --- | --- |
+| Original rules vs guarded NER on 24 ASCII memos, seed 9353 | Text/letter recall, keep phrases touched and fully redacted | 165 -> 240/240; 0 -> 4/216; 0 -> 24/24 | Held out from tuning. All 480 native paged identifiers align before cleanup. Common prefixes and suffixes account for the 144 unaligned source spans; repeated-line filtering independently removes 72 of them. Gold and baseline unchanged. All layouts and scan profiles in hard/family2-baseline.md. |
+
+### Round 3. General rules for ASCII and memo-style letters
+
+| Change | Metric | Value | Delta |
+| --- | --- | --- | --- |
+| Family 1 dev text/letter, rules | Identifier recall; keep touched; fully redacted | 1540 -> 1542/1584; 0 -> 0/492; 5 -> 7/24 | Removing the title extension loses both additional identifiers. Removing the prose commune rule loses eight true-positive characters without changing entity recall. |
+| Independent owner-style unit cases | Exact matches by label: title, numbered street, prose commune, header commune, accent forms | 0 -> 2/2; 1 -> 4/4; 1 -> 4/4; 0 -> 2/2; 2 -> 3/3 | No requested sub-rule rejected: suffix addresses, header communes and accent folding had no family 1 dev coverage gain, but each improved the targeted fixture metric. |
+| Family 1 held-out text/letter, rules / rules+NER | Identifier recall; keep touched; fully redacted | 1544/1584 (97.5%) / 1568/1584 (99.0%); 0/492 both; 6/24 / 10/24 | All unchanged at the report's precision. |
+| Existing held-out, rules / rules+NER | Text recall; scan recall; clinical terms touched; aligned structured leaks | 1067/1071 both; 1041/1071 / 1043/1071; 0/324; 0 leaks | Unchanged in both modes. |
+| Family 2 measurement | One held-out pass after the gates, 24 memos per variant, shared extracted text per pair of systems | 122.2 s; six variant workers; frozen manifest matched | Rows below give before -> after for rules / rules+NER: identifiers caught; keep phrases touched; fully redacted documents. |
+| Family 2 text/letter | Rules / rules+NER: recall; keep; full | 165 -> 240/240; 0 -> 0/216; 0 -> 24/24 / 240 -> 240/240; 4 -> 4/216; 24 -> 24/24 | +75 / +0 identifiers; 0 unaligned in both modes |
+| Family 2 text/twocol | Rules / rules+NER: recall; keep; full | 165 -> 240/240; 0 -> 0/216; 0 -> 24/24 / 240 -> 240/240; 4 -> 4/216; 24 -> 24/24 | +75 / +0 identifiers; 0 unaligned in both modes |
+| Family 2 text/paged | Rules / rules+NER: recall; keep; full | 243 -> 336/480; 0 -> 0/216; 0 -> 0/24 / 336 -> 336/480; 5 -> 5/216; 0 -> 0/24 | +93 / +0 identifiers; 144 unaligned in both modes |
+| Family 2 scan/letter-clean | Rules / rules+NER: recall; keep; full | 165 -> 240/240; 0 -> 0/216; 0 -> 24/24 / 240 -> 240/240; 4 -> 4/216; 24 -> 24/24 | +75 / +0 identifiers; 0 unaligned in both modes |
+| Family 2 scan/letter-office | Rules / rules+NER: recall; keep; full | 165 -> 240/240; 0 -> 0/216; 0 -> 24/24 / 240 -> 240/240; 4 -> 4/216; 24 -> 24/24 | +75 / +0 identifiers; 0 unaligned in both modes |
+| Family 2 scan/letter-noisy | Rules / rules+NER: recall; keep; full | 165 -> 240/240; 0 -> 0/216; 0 -> 24/24 / 240 -> 240/240; 3 -> 3/216; 24 -> 24/24 | +75 / +0 identifiers; 0 unaligned in both modes |
+| Family 2 scan/letter-fax | Rules / rules+NER: recall; keep; full | 155 -> 224/240; 0 -> 0/216; 0 -> 16/24 / 228 -> 228/240; 6 -> 6/216; 16 -> 16/24 | +69 / +0 identifiers; 6 unaligned in both modes |
+| Family 2 scan/paged-noisy | Rules / rules+NER: recall; keep; full | 368 -> 479/480; 0 -> 0/216; 0 -> 23/24 / 478 -> 479/480; 0 -> 0/216; 22 -> 23/24 | +111 / +1 identifiers; 0 unaligned in both modes |

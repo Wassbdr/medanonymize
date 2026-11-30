@@ -60,6 +60,17 @@ def _tsv_words(tsv: str) -> list[OCRWord]:
     return words
 
 
+def _tesseract_env() -> dict[str, str]:
+    """One OpenMP thread per Tesseract process unless the caller chose otherwise.
+
+    Tesseract 4 and 5 spin several threads per page; with parallel workers they contend
+    and a page can take longer than the timeout. The recognised text does not change.
+    """
+    env = dict(os.environ)
+    env.setdefault("OMP_THREAD_LIMIT", "1")
+    return env
+
+
 def _tesseract_words(image: bytes, lang: str, dpi: int) -> list[OCRWord]:
     found = find_tesseract()
     if not found:
@@ -73,7 +84,7 @@ def _tesseract_words(image: bytes, lang: str, dpi: int) -> list[OCRWord]:
         output = subprocess.run(
             [str(executable), "stdin", "stdout", "--tessdata-dir", str(tessdata),
              "-l", lang, "--psm", "3", "--dpi", str(dpi), "tsv"],
-            input=image, capture_output=True, timeout=90, check=True,
+            input=image, capture_output=True, timeout=90, check=True, env=_tesseract_env(),
         )
     except (OSError, subprocess.SubprocessError) as exc:
         logger.warning("Échec de l'OCR sur une page : %s", type(exc).__name__)

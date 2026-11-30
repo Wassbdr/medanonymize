@@ -68,7 +68,7 @@
       2027,
       2028
     ],
-    "runtime_seconds": 501.2731902840005
+    "runtime_seconds": 524.0775001350003
   },
   "groups": {
     "heldout / text": {
@@ -115,8 +115,8 @@
         "over_masked": 0,
         "predicted_chars": 13779,
         "true_chars": 12568,
-        "extract_seconds": 8.677451080999163,
-        "detect_seconds": 0.22410308200778672,
+        "extract_seconds": 9.659408815998177,
+        "detect_seconds": 0.506887106999784,
         "docs": 36,
         "fully_redacted": 32
       },
@@ -163,8 +163,8 @@
         "over_masked": 0,
         "predicted_chars": 13997,
         "true_chars": 12568,
-        "extract_seconds": 8.677451080999163,
-        "detect_seconds": 97.15453900500142,
+        "extract_seconds": 9.659408815998177,
+        "detect_seconds": 96.94944959699933,
         "docs": 36,
         "fully_redacted": 32
       },
@@ -208,8 +208,8 @@
         "over_masked": 120,
         "predicted_chars": 12699,
         "true_chars": 8140,
-        "extract_seconds": 8.677451080999163,
-        "detect_seconds": 1.2371277239981282,
+        "extract_seconds": 9.659408815998177,
+        "detect_seconds": 1.2973824159980722,
         "docs": 36,
         "fully_redacted": 0
       },
@@ -256,8 +256,8 @@
         "over_masked": 120,
         "predicted_chars": 16811,
         "true_chars": 11827,
-        "extract_seconds": 8.677451080999163,
-        "detect_seconds": 1.0159883090018411,
+        "extract_seconds": 9.659408815998177,
+        "detect_seconds": 1.0904386889997113,
         "docs": 36,
         "fully_redacted": 0
       },
@@ -297,8 +297,8 @@
         "over_masked": 120,
         "predicted_chars": 10832,
         "true_chars": 6273,
-        "extract_seconds": 8.677451080999163,
-        "detect_seconds": 0.9133695939981408,
+        "extract_seconds": 9.659408815998177,
+        "detect_seconds": 0.9355423309998514,
         "docs": 36,
         "fully_redacted": 0
       },
@@ -341,8 +341,8 @@
         "over_masked": 272,
         "predicted_chars": 20410,
         "true_chars": 9741,
-        "extract_seconds": 8.677451080999163,
-        "detect_seconds": 8.248197787996105,
+        "extract_seconds": 9.659408815998177,
+        "detect_seconds": 10.528570641001352,
         "docs": 36,
         "fully_redacted": 0
       },
@@ -388,8 +388,8 @@
         "over_masked": 13,
         "predicted_chars": 12079,
         "true_chars": 10943,
-        "extract_seconds": 8.677451080999163,
-        "detect_seconds": 113.5370198280034,
+        "extract_seconds": 9.659408815998177,
+        "detect_seconds": 114.58548948299904,
         "docs": 36,
         "fully_redacted": 0
       }
@@ -413,13 +413,13 @@
           "ID_PRO": 36
         },
         "caught": {
-          "HOPITAL": 72,
+          "HOPITAL": 71,
           "DATE_NAISSANCE": 72,
           "IPP": 72,
           "NDA": 36,
           "DATE": 143,
-          "NOM": 295,
-          "VILLE": 108,
+          "NOM": 283,
+          "VILLE": 107,
           "ADRESSE": 36,
           "ZIP": 36,
           "TEL": 36,
@@ -429,19 +429,19 @@
           "ID_PRO": 36
         },
         "missing": {
-          "NOM": 19,
+          "NOM": 30,
           "DATE": 1
         },
         "structured_leaks": 0,
         "keep_total": 324,
         "keep_missing": 3,
         "over_masked": 0,
-        "predicted_chars": 12846,
-        "true_chars": 11717,
-        "extract_seconds": 46.290346685998884,
-        "detect_seconds": 0.2107243299979018,
+        "predicted_chars": 12621,
+        "true_chars": 11365,
+        "extract_seconds": 71.97027594599967,
+        "detect_seconds": 0.376257412999621,
         "docs": 36,
-        "fully_redacted": 8
+        "fully_redacted": 1
       },
       "MedAnonymize rules+NER": {
         "gold": {
@@ -466,7 +466,7 @@
           "IPP": 72,
           "NDA": 36,
           "DATE": 143,
-          "NOM": 297,
+          "NOM": 287,
           "VILLE": 108,
           "ADRESSE": 36,
           "ZIP": 36,
@@ -477,19 +477,19 @@
           "ID_PRO": 36
         },
         "missing": {
-          "NOM": 19,
+          "NOM": 30,
           "DATE": 1
         },
         "structured_leaks": 0,
         "keep_total": 324,
         "keep_missing": 3,
         "over_masked": 0,
-        "predicted_chars": 13223,
-        "true_chars": 11737,
-        "extract_seconds": 46.290346685998884,
-        "detect_seconds": 99.3037353270065,
+        "predicted_chars": 13021,
+        "true_chars": 11410,
+        "extract_seconds": 71.97027594599967,
+        "detect_seconds": 101.19676853399869,
         "docs": 36,
-        "fully_redacted": 9
+        "fully_redacted": 1
       },
       "Presidio repo config": {
         "gold": {
@@ -510,29 +510,30 @@
         },
         "caught": {
           "DATE_NAISSANCE": 46,
-          "IPP": 45,
           "DATE": 52,
-          "NOM": 265,
+          "NOM": 262,
           "VILLE": 108,
           "TEL": 33,
           "MAIL": 36,
           "SECU": 17,
+          "IPP": 35,
+          "NDA": 1,
           "HOPITAL": 29,
-          "IBAN": 9,
+          "IBAN": 8,
           "ID_PRO": 1
         },
         "missing": {
-          "NOM": 19,
+          "NOM": 30,
           "DATE": 1
         },
-        "structured_leaks": 138,
+        "structured_leaks": 148,
         "keep_total": 324,
         "keep_missing": 3,
-        "over_masked": 123,
-        "predicted_chars": 14220,
-        "true_chars": 7555,
-        "extract_seconds": 46.290346685998884,
-        "detect_seconds": 1.3356144330009556,
+        "over_masked": 116,
+        "predicted_chars": 14351,
+        "true_chars": 7309,
+        "extract_seconds": 71.97027594599967,
+        "detect_seconds": 1.5361376640012168,
         "docs": 36,
         "fully_redacted": 0
       },
@@ -558,29 +559,29 @@
           "IPP": 65,
           "NDA": 36,
           "DATE": 107,
-          "NOM": 292,
+          "NOM": 288,
           "VILLE": 108,
           "ADRESSE": 36,
           "ZIP": 36,
           "TEL": 36,
           "MAIL": 72,
           "SECU": 17,
-          "ID_PRO": 36,
+          "ID_PRO": 33,
           "HOPITAL": 29,
-          "IBAN": 9
+          "IBAN": 8
         },
         "missing": {
-          "NOM": 19,
+          "NOM": 30,
           "DATE": 1
         },
-        "structured_leaks": 8,
+        "structured_leaks": 12,
         "keep_total": 324,
         "keep_missing": 3,
-        "over_masked": 123,
-        "predicted_chars": 17863,
-        "true_chars": 10913,
-        "extract_seconds": 46.290346685998884,
-        "detect_seconds": 1.1268832810073945,
+        "over_masked": 116,
+        "predicted_chars": 17978,
+        "true_chars": 10615,
+        "extract_seconds": 71.97027594599967,
+        "detect_seconds": 1.2216349850014012,
         "docs": 36,
         "fully_redacted": 0
       },
@@ -602,26 +603,27 @@
           "ID_PRO": 36
         },
         "caught": {
-          "IPP": 45,
-          "NOM": 264,
+          "NOM": 262,
           "VILLE": 108,
+          "IPP": 35,
+          "NDA": 1,
           "MAIL": 16,
           "HOPITAL": 29,
           "IBAN": 1,
           "ID_PRO": 1
         },
         "missing": {
-          "NOM": 19,
+          "NOM": 30,
           "DATE": 1
         },
-        "structured_leaks": 216,
+        "structured_leaks": 225,
         "keep_total": 324,
         "keep_missing": 3,
-        "over_masked": 123,
-        "predicted_chars": 12202,
-        "true_chars": 5537,
-        "extract_seconds": 46.290346685998884,
-        "detect_seconds": 1.0000107760006358,
+        "over_masked": 116,
+        "predicted_chars": 12456,
+        "true_chars": 5434,
+        "extract_seconds": 71.97027594599967,
+        "detect_seconds": 1.0565368690004107,
         "docs": 36,
         "fully_redacted": 0
       },
@@ -648,24 +650,24 @@
           "IPP": 72,
           "NDA": 36,
           "DATE": 52,
-          "NOM": 188,
+          "NOM": 182,
           "VILLE": 64,
           "ZIP": 36,
           "MAIL": 36,
           "ID_PRO": 36
         },
         "missing": {
-          "NOM": 19,
+          "NOM": 30,
           "DATE": 1
         },
         "structured_leaks": 99,
         "keep_total": 324,
         "keep_missing": 3,
         "over_masked": 272,
-        "predicted_chars": 21497,
-        "true_chars": 9059,
-        "extract_seconds": 46.290346685998884,
-        "detect_seconds": 8.643954730003315,
+        "predicted_chars": 22105,
+        "true_chars": 8781,
+        "extract_seconds": 71.97027594599967,
+        "detect_seconds": 10.802387801002624,
         "docs": 36,
         "fully_redacted": 0
       },
@@ -687,32 +689,31 @@
           "ID_PRO": 36
         },
         "caught": {
-          "HOPITAL": 72,
+          "HOPITAL": 70,
           "DATE_NAISSANCE": 72,
           "DATE": 143,
-          "NOM": 261,
+          "NOM": 260,
           "VILLE": 107,
           "TEL": 36,
           "MAIL": 72,
           "IBAN": 10,
           "ID_PRO": 36,
+          "IPP": 31,
           "ADRESSE": 26,
-          "ZIP": 26,
-          "IPP": 30,
-          "NDA": 1
+          "ZIP": 26
         },
         "missing": {
-          "NOM": 19,
+          "NOM": 30,
           "DATE": 1
         },
         "structured_leaks": 94,
         "keep_total": 324,
         "keep_missing": 3,
-        "over_masked": 13,
-        "predicted_chars": 11648,
-        "true_chars": 10251,
-        "extract_seconds": 46.290346685998884,
-        "detect_seconds": 117.02815132199976,
+        "over_masked": 14,
+        "predicted_chars": 11447,
+        "true_chars": 10014,
+        "extract_seconds": 71.97027594599967,
+        "detect_seconds": 116.90762686199832,
         "docs": 36,
         "fully_redacted": 0
       }
@@ -761,8 +762,8 @@
         "over_masked": 0,
         "predicted_chars": 13084,
         "true_chars": 12151,
-        "extract_seconds": 9.305254389006222,
-        "detect_seconds": 0.227412603006087,
+        "extract_seconds": 9.458078298998771,
+        "detect_seconds": 0.34246278399768926,
         "docs": 36,
         "fully_redacted": 30
       },
@@ -809,8 +810,8 @@
         "over_masked": 0,
         "predicted_chars": 13302,
         "true_chars": 12151,
-        "extract_seconds": 9.305254389006222,
-        "detect_seconds": 96.12847882199276,
+        "extract_seconds": 9.458078298998771,
+        "detect_seconds": 100.19121984400317,
         "docs": 36,
         "fully_redacted": 30
       },
@@ -852,8 +853,8 @@
         "over_masked": 138,
         "predicted_chars": 13204,
         "true_chars": 8556,
-        "extract_seconds": 9.305254389006222,
-        "detect_seconds": 1.1504910460007522,
+        "extract_seconds": 9.458078298998771,
+        "detect_seconds": 1.2980251509970913,
         "docs": 36,
         "fully_redacted": 0
       },
@@ -900,8 +901,8 @@
         "over_masked": 138,
         "predicted_chars": 16713,
         "true_chars": 11655,
-        "extract_seconds": 9.305254389006222,
-        "detect_seconds": 0.9964985540063935,
+        "extract_seconds": 9.458078298998771,
+        "detect_seconds": 1.0707939249996343,
         "docs": 36,
         "fully_redacted": 3
       },
@@ -939,8 +940,8 @@
         "over_masked": 138,
         "predicted_chars": 10761,
         "true_chars": 6113,
-        "extract_seconds": 9.305254389006222,
-        "detect_seconds": 0.8767683689966361,
+        "extract_seconds": 9.458078298998771,
+        "detect_seconds": 0.9291983939956481,
         "docs": 36,
         "fully_redacted": 0
       },
@@ -983,8 +984,8 @@
         "over_masked": 269,
         "predicted_chars": 19532,
         "true_chars": 9261,
-        "extract_seconds": 9.305254389006222,
-        "detect_seconds": 8.163917779997064,
+        "extract_seconds": 9.458078298998771,
+        "detect_seconds": 9.9105737280006,
         "docs": 36,
         "fully_redacted": 0
       },
@@ -1028,8 +1029,8 @@
         "over_masked": 19,
         "predicted_chars": 11404,
         "true_chars": 10418,
-        "extract_seconds": 9.305254389006222,
-        "detect_seconds": 111.84975140799543,
+        "extract_seconds": 9.458078298998771,
+        "detect_seconds": 110.23939054700259,
         "docs": 36,
         "fully_redacted": 0
       }
@@ -1053,7 +1054,7 @@
           "ID_PRO": 36
         },
         "caught": {
-          "HOPITAL": 70,
+          "HOPITAL": 72,
           "DATE_NAISSANCE": 72,
           "IPP": 36,
           "NDA": 36,
@@ -1069,19 +1070,19 @@
           "ID_PRO": 36
         },
         "missing": {
-          "NOM": 16,
+          "NOM": 18,
           "DATE": 2
         },
         "structured_leaks": 0,
         "keep_total": 324,
         "keep_missing": 5,
         "over_masked": 0,
-        "predicted_chars": 12668,
-        "true_chars": 11823,
-        "extract_seconds": 43.731820850003714,
-        "detect_seconds": 0.13692771499881928,
+        "predicted_chars": 12556,
+        "true_chars": 11756,
+        "extract_seconds": 64.22700307899959,
+        "detect_seconds": 0.20402939599716774,
         "docs": 36,
-        "fully_redacted": 6
+        "fully_redacted": 7
       },
       "MedAnonymize rules+NER": {
         "gold": {
@@ -1106,7 +1107,7 @@
           "IPP": 36,
           "NDA": 36,
           "DATE": 142,
-          "NOM": 294,
+          "NOM": 295,
           "VILLE": 108,
           "ADRESSE": 36,
           "ZIP": 36,
@@ -1117,19 +1118,19 @@
           "ID_PRO": 36
         },
         "missing": {
-          "NOM": 16,
+          "NOM": 18,
           "DATE": 2
         },
         "structured_leaks": 0,
         "keep_total": 324,
         "keep_missing": 5,
         "over_masked": 0,
-        "predicted_chars": 12986,
-        "true_chars": 11837,
-        "extract_seconds": 43.731820850003714,
-        "detect_seconds": 96.30748136900365,
+        "predicted_chars": 12924,
+        "true_chars": 11765,
+        "extract_seconds": 64.22700307899959,
+        "detect_seconds": 91.98950786499972,
         "docs": 36,
-        "fully_redacted": 7
+        "fully_redacted": 8
       },
       "Presidio repo config": {
         "gold": {
@@ -1150,28 +1151,28 @@
         },
         "caught": {
           "DATE_NAISSANCE": 54,
+          "IPP": 2,
           "DATE": 51,
-          "NOM": 268,
+          "NOM": 271,
           "VILLE": 108,
-          "TEL": 70,
+          "TEL": 69,
           "MAIL": 36,
           "SECU": 22,
-          "HOPITAL": 20,
-          "IBAN": 11,
-          "IPP": 1
+          "HOPITAL": 21,
+          "IBAN": 11
         },
         "missing": {
-          "NOM": 16,
+          "NOM": 18,
           "DATE": 2
         },
         "structured_leaks": 111,
         "keep_total": 324,
         "keep_missing": 5,
-        "over_masked": 135,
-        "predicted_chars": 14307,
-        "true_chars": 8314,
-        "extract_seconds": 43.731820850003714,
-        "detect_seconds": 1.1310773690056521,
+        "over_masked": 139,
+        "predicted_chars": 14550,
+        "true_chars": 8325,
+        "extract_seconds": 64.22700307899959,
+        "detect_seconds": 1.1381050880008843,
         "docs": 36,
         "fully_redacted": 0
       },
@@ -1197,29 +1198,29 @@
           "IPP": 36,
           "NDA": 36,
           "DATE": 142,
-          "NOM": 290,
+          "NOM": 294,
           "VILLE": 108,
           "ADRESSE": 36,
           "ZIP": 36,
-          "TEL": 72,
+          "TEL": 71,
           "MAIL": 36,
           "SECU": 22,
-          "ID_PRO": 34,
-          "HOPITAL": 20,
+          "ID_PRO": 33,
+          "HOPITAL": 21,
           "IBAN": 11
         },
         "missing": {
-          "NOM": 16,
+          "NOM": 18,
           "DATE": 2
         },
-        "structured_leaks": 4,
+        "structured_leaks": 6,
         "keep_total": 324,
         "keep_missing": 5,
-        "over_masked": 135,
-        "predicted_chars": 17499,
-        "true_chars": 11225,
-        "extract_seconds": 43.731820850003714,
-        "detect_seconds": 1.034217529993839,
+        "over_masked": 139,
+        "predicted_chars": 17728,
+        "true_chars": 11227,
+        "extract_seconds": 64.22700307899959,
+        "detect_seconds": 1.0450882670038482,
         "docs": 36,
         "fully_redacted": 1
       },
@@ -1241,25 +1242,25 @@
           "ID_PRO": 36
         },
         "caught": {
-          "NOM": 268,
+          "IPP": 2,
+          "NOM": 271,
           "VILLE": 108,
-          "HOPITAL": 20,
+          "HOPITAL": 21,
           "MAIL": 13,
-          "IPP": 1,
           "DATE": 1
         },
         "missing": {
-          "NOM": 16,
+          "NOM": 18,
           "DATE": 2
         },
-        "structured_leaks": 237,
+        "structured_leaks": 236,
         "keep_total": 324,
         "keep_missing": 5,
-        "over_masked": 135,
-        "predicted_chars": 11584,
-        "true_chars": 5591,
-        "extract_seconds": 43.731820850003714,
-        "detect_seconds": 0.8973657430051389,
+        "over_masked": 139,
+        "predicted_chars": 11837,
+        "true_chars": 5612,
+        "extract_seconds": 64.22700307899959,
+        "detect_seconds": 0.8907944969960226,
         "docs": 36,
         "fully_redacted": 0
       },
@@ -1286,24 +1287,24 @@
           "IPP": 36,
           "NDA": 36,
           "DATE": 51,
-          "NOM": 208,
+          "NOM": 205,
           "VILLE": 74,
           "ZIP": 36,
           "MAIL": 36,
           "ID_PRO": 36
         },
         "missing": {
-          "NOM": 16,
+          "NOM": 18,
           "DATE": 2
         },
         "structured_leaks": 107,
         "keep_total": 324,
         "keep_missing": 5,
         "over_masked": 272,
-        "predicted_chars": 20864,
-        "true_chars": 9098,
-        "extract_seconds": 43.731820850003714,
-        "detect_seconds": 7.287811631997101,
+        "predicted_chars": 20907,
+        "true_chars": 9029,
+        "extract_seconds": 64.22700307899959,
+        "detect_seconds": 8.835623592000957,
         "docs": 36,
         "fully_redacted": 0
       },
@@ -1325,31 +1326,31 @@
           "ID_PRO": 36
         },
         "caught": {
-          "HOPITAL": 71,
+          "HOPITAL": 72,
           "DATE_NAISSANCE": 72,
           "DATE": 142,
-          "NOM": 258,
+          "NOM": 256,
           "VILLE": 108,
           "TEL": 72,
           "MAIL": 36,
           "IBAN": 13,
           "ID_PRO": 36,
-          "ADRESSE": 28,
-          "ZIP": 28,
+          "ADRESSE": 27,
+          "ZIP": 27,
           "NDA": 1
         },
         "missing": {
-          "NOM": 16,
+          "NOM": 18,
           "DATE": 2
         },
         "structured_leaks": 93,
         "keep_total": 324,
         "keep_missing": 5,
-        "over_masked": 19,
-        "predicted_chars": 11407,
-        "true_chars": 10322,
-        "extract_seconds": 43.731820850003714,
-        "detect_seconds": 105.23884161699607,
+        "over_masked": 18,
+        "predicted_chars": 11365,
+        "true_chars": 10242,
+        "extract_seconds": 64.22700307899959,
+        "detect_seconds": 103.58875857000203,
         "docs": 36,
         "fully_redacted": 0
       }
