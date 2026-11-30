@@ -30,7 +30,7 @@ from medanonymize.pipeline import (  # noqa: E402
     process_pdf_pipeline,
 )
 
-__version__ = "3.0.0"
+__version__ = "3.1.0"
 
 __all__ = [
     "PHI_TAGS",

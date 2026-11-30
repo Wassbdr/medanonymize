@@ -7,6 +7,14 @@ on:
   push:
     tags:
       - 'v*'
+  # L'installeur est aussi construit, sans publication, quand une PR touche à ce qui
+  # le produit.
+  pull_request:
+    paths:
+      - installer.iss
+      - MedAnonymize.spec
+      - pyproject.toml
+      - .github/workflows/release.yml
   workflow_dispatch:
 
 permissions:
@@ -170,9 +178,8 @@ jobs:
           echo "Smoke test OK"
 
       - name: Build installer
-        env:
-          MEDANONYMIZE_VERSION: ${{ github.ref_name }}
         run: |
+          $env:MEDANONYMIZE_VERSION = python -c "import medanonymize; print(medanonymize.__version__)"
           choco install -y innosetup
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss
 

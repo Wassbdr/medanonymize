@@ -90,6 +90,10 @@ packaging==26.4
     #   huggingface-hub
     #   onnxruntime
     #   transformers
+pillow==13.0.0
+    # via
+    #   -c requirements.lock
+    #   medanonymize (pyproject.toml)
 protobuf==7.36.2
     # via
     #   -c requirements.lock

@@ -56,6 +56,10 @@ packaging==26.4
     # via
     #   -c requirements-dev.lock
     #   onnxruntime
+pillow==13.0.0
+    # via
+    #   -c requirements-dev.lock
+    #   medanonymize (pyproject.toml)
 protobuf==7.36.2
     # via
     #   -c requirements-dev.lock
