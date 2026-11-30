@@ -16,7 +16,6 @@ import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
-from math import hypot
 from pathlib import Path
 from statistics import median
 
@@ -25,23 +24,6 @@ logger = logging.getLogger(__name__)
 OCR_LANG = os.environ.get("MEDANONYMIZE_OCR_LANG", "fra")
 OCR_DPI = int(os.environ.get("MEDANONYMIZE_OCR_DPI", "300"))
 BUNDLED_SUBPATH = Path("tesseract")
-LOW_RES_BILEVEL_DPI = 120
-
-
-def prefers_legacy_ocr(page) -> bool:
-    import pymupdf
-
-    for image in page.get_image_info():
-        rect = page.rect & (pymupdf.Rect(image["bbox"]) * page.rotation_matrix)
-        if image["bpc"] != 1 or rect.get_area() < 0.9 * page.rect.get_area():
-            continue
-        a, b, c, d, _, _ = image["transform"]
-        width, height = hypot(a, b), hypot(c, d)
-        if width and height:
-            dpi = min(image["width"] * 72 / width, image["height"] * 72 / height)
-            if dpi <= LOW_RES_BILEVEL_DPI:
-                return True
-    return False
 
 
 @dataclass(frozen=True)
@@ -171,12 +153,93 @@ def _layout(words: list[OCRWord], width: int) -> str:
     return "\n\n".join(_column_text(column, height) for column in _columns(words, width))
 
 
-def ocr_scan_page(page, lang: str = OCR_LANG, dpi: int = OCR_DPI) -> str:
-    import pymupdf
+#: En deçà, la rotation n'apporte rien et ne ferait que rééchantillonner la page.
+MIN_SKEW_DEGREES = 0.15
+MAX_SKEW_DEGREES = 5.0
+#: Flou appliqué à une image 1 bit avant agrandissement : il rend aux traits les
+#: niveaux de gris que la binarisation du fax a supprimés.
+BILEVEL_BLUR = 0.6
+BILEVEL_UPSCALE = 1.1
 
+
+def _scan_image(page, dpi: int):
+    """
+    Retourner `(image, résolution, 1 bit)` pour une page numérisée.
+
+    Quand la page est une seule image pleine page non tournée, on reprend ses pixels
+    d'origine : le rendu de PyMuPDF agrandit sans interpolation, ce qui dégrade
+    surtout les fax à basse résolution.
+    """
+    import pymupdf
+    from PIL import Image
+
+    try:
+        infos = page.get_image_info(xrefs=True)
+        if len(infos) == 1 and not page.rotation and infos[0]["xref"]:
+            info = infos[0]
+            a, b, c, d, _, _ = info["transform"]
+            covers = pymupdf.Rect(info["bbox"]).get_area() >= 0.9 * page.rect.get_area()
+            if covers and a > 0 and d > 0 and abs(b) < 1e-3 and abs(c) < 1e-3:
+                pixmap = pymupdf.Pixmap(page.parent, info["xref"])
+                if pixmap.alpha or pixmap.colorspace is None or pixmap.n != 1:
+                    pixmap = pymupdf.Pixmap(pymupdf.csGRAY, pymupdf.Pixmap(pixmap, 0)
+                                            if pixmap.alpha else pixmap)
+                image = Image.frombytes("L", (pixmap.width, pixmap.height), pixmap.samples)
+                return image, min(pixmap.width * 72 / a, pixmap.height * 72 / d), info["bpc"] == 1
+    except Exception as exc:  # image exotique : le rendu de page reste correct
+        logger.debug("Image de page illisible directement : %s", type(exc).__name__)
     pixmap = page.get_pixmap(dpi=dpi, colorspace=pymupdf.csGRAY, alpha=False)
-    words = _tesseract_words(pixmap.tobytes("png"), lang, dpi)
-    return _layout(words, pixmap.width)
+    return Image.frombytes("L", (pixmap.width, pixmap.height), pixmap.samples), float(dpi), False
+
+
+def estimate_skew(image) -> float:
+    """
+    Angle (degrés) qui redresse les lignes de texte, par profil de projection.
+
+    Une page droite alterne lignes sombres et interlignes clairs : la somme des
+    écarts entre rangées voisines est alors maximale. On la mesure sur une vignette,
+    par pas de 0,25° puis de 0,05°.
+    """
+    from PIL import Image, ImageChops, ImageStat
+
+    small = image.copy()
+    small.thumbnail((900, 900))
+
+    def contrast(angle: float) -> float:
+        rotated = small.rotate(angle, Image.Resampling.BILINEAR, fillcolor=255) if angle else small
+        rows = rotated.resize((1, rotated.height), Image.Resampling.BOX)
+        shifted = rows.transform(rows.size, Image.Transform.AFFINE, (1, 0, 0, 0, 1, 1))
+        return ImageStat.Stat(ImageChops.difference(rows, shifted)).sum2[0]
+
+    steps = int(MAX_SKEW_DEGREES * 4)
+    coarse = max((contrast(step / 4), -abs(step), step / 4) for step in range(-steps, steps + 1))[2]
+    return max((contrast(coarse + step / 20), -abs(step), coarse + step / 20)
+               for step in range(-5, 6))[2]
+
+
+def prepare_scan(image, source_dpi: float, bilevel: bool, dpi: int = OCR_DPI):
+    """Redresser la page et l'amener à la résolution attendue par Tesseract."""
+    from PIL import Image, ImageFilter
+
+    angle = estimate_skew(image)
+    if bilevel:
+        image = image.filter(ImageFilter.GaussianBlur(BILEVEL_BLUR))
+    scale = dpi * (BILEVEL_UPSCALE if bilevel else 1) / source_dpi
+    if scale > 1.02:
+        image = image.resize((round(image.width * scale), round(image.height * scale)),
+                             Image.Resampling.BICUBIC)
+    if abs(angle) >= MIN_SKEW_DEGREES:
+        image = image.rotate(angle, Image.Resampling.BICUBIC, fillcolor=255)
+    return image
+
+
+def ocr_scan_page(page, lang: str = OCR_LANG, dpi: int = OCR_DPI) -> str:
+    source, source_dpi, bilevel = _scan_image(page, dpi)
+    image = prepare_scan(source, source_dpi, bilevel, dpi)
+    encoded = io.BytesIO()
+    image.save(encoded, format="PNG")
+    words = _tesseract_words(encoded.getvalue(), lang, dpi)
+    return _layout(words, image.width)
 
 
 def _candidate_roots() -> list[Path]:

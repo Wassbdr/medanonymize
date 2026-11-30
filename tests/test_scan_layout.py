@@ -5,7 +5,14 @@ import pytest
 from PIL import Image
 
 from medanonymize.extraction import _clean_scan_pages, _page_texts, rejoindre_lignes
-from medanonymize.ocr import OCRWord, _layout, _tsv_words, prefers_legacy_ocr
+from medanonymize.ocr import (
+    OCRWord,
+    _layout,
+    _scan_image,
+    _tsv_words,
+    estimate_skew,
+    prepare_scan,
+)
 from medanonymize.phi_rules import find_ocr_phi, find_phi
 from medanonymize.pipeline import anonymize_text
 
@@ -41,47 +48,58 @@ def test_empty_layout_and_invalid_tsv_rows():
     assert _tsv_words(tsv + '5\t4\t5\t20\t10\t90\t1\t1\t1\t"Bonjour"\n')[0].text == '"Bonjour"'
 
 
-@pytest.mark.parametrize(("mode", "dpi", "fraction", "fallback"), [
-    ("1", 110, 1, True),
-    ("1", 150, 1, False),
-    ("L", 110, 1, False),
-    ("1", 110, 0.25, False),
-])
-def test_legacy_ocr_only_for_low_resolution_page_filling_bilevel_image(mode, dpi, fraction, fallback):
-    side = int(dpi * fraction)
-    image = Image.frombytes("L", (side, side), bytes(i % 256 for i in range(side ** 2))).convert(mode)
+def _ruled_page(mode="L", angle=0.0):
+    image = Image.new("L", (440, 600), 255)
+    for y in range(60, 540, 24):
+        image.paste(0, (40, y, 400, y + 8))
+    if angle:
+        image = image.rotate(angle, Image.Resampling.BICUBIC, fillcolor=255)
+    return image.convert(mode)
+
+
+@pytest.mark.parametrize("angle", [-1.6, -0.4, 0.0, 1.0, 2.5])
+def test_estimate_skew_returns_the_correcting_angle(angle):
+    assert estimate_skew(_ruled_page(angle=angle)) == pytest.approx(-angle, abs=0.11)
+
+
+def test_prepare_scan_straightens_and_upscales_a_fax_page():
+    fax = _ruled_page("1", angle=1.0).convert("L")
+    prepared = prepare_scan(fax, 110, True, 300)
+    assert prepared.size == (round(440 * 3), round(600 * 3))
+    assert abs(estimate_skew(prepared)) < 0.15
+    assert len(prepared.getcolors()) > 2
+
+
+def test_prepare_scan_leaves_a_straight_page_at_target_resolution_untouched():
+    page = _ruled_page()
+    assert prepare_scan(page, 300, False, 300) is page
+
+
+@pytest.mark.parametrize(("mode", "fraction", "direct"), [("1", 1, True), ("L", 1, True), ("1", 0.25, False)])
+def test_scan_image_reuses_a_page_filling_image_at_its_own_resolution(mode, fraction, direct):
+    side = int(110 * fraction)
     encoded = BytesIO()
-    image.save(encoded, format="PNG")
+    Image.frombytes("L", (side, side), bytes(i % 256 for i in range(side ** 2))).convert(mode).save(
+        encoded, format="PNG")
     with pymupdf.open() as doc:
         page = doc.new_page(width=72, height=72)
-        assert not prefers_legacy_ocr(page)
         page.insert_image(pymupdf.Rect(0, 0, 72 * fraction, 72 * fraction), stream=encoded.getvalue())
-        assert prefers_legacy_ocr(page) is fallback
+        image, dpi, bilevel = _scan_image(page, 300)
+    if direct:
+        assert (image.size, round(dpi), bilevel) == ((110, 110), 110, mode == "1")
+    else:
+        assert (image.size, dpi, bilevel) == ((300, 300), 300, False)
 
 
-@pytest.mark.parametrize("legacy_text", ["Texte de la page basse résolution. " * 4, ""])
-def test_page_texts_routes_low_resolution_page_and_recovers_empty_legacy_ocr(monkeypatch, legacy_text):
-    legacy_pages, word_box_pages = [], []
-
-    def markdown(doc, *, pages, **kwargs):
-        legacy_pages.extend(pages)
-        return [{"text": legacy_text}]
-
-    def word_boxes(page):
-        word_box_pages.append(page.number)
-        return "Texte de la page reconnue par les boîtes de mots. " * 4
-
-    monkeypatch.setattr("pymupdf4llm.to_markdown", markdown)
-    monkeypatch.setattr("medanonymize.extraction.prefers_legacy_ocr", lambda page: page.number == 0)
-    monkeypatch.setattr("medanonymize.extraction.ocr_scan_page", word_boxes)
+def test_page_texts_reads_every_scan_page_from_word_boxes(monkeypatch):
+    monkeypatch.setattr("medanonymize.extraction.ocr_scan_page",
+                        lambda page: f"Texte de la page {page.number} reconnue par les boîtes de mots. " * 4)
     with pymupdf.open() as doc:
         doc.new_page()
         doc.new_page()
         texts, used_ocr, scan_pages = _page_texts(doc, "fictif.pdf")
     assert used_ocr and scan_pages == {0, 1}
-    assert legacy_pages == [0]
-    assert word_box_pages == ([1] if legacy_text else [1, 0])
-    assert texts[0] == (legacy_text or texts[1])
+    assert "page 0" in texts[0] and "page 1" in texts[1]
 
 
 def test_scan_banner_is_not_deduplicated_and_noise_is_marked():

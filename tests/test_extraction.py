@@ -41,11 +41,28 @@ def test_pagination_supprimee(pdf_factory):
     assert "Page 2/2" not in result.markdown
 
 
-def test_entete_repete_supprime(pdf_factory):
-    """Une ligne présente sur les deux pages est un en-tête, pas du contenu."""
+def test_entete_repete_garde_un_seul_exemplaire(pdf_factory):
+    """Un en-tête présent sur les deux pages n'est gardé qu'une fois, en tête."""
     result = extract(pdf_factory([CR_PAGE_1, CR_PAGE_2]))
-    assert result.markdown.count("CENTRE HOSPITALIER DE SABLELUNE") <= 1
-    assert "Galets Mauves" not in result.markdown
+    assert result.markdown.count("CENTRE HOSPITALIER DE SABLELUNE") == 1
+    assert result.markdown.count("Galets Mauves") == 1
+    assert result.markdown.index("Galets Mauves") < result.markdown.index("Motif")
+    assert any("Galets Mauves" in line for line in result.removed_lines)
+    assert "Galets Mauves" not in result.body
+
+
+def test_bandeau_patient_repete_reste_masquable(pdf_factory):
+    """Les identifiants d'un bandeau paginé restent dans le texte, une seule fois."""
+    banner = "DUPONT Marie - né(e) le 12/03/1958 - IPP 8004512377\n"
+    footer = "\nService de cardiologie - Tél. 01 60 55 01 23 - Page {}\n"
+    pages = [banner + "Motif : dyspnée d'effort depuis trois semaines.\n" * 3 + footer.format(1),
+             banner + "Conclusion : insuffisance cardiaque stable.\n" * 3 + footer.format(2)]
+    result = extract(pdf_factory(pages))
+    assert result.markdown.count("8004512377") == 1
+    assert result.markdown.count("01 60 55 01 23") == 1
+    assert result.markdown.index("8004512377") < result.markdown.index("Motif")
+    assert result.markdown.index("Conclusion") < result.markdown.index("01 60 55 01 23")
+    assert "Page" not in result.markdown
 
 
 def test_contenu_clinique_preserve(pdf_factory):

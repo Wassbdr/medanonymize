@@ -25,7 +25,7 @@ from medanonymize.errors import (
     ExtractionError,
     ScannedPdfError,
 )
-from medanonymize.ocr import OCR_LANG, ocr_page, ocr_scan_page, prefers_legacy_ocr
+from medanonymize.ocr import OCR_LANG, ocr_page, ocr_scan_page
 from medanonymize.qualite import detecter_suspicions
 
 logger = logging.getLogger(__name__)
@@ -514,8 +514,7 @@ def _page_texts(doc, pdf_name: str) -> tuple[list[str], bool, set[int]]:
     lengths = [len(page.get_text().strip()) for page in doc]
     scan_pages = {index for index, length in enumerate(lengths) if length == 0}
     native_pages = [index for index in range(len(lengths)) if index not in scan_pages]
-    legacy_scans = {index for index in scan_pages if prefers_legacy_ocr(doc[index])}
-    markdown_pages = sorted(set(native_pages) | legacy_scans)
+    markdown_pages = native_pages
     native_chars = sum(lengths)
 
     try:
@@ -543,11 +542,8 @@ def _page_texts(doc, pdf_name: str) -> tuple[list[str], bool, set[int]]:
     texts = [""] * len(lengths)
     for index, value in zip(markdown_pages, markdown_texts, strict=True):
         texts[index] = value
-    for index in sorted(scan_pages - legacy_scans):
+    for index in sorted(scan_pages):
         texts[index] = ocr_scan_page(doc[index])
-    for index in legacy_scans:
-        texts[index] = (_restore_line_breaks(texts[index]) if texts[index].strip()
-                        else ocr_scan_page(doc[index]))
     useful = sum(len(texts[index].strip()) for index in native_pages)
 
     # `pymupdf4llm` océrise lui-même les pages sans couche texte quand Tesseract est
@@ -594,24 +590,34 @@ def _page_texts(doc, pdf_name: str) -> tuple[list[str], bool, set[int]]:
     return texts, ocr_used, scan_pages
 
 
-def _repeated_lines(pages: list[str]) -> set[str]:
-    """Identifier les lignes d'en-tête ou de pied répétées d'une page à l'autre."""
+def _repeated_lines(pages: list[str]) -> dict[str, int]:
+    """
+    Identifier les lignes d'en-tête ou de pied répétées d'une page à l'autre.
+
+    Retourne, pour chaque ligne répétée, la page qui en garde l'exemplaire unique :
+    la première pour un en-tête, la dernière pour un pied.
+    """
     if len(pages) < REPEAT_THRESHOLD:
-        return set()
+        return {}
 
     seen: dict[str, set[int]] = {}
+    footers: set[str] = set()
     for index, page in enumerate(pages):
         lines = page.splitlines()
         # Seules les bordures de page peuvent être en-tête ou pied ; une phrase
         # clinique répétée au milieu du texte doit être conservée.
-        border = lines[:6] + lines[-6:]
-        for line in border:
+        for position, line in enumerate(lines):
+            if 6 <= position < len(lines) - 6:
+                continue
             key = _normalise(line)
             if len(key) < 3:
                 continue
             seen.setdefault(key, set()).add(index)
+            if position >= 6:
+                footers.add(key)
 
-    return {key for key, idx in seen.items() if len(idx) >= REPEAT_THRESHOLD}
+    return {key: max(idx) if key in footers else min(idx)
+            for key, idx in seen.items() if len(idx) >= REPEAT_THRESHOLD}
 
 
 #: Nombre maximal de mots qu'on accepte de retirer comme en-tête ou pied commun.
@@ -624,7 +630,13 @@ MIN_COMMON_WORDS = 4
 
 def _strip_common_affixes(pages: list[str]) -> tuple[list[str], list[str]]:
     """
-    Retirer le préfixe et le suffixe communs à toutes les pages.
+    Ne garder qu'un exemplaire du préfixe et du suffixe communs à toutes les pages.
+
+    Le bandeau répété (identité du patient, coordonnées du service) reste en tête de
+    la première page et le pied en fin de dernière page : les identifiants qu'ils
+    portent restent dans le texte, donc détectés et masqués, sans que leurs copies
+    ne viennent couper le compte rendu à chaque saut de page. Seules les copies
+    retirées figurent dans la liste retournée.
 
     La comparaison ligne à ligne ne suffit pas : `pymupdf4llm` fusionne souvent
     l'en-tête avec le début du contenu (« ... 77000 MELUN COMPTE RENDU ... »), et la
@@ -667,17 +679,25 @@ def _strip_common_affixes(pages: list[str]) -> tuple[list[str], list[str]]:
     if not head and not tail:
         return pages, []
 
-    if head:
-        removed.append(" ".join(split[0][:head]))
-    if tail:
-        removed.append(" ".join(split[0][len(split[0]) - tail :]))
-
+    last = len(pages) - 1
     trimmed: list[str] = []
-    for page, toks in zip(pages, tokens):
-        start = toks[head][1] if head < len(toks) else len(page)
-        end = toks[len(toks) - tail][1] if tail else len(page)
+    for index, (page, toks, words) in enumerate(zip(pages, tokens, split)):
+        drop_head = head if index else 0
+        drop_tail = tail if index < last else 0
+        if drop_head:
+            removed.append(" ".join(words[:head]))
+        if drop_tail:
+            removed.append(" ".join(words[len(words) - tail:]))
+        start = toks[drop_head][1] if drop_head < len(toks) else len(page)
+        end = toks[len(toks) - drop_tail][1] if drop_tail else len(page)
         trimmed.append(page[start:end].strip())
     return trimmed, removed
+
+
+def _has_identifier(line: str) -> bool:
+    from medanonymize.phi_rules import find_phi
+
+    return bool(find_phi(line))
 
 
 def _strip_noise(pages: list[str]) -> tuple[str, list[str]]:
@@ -686,7 +706,8 @@ def _strip_noise(pages: list[str]) -> tuple[str, list[str]]:
     repeated = _repeated_lines(pages)
     kept_pages: list[str] = []
 
-    for page in pages:
+    kept_copies: set[str] = set()
+    for index, page in enumerate(pages):
         kept: list[str] = []
         for line in _restore_line_breaks(page).splitlines():
             key = _normalise(line)
@@ -701,8 +722,12 @@ def _strip_noise(pages: list[str]) -> tuple[str, list[str]]:
                 if not line.strip():
                     continue
             if key in repeated and not RE_TITRE_DOC.match(line):
-                removed.append(line.strip())
-                continue
+                # Un seul exemplaire survit, et seulement s'il porte un identifiant :
+                # un bandeau purement décoratif reste du bruit.
+                if repeated[key] != index or key in kept_copies or not _has_identifier(line):
+                    removed.append(line.strip())
+                    continue
+                kept_copies.add(key)
             if RE_MENTION_LEGALE.search(line) and len(line) < 200:
                 removed.append(line.strip())
                 continue

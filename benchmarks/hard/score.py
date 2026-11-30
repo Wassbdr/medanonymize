@@ -49,7 +49,7 @@ def _new_group() -> dict:
     return {
         **new_result(), "by_category": defaultdict(Counter),
         "by_zone": defaultdict(Counter), "by_keep_category": defaultdict(Counter),
-        "pages": 0, "illegible_lines": 0,
+        "pages": 0, "illegible_lines": 0, "scored_on_kept_banner": 0,
         "unmasked_within_two_edits": 0, "unmasked_with_one_or_two_edits": 0,
     }
 
@@ -80,6 +80,25 @@ def score_document(result: dict, text: str, gold: list, terms: list,
             result["unmasked_with_one_or_two_edits"] += 0 < distance <= 2
     result["fully_redacted"] += bool(gold) and result["caught"].total() - caught_before == len(gold)
     result["docs"] += 1
+
+
+def share_kept_banners(gold: list) -> tuple[list, int]:
+    """Score a banner identifier whose page copy was removed on the copy that was kept.
+
+    Extraction keeps one copy of a repeated page banner. An identifier in a removed
+    copy is absent from the output; whether its value leaks depends only on the kept
+    copy, so it takes that copy's position and is caught or missed with it.
+    """
+    kept = {(item["label"], item["text"]): (start, end) for item, start, end in gold
+            if item.get("zone") == "banner" and start is not None}
+    shared, out = 0, []
+    for item, start, end in gold:
+        key = (item["label"], item["text"])
+        if start is None and item.get("zone") == "banner" and key in kept:
+            start, end = kept[key]
+            shared += 1
+        out.append((item, start, end))
+    return out, shared
 
 
 def _edit_distance(left: str, right: str) -> int:
@@ -180,6 +199,7 @@ def evaluate(splits: Mapping[str, int], detectors: Mapping[str, Detector], *,
                         raise RuntimeError(f"{split}/{variant}/{report.doc_id} did not exercise OCR")
                     text = extraction.markdown
                     gold, terms = align(rendered, text)
+                    gold, shared = share_kept_banners(gold)
                     if variant == "text/letter":
                         name_spans = find_all_phi(text)
                         tags = NameTags().replacements(text, name_spans)
@@ -194,6 +214,7 @@ def evaluate(splits: Mapping[str, int], detectors: Mapping[str, Detector], *,
                         result["extract_seconds"] += extract_time
                         result["pages"] += extraction.pages
                         result["illegible_lines"] += extraction.illegible_lines
+                        result["scored_on_kept_banner"] += shared
                         if cpu_timing:
                             result["cpu_seconds"] = (result.get("cpu_seconds", 0.0) + extract_cpu
                                                      + _cpu_seconds() - detect_cpu_start)
