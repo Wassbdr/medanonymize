@@ -41,6 +41,7 @@ from medanonymize.clinical_guards import (
     RE_CLINICAL_EPONYM_SUFFIX,
     RE_CLINICAL_NOUN,
     RE_EPONYME,
+    RE_PARTICLE_BEFORE,
     SURNAME_EPONYMS,
 )
 from medanonymize.dates import DateMode, letter_date, parse_date, patient_offset, shift_date
@@ -50,10 +51,11 @@ from medanonymize.generalisation import generalise, generalise_age
 from medanonymize.name_tags import DEFAULT_TAG_MODE, NUMBERED_TAG, NameTags, TagMode
 from medanonymize.phi_ner import GlinerNER, guarded_ner_spans, load_ner, union_with_rules
 from medanonymize.phi_rules import NOT_A_NAME, date_shift_identity, find_ocr_phi, find_phi
+from medanonymize.phi_tagger import Tagger, load_tagger, tagger_is_installed
 from medanonymize.spans import PhiSpan, merge_spans
 
 logger = logging.getLogger(__name__)
-DETECTION_MODES = ("auto", "model", "rules", "rules+ner")
+DETECTION_MODES = ("auto", "model", "rules", "rules+ner", "rules+tagger")
 
 #: Balises de remplacement, par label d'entité.
 PHI_TAGS: dict[str, str] = {
@@ -264,12 +266,19 @@ def select_detection_mode(mode: str):
         return "model", build_nlp_pipeline()
     if mode == "rules+ner":
         return "rules+ner", load_ner()
+    if mode == "rules+tagger":
+        return "rules+tagger", load_tagger()
     if mode == "rules":
         logger.warning("Mode règles seules : relisez chaque sortie avant de la partager.")
         return "rules", None
 
     from medanonymize.phi_model import MODEL_ID, load_model, resolve_model_source
 
+    if tagger_is_installed() and find_spec("transformers") is not None:
+        try:
+            return "rules+tagger", load_tagger()
+        except ModelUnavailableError:
+            pass
     if find_spec("edsnlp") is not None:
         try:
             source = resolve_model_source()
@@ -328,6 +337,9 @@ def propager_noms(text: str, spans: list[PhiSpan]) -> list[PhiSpan]:
             if (nom.casefold() in SURNAME_EPONYMS
                     and RE_CLINICAL_EPONYM_SUFFIX.match(text[occurrence.end():].casefold())):
                 continue
+            if (nom.casefold() in SURNAME_EPONYMS
+                    and RE_PARTICLE_BEFORE.search(text[:occurrence.start()][-40:])):
+                continue
             if (nom.casefold() in COMMON_SURNAME_ADJECTIVES
                     and RE_CLINICAL_NOUN.match(text[occurrence.end():].casefold())):
                 continue
@@ -349,7 +361,7 @@ def find_all_phi(
     if ocr:
         rules.extend(find_ocr_phi(text))
     spans = rules.copy()
-    ner = nlp if isinstance(nlp, GlinerNER) else None
+    ner = nlp if isinstance(nlp, GlinerNER | Tagger) else None
     if nlp is not None and ner is None:
         from medanonymize.phi_model import find_phi_model
 
@@ -359,7 +371,7 @@ def find_all_phi(
     if propager:
         spans = propager_noms(text, merge_spans(spans))
     if ner is not None:
-        ner_spans = guarded_ner_spans(text, ner, rules)
+        ner_spans = guarded_ner_spans(text, ner, rules, numeric=isinstance(ner, Tagger))
         if selected is not None:
             ner_spans = [span for span in ner_spans if span.label in selected]
         return union_with_rules(merge_spans(spans), ner_spans)
@@ -646,7 +658,7 @@ def _build_parser() -> argparse.ArgumentParser:
         default=os.environ.get("MEDANONYMIZE_MODE", "auto"),
         help=(
             "auto (défaut) = modèle local s'il est disponible, sinon règles ; "
-            "model = modèle obligatoire ; rules = règles seules ; rules+ner = règles et GLiNER local"
+            "model = modèle obligatoire ; rules = règles seules ; rules+ner = règles et GLiNER local ; rules+tagger = règles et modèle entraîné localement"
         ),
     )
     parser.add_argument(

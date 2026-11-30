@@ -239,3 +239,11 @@ def test_serve_respects_explicit_mode(monkeypatch):
     monkeypatch.setattr(server, "run", lambda: modes.append(os.environ["MEDANONYMIZE_MODE"]))
     assert main(["serve", "--mode", "model"]) == 0
     assert modes == ["model"]
+
+
+def test_auto_prefers_the_local_tagger(monkeypatch):
+    tagger = object()
+    monkeypatch.setattr(pipeline, "find_spec", lambda name: object())
+    monkeypatch.setattr(pipeline, "tagger_is_installed", lambda: True)
+    monkeypatch.setattr(pipeline, "load_tagger", lambda: tagger)
+    assert pipeline.select_detection_mode("auto") == ("rules+tagger", tagger)

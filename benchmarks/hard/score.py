@@ -453,6 +453,16 @@ def main(argv: list[str] | None = None) -> int:
         ocr_detectors["MedAnonymize rules+NER"] = (
             lambda text: [(s.start, s.end) for s in find_all_phi(text, model, ocr=True)]
         )
+        from medanonymize.phi_tagger import load_tagger, tagger_is_installed
+
+        if tagger_is_installed():
+            tagger = load_tagger()
+            detectors["MedAnonymize rules+tagger"] = (
+                lambda text: [(s.start, s.end) for s in find_all_phi(text, tagger)]
+            )
+            ocr_detectors["MedAnonymize rules+tagger"] = (
+                lambda text: [(s.start, s.end) for s in find_all_phi(text, tagger, ocr=True)]
+            )
         if not family2_only:
             detectors["GLiNER alone"] = lambda text: raw_gliner(model.model, text)
     if args.all_systems:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import platform
 from functools import cache
@@ -19,11 +20,13 @@ from medanonymize.phi_ner import (
     _chunks,
     load_ner,
 )
+from medanonymize.phi_tagger import load_tagger, user_tagger_dir
 from medanonymize.pipeline import find_all_phi
 from scripts.comparison import Detector, _french_spacy_engine, philter, presidio
 
 SYSTEMS = (
-    "MedAnonymize rules", "MedAnonymize rules+NER", "Presidio repo config",
+    "MedAnonymize rules", "MedAnonymize rules+NER", "MedAnonymize rules+tagger",
+    "Presidio repo config",
     "Presidio + French recognizers", "spaCy fr_core_news_lg", "Philter stock", "GLiNER alone",
 )
 GLINER_LABELS = (*LABELS, "phone number", "date of birth", "medical record number", "ID number",
@@ -71,12 +74,19 @@ def _shared_detectors() -> tuple[dict[str, Detector], dict[str, Detector]]:
     nlp = _french_spacy_engine()
     spacy_model = nlp.nlp["fr"]
     ner = load_ner()
+    tagger = load_tagger()
 
     def rules(text: str) -> list[tuple[int, int]]:
         return [(span.start, span.end) for span in find_all_phi(text)]
 
     def guarded(text: str) -> list[tuple[int, int]]:
         return [(span.start, span.end) for span in find_all_phi(text, ner)]
+
+    def tagged(text: str) -> list[tuple[int, int]]:
+        return [(span.start, span.end) for span in find_all_phi(text, tagger)]
+
+    def tagged_ocr(text: str) -> list[tuple[int, int]]:
+        return [(span.start, span.end) for span in find_all_phi(text, tagger, ocr=True)]
 
     def rules_ocr(text: str) -> list[tuple[int, int]]:
         return [(span.start, span.end) for span in find_all_phi(text, ocr=True)]
@@ -87,17 +97,18 @@ def _shared_detectors() -> tuple[dict[str, Detector], dict[str, Detector]]:
     detectors: dict[str, Detector] = {
         SYSTEMS[0]: rules,
         SYSTEMS[1]: guarded,
-        SYSTEMS[2]: presidio(nlp=nlp),
-        SYSTEMS[3]: presidio(french=True, nlp=nlp),
-        SYSTEMS[4]: lambda text: [(e.start_char, e.end_char) for e in spacy_model(text).ents],
-        SYSTEMS[6]: lambda text: raw_gliner(ner.model, text),
+        SYSTEMS[2]: tagged,
+        SYSTEMS[3]: presidio(nlp=nlp),
+        SYSTEMS[4]: presidio(french=True, nlp=nlp),
+        SYSTEMS[5]: lambda text: [(e.start_char, e.end_char) for e in spacy_model(text).ents],
+        SYSTEMS[7]: lambda text: raw_gliner(ner.model, text),
     }
-    return detectors, {SYSTEMS[0]: rules_ocr, SYSTEMS[1]: guarded_ocr}
+    return detectors, {SYSTEMS[0]: rules_ocr, SYSTEMS[1]: guarded_ocr, SYSTEMS[2]: tagged_ocr}
 
 
 def final_detectors(work: Path) -> tuple[dict[str, Detector], dict[str, Detector]]:
     shared, ocr_detectors = _shared_detectors()
-    detectors = {**shared, SYSTEMS[5]: philter(work)}
+    detectors = {**shared, SYSTEMS[6]: philter(work)}
     return {name: detectors[name] for name in SYSTEMS}, ocr_detectors
 
 
@@ -118,6 +129,7 @@ def setup(jobs: int) -> dict:
         "jobs": jobs, "omp_thread_limit": os.environ.get("OMP_THREAD_LIMIT"),
         "gliner_model": MODEL_ID, "gliner_revision": MODEL_REVISION,
         "gliner_labels": GLINER_LABELS, "gliner_threshold": RAW_DEFAULT_THRESHOLD,
+        "tagger": _tagger_card(),
         "gliner_chunk_chars": CHUNK_CHARS, "gliner_overlap_chars": OVERLAP_CHARS,
         "versions": {name: version(name) for name in (
             "pymupdf", "pymupdf4llm", "pillow", "numpy", "presidio-analyzer",
@@ -125,6 +137,11 @@ def setup(jobs: int) -> dict:
         )},
         "cited_model_card": CARD,
     }
+
+
+def _tagger_card() -> dict | None:
+    card = user_tagger_dir() / "training.json"
+    return json.loads(card.read_text(encoding="utf-8")) if card.is_file() else None
 
 
 def hardware_line(data: dict) -> str:

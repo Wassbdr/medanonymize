@@ -17,6 +17,8 @@ COMMON_SURNAME_ADJECTIVES = {"blanc", "court", "grand", "léger", "leger", "long
 SURNAME_EPONYMS = {
     "alzheimer", "crohn", "hodgkin", "huntington", "ménière", "meniere", "parkinson", "raynaud", "roux",
 }
+#: « … de Hodgkin » sans civilité : nom de maladie dont l'OCR a abîmé le mot d'avant.
+RE_PARTICLE_BEFORE = re.compile(r"(?<![.\w])[^\W\d_]*[a-zà-ÿ][ \t]+(?:de[ \t]+|d['’])$")
 RE_CLINICAL_NOUN = re.compile(
     r"[ \t]+(?:[ée]panchement|[ée]pisode|souffle|axe|discours|cutan[ée]|"
     r"de[ \t]+l['’](?:oe|œ|o)il|foyer|fracture|nodule|(?:œ|oe)d[èe]me|h[ée]matome|"
@@ -52,7 +54,7 @@ _PROTECTED = tuple(re.compile(pattern, re.IGNORECASE) for pattern in (
     r"\b(?:examen[ \t]+clinique[ \t]+(?:normal|anormal|rassurant)|"
     r"ALD[ \t]+exon[ée]rante|(?:repos[ \t]+au[ \t]+)?lit[ \t]+(?:strict|du[ \t]+malade)|"
     r"travaille[ \t]+(?:comme[ \t]+avant|[àa][ \t]+mi-temps)[^\n.;,:|!?]*|"
-    r"VS[ \t]*(?:[àa][ \t]*)?\d+[ \t]+mm)\b",
+    r"VS[ \t]*(?:[àa][ \t]*)?\d+[ \t]*mm)\b",
 ))
 _PATIENT_SOUS = re.compile(rf"\bpatient[e]?[ \t]+sous[ \t]+{_WORD}(?:[ \t]+{_DOSE})?",
                            re.IGNORECASE)

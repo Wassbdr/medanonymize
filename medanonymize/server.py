@@ -248,7 +248,7 @@ async def api_anonymize(
     if tags not in ("numbered", "plain"):
         raise HTTPException(status_code=400, detail="Mode de balises inconnu.")
 
-    if state["nlp"] is None and state["mode"] in ("model", "rules+ner"):
+    if state["nlp"] is None and state["mode"] in ("model", "rules+ner", "rules+tagger"):
         raise HTTPException(
             status_code=503,
             detail="Le modèle de pseudonymisation n'est pas chargé, le traitement est "

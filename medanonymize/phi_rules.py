@@ -934,6 +934,30 @@ def _find_table_phi(text: str) -> list[PhiSpan]:
     return spans
 
 
+def _find_open_phi(
+    text: str, protected: tuple[tuple[int, int], ...], known: list[PhiSpan],
+) -> list[PhiSpan]:
+    """Names and numbers recognised without a letter layout (see `open_rules`).
+
+    A number already labelled by a more specific rule keeps that label.
+    """
+    from medanonymize import open_rules
+
+    spans: list[PhiSpan] = []
+
+    def is_protected(start: int, end: int) -> bool:
+        return _is_protected(start, end, protected)
+
+    for finder in (open_rules.given_name_runs, open_rules.initial_name_lists):
+        for start, end in finder(text, _TITLE_STOP, is_protected):
+            _add(spans, start, end, "NOM", max_len=60)
+    for start, end, label in open_rules.numeric_spans(text):
+        if not is_protected(start, end) and not any(
+                span.start <= start and end <= span.end for span in known):
+            _add(spans, start, end, label)
+    return spans
+
+
 def date_shift_identity(text: str) -> str | None:
     """Choisir une identité patient à partir des libellés administratifs."""
     spans = sorted(_find_labelled_phi(text) + _find_table_phi(text))
@@ -1109,6 +1133,7 @@ def _find_phi(text: str) -> list[PhiSpan]:
                        if _clean(word) not in {"de", "du", "des", "le", "la", "les"}):
                 _add(spans, *site.span(1), "HOPITAL")
 
+    spans.extend(_find_open_phi(text, protected, spans))
     return spans
 
 

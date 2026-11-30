@@ -76,7 +76,7 @@ version = { attr = "medanonymize.__version__" }
 include = ["medanonymize*"]
 
 [tool.setuptools.package-data]
-medanonymize = ["static/*", "communes.txt.gz"]
+medanonymize = ["static/*", "communes.txt.gz", "prenoms.txt.gz"]
 
 [tool.ruff]
 line-length = 96

@@ -57,7 +57,7 @@ MONTH_LABELS = {
 MONTH_PATTERN = "|".join(sorted(MONTH_NAMES, key=len, reverse=True))
 NUMERIC_DATE_PATTERN = (
     r"(?:\d{4}[ \t]*[/.-][ \t]*\d{1,2}[ \t]*[/.-][ \t]*\d{1,2}|"
-    r"\d{1,2}[ \t]*[/.-][ \t]*\d{1,2}[ \t]*[/.-][ \t]*\d{2,4})"
+    r"\d{1,2}[ \t]*[/.-][ \t]*\d{1,2}[ \t]*[/.-][ \t]*\d{2,4})(?![/.]\d{2})"
 )
 RE_NUM_SLASH = re.compile(r"^(\d{1,2})[ \t]*([/.\-])[ \t]*(\d{1,2})[ \t]*\2[ \t]*(\d{2,4})$")
 RE_NUM_ISO = re.compile(r"^(\d{4})[ \t]*([/.\-])[ \t]*(\d{1,2})[ \t]*\2[ \t]*(\d{1,2})$")

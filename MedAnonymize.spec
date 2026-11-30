@@ -24,7 +24,8 @@ from PyInstaller.utils.hooks import collect_all, collect_data_files
 ROOT = Path(SPECPATH)
 
 datas = [("medanonymize/static", "medanonymize/static"),
-         ("medanonymize/communes.txt.gz", "medanonymize")]
+         ("medanonymize/communes.txt.gz", "medanonymize"),
+         ("medanonymize/prenoms.txt.gz", "medanonymize")]
 binaries = []
 hiddenimports = [
     "uvicorn.logging",

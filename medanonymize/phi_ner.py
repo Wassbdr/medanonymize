@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import unicodedata
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -128,8 +129,34 @@ def load_ner(*, threshold: float = DEFAULT_THRESHOLD) -> GlinerNER:
 RE_HARD_IDENTIFIER = re.compile(r"[\w.+/()-]+", re.ASCII)
 
 
-def guarded_ner_spans(text: str, detect: Detection, rules: list[PhiSpan]) -> list[PhiSpan]:
-    from medanonymize.clinical_guards import protected_clinical_spans
+#: Étiquettes d'identifiant qu'un modèle ne peut poser que sur une valeur d'au moins cinq
+#: chiffres : en deçà, c'est le plus souvent une mesure lue de travers par l'OCR.
+MODEL_IDENTIFIERS = frozenset({"IPP", "NDA", "SECU", "ID_PRO"})
+#: Nom propre qui suit un terme clinique (« maladie de X », « stade de X et Y ») : éponyme.
+RE_EPONYM_BEFORE = re.compile(
+    r"(?i)\b(?:maladie|syndrome|signe|score|test|methode|echelle|manoeuvre|lymphome|tumeur|"
+    r"stade|classification|criteres|reaction)[ \t]+(?:de[ \t]+|d['’])"
+    r"(?:[^\W\d_]+(?:-[^\W\d_]+)*[ \t]+et[ \t]+)?$"
+)
+
+def _unaccented(value: str) -> str:
+    folded = unicodedata.normalize("NFD", value.replace("œ", "oe").replace("Œ", "OE"))
+    return "".join(char for char in folded if not unicodedata.combining(char))
+
+
+def guarded_ner_spans(
+    text: str, detect: Detection, rules: list[PhiSpan], *, numeric: bool = False,
+) -> list[PhiSpan]:
+    """Spans of a model that the clinical guards and the rules do not contradict.
+
+    `numeric` keeps identifiers, phone numbers and postcodes proposed by a model trained
+    on them; GLiNER is only trusted for values that contain letters.
+    """
+    from medanonymize.clinical_guards import (
+        RE_PARTICLE_BEFORE,
+        SURNAME_EPONYMS,
+        protected_clinical_spans,
+    )
 
     protected = list(protected_clinical_spans(text))
     authoritative = {
@@ -146,7 +173,17 @@ def guarded_ner_spans(text: str, detect: Detection, rules: list[PhiSpan]) -> lis
                for rule in rules):
             continue
         value = text[span.start:span.end].strip()
-        if span.label not in ("DATE", "DATE_NAISSANCE"):
+        if numeric:
+            if not any(char.isalnum() for char in value):
+                continue
+            if span.label in MODEL_IDENTIFIERS and sum(c.isdigit() for c in value) < 5:
+                continue
+            if span.label == "NOM" and RE_EPONYM_BEFORE.search(_unaccented(text[:span.start])):
+                continue
+            if (span.label == "NOM" and value.casefold() in SURNAME_EPONYMS
+                    and RE_PARTICLE_BEFORE.search(text[:span.start])):
+                continue
+        elif span.label not in ("DATE", "DATE_NAISSANCE"):
             digits = sum(char.isdigit() for char in value)
             if not any(char.isalpha() for char in value):
                 continue
