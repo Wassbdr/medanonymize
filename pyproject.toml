@@ -90,8 +90,8 @@ ignore = ["E501"]
 [tool.pytest.ini_options]
 # La racine du dépôt doit être sur le `sys.path` : `pytest` (script console) n'y
 # ajoute que le dossier des tests, contrairement à `python -m pytest`.
-pythonpath = ["."]
-testpaths = ["tests"]
+pythonpath = [".", "presidio-fr-recognizers"]
+testpaths = ["tests", "presidio-fr-recognizers/tests"]
 addopts = "-q"
 
 [tool.mypy]
