@@ -22,7 +22,8 @@ BUILD = Path(os.environ.get("SHOWCASE_BUILD", ROOT / "showcase" / "video" / "bui
 DOC_SEED, DOC_INDEX = 7001, 9          # hard-set dev split, patient surname Parkinson
 PROFILE, SCAN_SEED = "noisy", 2
 RULES, NER = "MedAnonymize rules", "MedAnonymize rules+NER"
-SYSTEMS = [RULES, NER, "Presidio + French recognizers", "GLiNER alone", "Philter stock",
+TAGGER = "MedAnonymize rules+tagger"
+SYSTEMS = [RULES, NER, TAGGER, "Presidio + French recognizers", "GLiNER alone", "Philter stock",
            "Presidio repo config", "spaCy fr_core_news_lg"]
 
 
@@ -151,6 +152,17 @@ def numbers() -> dict:
         out["existing"][variant] = {"caught": recall(cell)[0], "gold": recall(cell)[1],
                                     "keep_touched": cell["over_masked"],
                                     "keep_total": cell["keep_total"]}
+    independent = json.loads(
+        (ROOT / "benchmarks/independent/results.json").read_text(encoding="utf-8"))
+    out["independent"] = {
+        "snippets": independent["snippets"],
+        "systems": {
+            name: {"caught": recall(cell)[0], "gold": recall(cell)[1],
+                   "true_chars": cell["true_chars"], "predicted_chars": cell["predicted_chars"],
+                   "full": cell["fully_redacted"], "docs": cell["docs"]}
+            for name, cell in independent["systems"].items()
+        },
+    }
     return out
 
 

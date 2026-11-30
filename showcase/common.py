@@ -14,6 +14,8 @@ HARD_COMMAND = 'OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 make bench-hard BENCH_H
 EXISTING_COMMAND = 'OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 make bench BENCH_FLAGS="--all-systems --jobs 3"'
 RULES = "MedAnonymize rules"
 NER = "MedAnonymize rules+NER"
+TAGGER = "MedAnonymize rules+tagger"
+INDEPENDENT_COMMAND = "python -m benchmarks.independent --all-systems --split heldout"
 
 
 def demo_report():

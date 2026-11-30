@@ -6,7 +6,15 @@ from __future__ import annotations
 import json
 import sys
 
-from common import EXISTING_COMMAND, HARD_COMMAND, NER, ROOT, RULES
+from common import (
+    EXISTING_COMMAND,
+    HARD_COMMAND,
+    INDEPENDENT_COMMAND,
+    NER,
+    ROOT,
+    RULES,
+    TAGGER,
+)
 
 HERE = ROOT / "showcase"
 
@@ -21,6 +29,11 @@ def main() -> int:
     letter = heldout["variants"]["text/letter"]
     hard_setup = (f"{letter[RULES]['docs']} lettres fictives, jeu difficile de test, graine "
                   f"{heldout['seed']}, CPU {hard['setup']['cpu']}, sans GPU")
+    independent = json.loads(
+        (ROOT / "benchmarks" / "independent" / "results.json").read_text(encoding="utf-8"))
+    independent_setup = (f"{independent['snippets']} extraits fictifs écrits et annotés par les "
+                         "auteurs d'eds-pseudo, partie de test du découpage à graine fixe, "
+                         f"CPU {hard['setup']['cpu']}, sans GPU")
     results = json.loads((ROOT / "benchmarks" / "results.json").read_text(encoding="utf-8"))
     setup = results["setup"]
     groups = results["groups"]
@@ -40,10 +53,11 @@ def main() -> int:
                    "ligne pour les traiter n'est pas une option.",
         "approach": "L'extraction utilise Tesseract pour les scans. Des règles détectent les "
                     "identifiants structurés, les signataires et les communes en contexte. "
-                    "Le modèle AP-HP eds-pseudo est optionnel. L'interface permet de revoir "
+                    "Un classifieur de tokens CamemBERT, entraîné localement sur des textes "
+                    "synthétiques, complète les règles. L'interface permet de revoir "
                     "les balises avant l'export Markdown.",
-        "stack": ["Python", "FastAPI", "PyMuPDF", "Tesseract OCR", "EDS-NLP / spaCy",
-                  "eds-pseudo (AP-HP)", "JavaScript", "Playwright", "PyInstaller"],
+        "stack": ["Python", "FastAPI", "PyMuPDF", "Tesseract OCR", "CamemBERT",
+                  "EDS-NLP / spaCy", "eds-pseudo (AP-HP)", "JavaScript", "Playwright", "PyInstaller"],
         "demo": {
             "gif": "showcase/hero.gif",
             "mp4": "showcase/videos/demo.mp4",
@@ -54,11 +68,18 @@ def main() -> int:
         },
         "reproduce": [
             "SKIP_BENCH=1 bash showcase/make_showcase.sh",
+            INDEPENDENT_COMMAND,
             HARD_COMMAND,
             EXISTING_COMMAND,
             "medanonymize compte_rendu.pdf -o sortie.txt --mode rules",
         ],
         "results": [
+            {"label": "Rappel, partie de test du jeu indépendant (règles + tagger local)",
+             "value": recall(independent["systems"][TAGGER]), "command": INDEPENDENT_COMMAND,
+             "setup": independent_setup},
+            {"label": "Rappel, partie de test du jeu indépendant (règles)",
+             "value": recall(independent["systems"][RULES]), "command": INDEPENDENT_COMMAND,
+             "setup": independent_setup},
             {"label": "Rappel, lettres texte du jeu difficile de test (règles)",
              "value": recall(letter[RULES]), "command": HARD_COMMAND, "setup": hard_setup},
             {"label": "Rappel, lettres texte du jeu difficile de test (règles + NER)",

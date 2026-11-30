@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.2.0
+
+- New `rules+tagger` mode: a CamemBERT token classifier (`almanach/camembert-base`, MIT) fine-tuned on this machine by `python -m training.train` from synthetic text. The rules run first and the clinical guards filter what the model adds. The weights are not distributed; the script rebuilds them in about 45 minutes on 8 CPU threads. `auto` uses this mode when the weights are installed. New `tagger` extra.
+- The independent set is split by a fixed seed into a dev part (130 snippets) and a held-out part (95 snippets); near-identical snippets stay together and the SHA-256 of both parts is checked at load time. Everything in this version was worked on with the dev part and the held-out part was scored once after the freeze. The all-225 results of 3.1.0 are kept as a frozen baseline in `benchmarks/independent/baseline/`.
+- Independent held-out part: rules 86.3% recall (92.8% character precision), rules+tagger 98.5% (87.4%), rules+NER 93.8% (81.0%), GLiNER alone 87.0% (79.5%), Presidio + French recognizers 83.6% (66.0%).
+- Rules for text without cues, written from dev failures by category: names found with the INSEE first-name file (Licence Ouverte 2.0, bundled as `prenoms.txt.gz`), lists of initials with surnames, digits typed in form boxes, long bare numbers after an identifier or stay cue, and dates written with pipes, commas or words. Independent dev part, rules mode: 83.8% to 86.8% during the round (61.7% on all 225 snippets before it).
+- Guards: a surname that is also a disease name is not propagated after "de" when no title precedes it, a tagger name after a clinical head word is refused, and a tagger identifier needs at least five digits. They brought the Family 1 dev fax scans from 3/492 to 0/492 keep phrases touched with the tagger. Held-out fax scans: 2/492 on Family 1 and 1/216 on Family 2 with the tagger, 0 with rules.
+- Held-out results, rules mode, 3.1.0 to 3.2.0: hard-set text letters 97.5% to 97.9%, noisy letter scans 89.3% to 90.3%, fax 69.4% to 72.7%, Family 2 fax 91.7% to 97.9%, existing-set scans 95.9% to 96.3% (97.2% before 3.1.0).
+- Tried on dev and not kept: deskew only on bilevel fax pages (1436 identifiers caught on noisy dev scans against 1467, 1634 against 1736 on paged noisy scans), OCR on a grey raster (1471 and 1725: a gain on one profile, a loss on the other).
+- `python -m benchmarks.timing` reports CPU time per page for each mode: detection takes 10.8 ms (rules), 615.7 ms (rules+tagger) and 1566.9 ms (rules+NER) on a text page with 8 threads and no GPU.
+- README first screen leads with the independent held-out result; the sets written by the author of the rules are labelled as such. Media rebuilt.
+
 ## 3.1.0
 
 - Scan pages are read from the embedded page image when there is one, straightened with an estimated skew angle, upscaled, and bilevel fax pages are lightly blurred before Tesseract. All scans now go through the word-box layout; the separate legacy OCR path is removed. Measured on the hard set dev split, frozen, then run once on held-out: see `benchmarks/results.md`.

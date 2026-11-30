@@ -237,7 +237,7 @@ def _jsonable(results: dict) -> dict:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--all-systems", action="store_true",
-                        help="include the six reference systems (needs the benchmark extra)")
+                        help="include the tagger, NER and reference systems (needs the benchmark extra)")
     parser.add_argument("--split", choices=("dev", "heldout", "all"), default="heldout")
     parser.add_argument("--misses", action="store_true",
                         help="print the missed entities of the rules (dev part only)")

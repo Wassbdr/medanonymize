@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import sys
 
-from data import BUILD, NER, ROOT, RULES, pct
+from data import BUILD, NER, ROOT, RULES, TAGGER, pct
 from draw import (
     H,
     W,
@@ -39,6 +39,7 @@ ZOOM_BOX = (1010, 770)           # moving close-up on the right
 ZOOM = 0.62                      # close-up pixels per scan pixel
 COLS = 78                        # characters per line of pipeline text
 SHORT = {RULES: "MedAnonymize rules", NER: "MedAnonymize rules + NER",
+         TAGGER: "MedAnonymize rules + tagger",
          "Presidio + French recognizers": "Presidio + French recognizers",
          "GLiNER alone": "GLiNER alone", "Philter stock": "Philter",
          "Presidio repo config": "Presidio, stock config", "spaCy fr_core_news_lg": "spaCy fr_core_news_lg"}
@@ -326,17 +327,18 @@ class Scenes:
 
     def results(self, t, d):
         image, draw = canvas()
-        numbers = self.data["numbers"]["hard"]["text/letter"]
-        header(draw, "MEASURED", "Held-out hard set, text letters: identifiers found")
-        text(draw, (96, 176), f"seed {self.data['numbers']['seed']}, {numbers[RULES]['docs']} fictitious documents, "
-             f"{numbers[RULES]['gold']} identifiers, {numbers[RULES]['keep_total']} clinical phrases that must stay",
+        independent = self.data["numbers"]["independent"]
+        numbers = independent["systems"]
+        header(draw, "MEASURED", "Independent set, held-out part: identifiers found")
+        text(draw, (96, 176), f"{independent['snippets']} snippets written and annotated by the eds-pseudo "
+             f"authors, {numbers[RULES]['gold']} identifiers, scored once after the freeze",
              28, style.MUTED)
         order = sorted(numbers, key=lambda name: -numbers[name]["caught"])
         for index, name in enumerate(order):
             cell = numbers[name]
             grow = span(t, 0.6 + index * 0.35, 1.0)
-            top = 250 + index * 96
-            ours = name in (RULES, NER)
+            top = 244 + index * 86
+            ours = name in (RULES, NER, TAGGER)
             text(draw, (96, top + 14), SHORT.get(name, name), 31, style.TEXT if ours else style.MUTED,
                  "SemiBold" if ours else "Regular")
             width = 640 * cell["caught"] / cell["gold"] * grow
@@ -345,23 +347,23 @@ class Scenes:
                                    fill=(*rgb(style.MASK if ours else style.LINE), 255))
             text(draw, (1304, top + 10), pct(cell["caught"], cell["gold"]), 34,
                  style.MASK if ours else style.TEXT, "SemiBold", mono=True, alpha=grow)
-            text(draw, (1824, top + 16), f"{cell['keep_touched']}/{cell['keep_total']} kept phrases hit",
-                 24, style.KEEP if cell["keep_touched"] == 0 else style.MISS, mono=True, anchor="ra",
-                 alpha=grow)
-        text(draw, (96, 950), "Limit: the hard set was written by someone who had read the rules. "
-             "See benchmarks/results.md for the independent set.", 27, style.MUTED,
+            text(draw, (1824, top + 16),
+                 f"char precision {pct(cell['true_chars'], cell['predicted_chars'])}",
+                 24, style.KEEP if ours else style.MUTED, mono=True, anchor="ra", alpha=grow)
+        text(draw, (96, 960), "The tagger is trained on synthetic text built from the dev part of the "
+             "same template file. The held-out part is used for nothing else.", 27, style.MUTED,
              alpha=span(t, 3.5, 0.8))
         return image
 
     def end(self, t, d):
         image, draw = canvas()
-        cell = self.data["numbers"]["hard"]["text/letter"][RULES]
+        cell = self.data["numbers"]["independent"]["systems"][TAGGER]
         a = span(t, 0.2, 0.8)
         text(draw, (W / 2, 330), pct(cell["caught"], cell["gold"]), 190, style.MASK, "SemiBold",
              anchor="mm", alpha=a)
-        text(draw, (W / 2, 480), "of identifiers masked on held-out text letters, rules only", 46,
+        text(draw, (W / 2, 480), "of identifiers masked on held-out text written by others", 46,
              style.TEXT, "Medium", anchor="mm", alpha=a)
-        text(draw, (W / 2, 556), f"{cell['keep_touched']} of {cell['keep_total']} clinical phrases touched",
+        text(draw, (W / 2, 556), f"rules + locally trained tagger, char precision {pct(cell['true_chars'], cell['predicted_chars'])}",
              46, style.KEEP, "Medium", anchor="mm", alpha=span(t, 0.8, 0.8))
         text(draw, (W / 2, 740), "MedAnonymize", 64, style.TEXT, "SemiBold", anchor="mm",
              alpha=span(t, 1.4, 0.8))

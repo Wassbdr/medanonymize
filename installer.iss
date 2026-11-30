@@ -7,7 +7,7 @@
 #define AppName "MedAnonymize"
 #define AppVersion GetEnv('MEDANONYMIZE_VERSION')
 #if AppVersion == ""
-  #define AppVersion "3.1.0"
+  #define AppVersion "3.2.0"
 #endif
 
 [Setup]

@@ -328,7 +328,7 @@ def markdown(results: dict) -> str:
             "Presidio uses French spaCy NER and the repository configuration at threshold 0.35; "
             "the augmented variant adds contextual identifiers, format rules and commune matching. "
             "Philter uses the stock English delta profile with compatibility fixes for inline regex "
-            "flags and UTF-8. The seven systems receive identical extracted text.", "",
+            "flags and UTF-8. The eight systems receive identical extracted text.", "",
             f"GLiNER alone uses `{setup['gliner_model']}` at threshold {setup['gliner_threshold']}, "
             f"{setup['gliner_chunk_chars']}-character windows with {setup['gliner_overlap_chars']} "
             "characters of overlap, and no clinical or numeric guards. Prompts: "
@@ -427,7 +427,7 @@ def main(argv: list[str] | None = None) -> int:
                         help="all selects the original family; family2-heldout is reporting only")
     parser.add_argument("--with-ner", action="store_true",
                         help="compare rules and guarded local NER; adds raw GLiNER for family 1")
-    parser.add_argument("--all-systems", action="store_true", help="include all seven final comparison systems")
+    parser.add_argument("--all-systems", action="store_true", help="include all eight final comparison systems")
     parser.add_argument("--jobs", type=int, default=1, help="variant workers for --all-systems")
     parser.add_argument("--out", type=Path, help="directory for results.json and results.md")
     args = parser.parse_args(argv)

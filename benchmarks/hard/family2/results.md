@@ -15,75 +15,91 @@ Native paged extraction removes common page prefixes and suffixes and filters re
 | --- | --- | --- |
 | text/letter | MedAnonymize rules | 240/240 (100.0%); 0/216; 24/24 |
 | text/letter | MedAnonymize rules+NER | 240/240 (100.0%); 4/216; 24/24 |
+| text/letter | MedAnonymize rules+tagger | 240/240 (100.0%); 0/216; 24/24 |
 | text/twocol | MedAnonymize rules | 240/240 (100.0%); 0/216; 24/24 |
 | text/twocol | MedAnonymize rules+NER | 240/240 (100.0%); 4/216; 24/24 |
+| text/twocol | MedAnonymize rules+tagger | 240/240 (100.0%); 0/216; 24/24 |
 | text/paged | MedAnonymize rules | 480/480 (100.0%); 0/216; 24/24 |
 | text/paged | MedAnonymize rules+NER | 480/480 (100.0%); 0/216; 24/24 |
+| text/paged | MedAnonymize rules+tagger | 480/480 (100.0%); 0/216; 24/24 |
 | scan/letter-clean | MedAnonymize rules | 240/240 (100.0%); 0/216; 24/24 |
 | scan/letter-clean | MedAnonymize rules+NER | 240/240 (100.0%); 4/216; 24/24 |
+| scan/letter-clean | MedAnonymize rules+tagger | 240/240 (100.0%); 0/216; 24/24 |
 | scan/letter-office | MedAnonymize rules | 240/240 (100.0%); 0/216; 24/24 |
 | scan/letter-office | MedAnonymize rules+NER | 240/240 (100.0%); 5/216; 24/24 |
+| scan/letter-office | MedAnonymize rules+tagger | 240/240 (100.0%); 0/216; 24/24 |
 | scan/letter-noisy | MedAnonymize rules | 240/240 (100.0%); 0/216; 24/24 |
 | scan/letter-noisy | MedAnonymize rules+NER | 240/240 (100.0%); 4/216; 24/24 |
-| scan/letter-fax | MedAnonymize rules | 220/240 (91.7%); 0/216; 7/24 |
-| scan/letter-fax | MedAnonymize rules+NER | 222/240 (92.5%); 3/216; 8/24 |
-| scan/paged-noisy | MedAnonymize rules | 475/480 (99.0%); 0/216; 21/24 |
-| scan/paged-noisy | MedAnonymize rules+NER | 478/480 (99.6%); 0/216; 22/24 |
+| scan/letter-noisy | MedAnonymize rules+tagger | 240/240 (100.0%); 0/216; 24/24 |
+| scan/letter-fax | MedAnonymize rules | 235/240 (97.9%); 0/216; 19/24 |
+| scan/letter-fax | MedAnonymize rules+NER | 237/240 (98.8%); 3/216; 21/24 |
+| scan/letter-fax | MedAnonymize rules+tagger | 238/240 (99.2%); 1/216; 22/24 |
+| scan/paged-noisy | MedAnonymize rules | 477/480 (99.4%); 0/216; 23/24 |
+| scan/paged-noisy | MedAnonymize rules+NER | 480/480 (100.0%); 0/216; 24/24 |
+| scan/paged-noisy | MedAnonymize rules+tagger | 480/480 (100.0%); 0/216; 24/24 |
 
 ### Detailed scores
 
 | Variant | System | Recall | Unaligned | Recall on aligned | Char precision | Keep touched | Non-trap keep touched | Fully redacted | Illegible lines | s/page | Detect only (s/doc) | Extract + detect (s/doc) | CPU s/doc |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| text/letter | MedAnonymize rules | 240/240 (100.0%) | 0 | 100.0% | 91.2% | 0/216 | 0/168 | 24/24 | 0 | 0.165 | 0.002 | 0.165 | 0.647 |
-| text/letter | MedAnonymize rules+NER | 240/240 (100.0%) | 0 | 100.0% | 75.8% | 4/216 | 4/168 | 24/24 | 0 | 0.960 | 0.797 | 0.960 | 1.574 |
-| text/twocol | MedAnonymize rules | 240/240 (100.0%) | 0 | 100.0% | 91.2% | 0/216 | 0/168 | 24/24 | 0 | 0.151 | 0.002 | 0.151 | 0.580 |
-| text/twocol | MedAnonymize rules+NER | 240/240 (100.0%) | 0 | 100.0% | 75.8% | 4/216 | 4/168 | 24/24 | 0 | 0.942 | 0.794 | 0.942 | 1.571 |
-| text/paged | MedAnonymize rules | 480/480 (100.0%) | 0 | 100.0% | 85.0% | 0/216 | 0/168 | 24/24 | 0 | 0.124 | 0.003 | 0.248 | 1.327 |
-| text/paged | MedAnonymize rules+NER | 480/480 (100.0%) | 0 | 100.0% | 79.3% | 0/216 | 0/168 | 24/24 | 0 | 0.599 | 0.953 | 1.199 | 2.440 |
-| scan/letter-clean | MedAnonymize rules | 240/240 (100.0%) | 0 | 100.0% | 91.2% | 0/216 | 0/168 | 24/24 | 0 | 1.146 | 0.002 | 1.146 | 1.147 |
-| scan/letter-clean | MedAnonymize rules+NER | 240/240 (100.0%) | 0 | 100.0% | 75.8% | 4/216 | 4/168 | 24/24 | 0 | 1.988 | 0.845 | 1.988 | 1.990 |
-| scan/letter-office | MedAnonymize rules | 240/240 (100.0%) | 0 | 100.0% | 91.2% | 0/216 | 0/168 | 24/24 | 0 | 1.372 | 0.003 | 1.372 | 1.373 |
-| scan/letter-office | MedAnonymize rules+NER | 240/240 (100.0%) | 0 | 100.0% | 74.8% | 5/216 | 5/168 | 24/24 | 0 | 2.283 | 0.913 | 2.283 | 2.284 |
-| scan/letter-noisy | MedAnonymize rules | 240/240 (100.0%) | 0 | 100.0% | 91.2% | 0/216 | 0/168 | 24/24 | 0 | 2.183 | 0.003 | 2.183 | 2.190 |
-| scan/letter-noisy | MedAnonymize rules+NER | 240/240 (100.0%) | 0 | 100.0% | 75.1% | 4/216 | 4/168 | 24/24 | 0 | 3.048 | 0.868 | 3.048 | 3.055 |
-| scan/letter-fax | MedAnonymize rules | 220/240 (91.7%) | 2 | 92.4% | 90.7% | 0/216 | 0/168 | 7/24 | 0 | 1.483 | 0.003 | 1.483 | 1.485 |
-| scan/letter-fax | MedAnonymize rules+NER | 222/240 (92.5%) | 2 | 93.3% | 74.3% | 3/216 | 3/168 | 8/24 | 0 | 2.340 | 0.860 | 2.340 | 2.341 |
-| scan/paged-noisy | MedAnonymize rules | 475/480 (99.0%) | 0 | 99.0% | 81.4% | 0/216 | 0/168 | 21/24 | 0 | 1.757 | 0.003 | 3.515 | 3.525 |
-| scan/paged-noisy | MedAnonymize rules+NER | 478/480 (99.6%) | 0 | 99.6% | 76.7% | 0/216 | 0/168 | 22/24 | 0 | 2.378 | 1.244 | 4.756 | 4.765 |
+| text/letter | MedAnonymize rules | 240/240 (100.0%) | 0 | 100.0% | 91.2% | 0/216 | 0/168 | 24/24 | 0 | 0.172 | 0.002 | 0.172 | 0.675 |
+| text/letter | MedAnonymize rules+NER | 240/240 (100.0%) | 0 | 100.0% | 75.8% | 4/216 | 4/168 | 24/24 | 0 | 0.968 | 0.798 | 0.968 | 1.655 |
+| text/letter | MedAnonymize rules+tagger | 240/240 (100.0%) | 0 | 100.0% | 91.2% | 0/216 | 0/168 | 24/24 | 0 | 0.488 | 0.318 | 0.488 | 0.976 |
+| text/twocol | MedAnonymize rules | 240/240 (100.0%) | 0 | 100.0% | 91.2% | 0/216 | 0/168 | 24/24 | 0 | 0.158 | 0.002 | 0.158 | 0.600 |
+| text/twocol | MedAnonymize rules+NER | 240/240 (100.0%) | 0 | 100.0% | 75.8% | 4/216 | 4/168 | 24/24 | 0 | 0.953 | 0.797 | 0.953 | 1.607 |
+| text/twocol | MedAnonymize rules+tagger | 240/240 (100.0%) | 0 | 100.0% | 91.2% | 0/216 | 0/168 | 24/24 | 0 | 0.468 | 0.313 | 0.468 | 0.893 |
+| text/paged | MedAnonymize rules | 480/480 (100.0%) | 0 | 100.0% | 85.0% | 0/216 | 0/168 | 24/24 | 0 | 0.136 | 0.003 | 0.271 | 1.429 |
+| text/paged | MedAnonymize rules+NER | 480/480 (100.0%) | 0 | 100.0% | 79.3% | 0/216 | 0/168 | 24/24 | 0 | 0.664 | 1.059 | 1.327 | 2.660 |
+| text/paged | MedAnonymize rules+tagger | 480/480 (100.0%) | 0 | 100.0% | 85.0% | 0/216 | 0/168 | 24/24 | 0 | 0.340 | 0.413 | 0.681 | 1.818 |
+| scan/letter-clean | MedAnonymize rules | 240/240 (100.0%) | 0 | 100.0% | 91.2% | 0/216 | 0/168 | 24/24 | 0 | 1.124 | 0.003 | 1.124 | 1.125 |
+| scan/letter-clean | MedAnonymize rules+NER | 240/240 (100.0%) | 0 | 100.0% | 75.8% | 4/216 | 4/168 | 24/24 | 0 | 1.945 | 0.823 | 1.945 | 1.946 |
+| scan/letter-clean | MedAnonymize rules+tagger | 240/240 (100.0%) | 0 | 100.0% | 91.2% | 0/216 | 0/168 | 24/24 | 0 | 1.447 | 0.325 | 1.447 | 1.448 |
+| scan/letter-office | MedAnonymize rules | 240/240 (100.0%) | 0 | 100.0% | 91.2% | 0/216 | 0/168 | 24/24 | 0 | 1.303 | 0.003 | 1.303 | 1.305 |
+| scan/letter-office | MedAnonymize rules+NER | 240/240 (100.0%) | 0 | 100.0% | 74.8% | 5/216 | 5/168 | 24/24 | 0 | 2.151 | 0.851 | 2.151 | 2.153 |
+| scan/letter-office | MedAnonymize rules+tagger | 240/240 (100.0%) | 0 | 100.0% | 91.2% | 0/216 | 0/168 | 24/24 | 0 | 1.634 | 0.333 | 1.634 | 1.635 |
+| scan/letter-noisy | MedAnonymize rules | 240/240 (100.0%) | 0 | 100.0% | 91.2% | 0/216 | 0/168 | 24/24 | 0 | 2.092 | 0.003 | 2.092 | 2.100 |
+| scan/letter-noisy | MedAnonymize rules+NER | 240/240 (100.0%) | 0 | 100.0% | 75.1% | 4/216 | 4/168 | 24/24 | 0 | 2.918 | 0.829 | 2.918 | 2.926 |
+| scan/letter-noisy | MedAnonymize rules+tagger | 240/240 (100.0%) | 0 | 100.0% | 91.0% | 0/216 | 0/168 | 24/24 | 0 | 2.407 | 0.317 | 2.407 | 2.414 |
+| scan/letter-fax | MedAnonymize rules | 235/240 (97.9%) | 2 | 98.7% | 91.0% | 0/216 | 0/168 | 19/24 | 0 | 1.448 | 0.003 | 1.448 | 1.449 |
+| scan/letter-fax | MedAnonymize rules+NER | 237/240 (98.8%) | 2 | 99.6% | 75.0% | 3/216 | 3/168 | 21/24 | 0 | 2.294 | 0.849 | 2.294 | 2.295 |
+| scan/letter-fax | MedAnonymize rules+tagger | 238/240 (99.2%) | 2 | 100.0% | 90.2% | 1/216 | 1/168 | 22/24 | 0 | 1.778 | 0.334 | 1.778 | 1.780 |
+| scan/paged-noisy | MedAnonymize rules | 477/480 (99.4%) | 0 | 99.4% | 81.4% | 0/216 | 0/168 | 23/24 | 0 | 1.674 | 0.004 | 3.347 | 3.356 |
+| scan/paged-noisy | MedAnonymize rules+NER | 480/480 (100.0%) | 0 | 100.0% | 76.7% | 0/216 | 0/168 | 24/24 | 0 | 2.254 | 1.165 | 4.509 | 4.518 |
+| scan/paged-noisy | MedAnonymize rules+tagger | 480/480 (100.0%) | 0 | 100.0% | 81.3% | 0/216 | 0/168 | 24/24 | 0 | 1.903 | 0.462 | 3.806 | 3.815 |
 
 ### Identifier recall by category
 
-| Category | text/letter: MedAnonymize rules | text/letter: MedAnonymize rules+NER | text/twocol: MedAnonymize rules | text/twocol: MedAnonymize rules+NER | text/paged: MedAnonymize rules | text/paged: MedAnonymize rules+NER | scan/letter-clean: MedAnonymize rules | scan/letter-clean: MedAnonymize rules+NER | scan/letter-office: MedAnonymize rules | scan/letter-office: MedAnonymize rules+NER | scan/letter-noisy: MedAnonymize rules | scan/letter-noisy: MedAnonymize rules+NER | scan/letter-fax: MedAnonymize rules | scan/letter-fax: MedAnonymize rules+NER | scan/paged-noisy: MedAnonymize rules | scan/paged-noisy: MedAnonymize rules+NER |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| addr_partial | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 |
-| city_cue | n/a | n/a | n/a | n/a | 48/48 | 48/48 | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | 48/48 | 48/48 |
-| city_nocue | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 |
-| date_birth | 24/24 | 24/24 | 24/24 | 24/24 | 72/72 | 72/72 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 72/72 | 72/72 |
-| hospital | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 |
-| id_std | 24/24 | 24/24 | 24/24 | 24/24 | 72/72 | 72/72 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 9/24 | 9/24 | 70/72 | 70/72 |
-| mail | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 22/24 | 24/24 | 24/24 | 24/24 |
-| name_lower | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 47/48 | 48/48 |
-| name_nocue | n/a | n/a | n/a | n/a | 48/48 | 48/48 | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | 46/48 | 48/48 |
-| tel | 24/24 | 24/24 | 24/24 | 24/24 | 72/72 | 72/72 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 21/24 (2 unaligned) | 21/24 (2 unaligned) | 72/72 | 72/72 |
+| Category | text/letter: MedAnonymize rules | text/letter: MedAnonymize rules+NER | text/letter: MedAnonymize rules+tagger | text/twocol: MedAnonymize rules | text/twocol: MedAnonymize rules+NER | text/twocol: MedAnonymize rules+tagger | text/paged: MedAnonymize rules | text/paged: MedAnonymize rules+NER | text/paged: MedAnonymize rules+tagger | scan/letter-clean: MedAnonymize rules | scan/letter-clean: MedAnonymize rules+NER | scan/letter-clean: MedAnonymize rules+tagger | scan/letter-office: MedAnonymize rules | scan/letter-office: MedAnonymize rules+NER | scan/letter-office: MedAnonymize rules+tagger | scan/letter-noisy: MedAnonymize rules | scan/letter-noisy: MedAnonymize rules+NER | scan/letter-noisy: MedAnonymize rules+tagger | scan/letter-fax: MedAnonymize rules | scan/letter-fax: MedAnonymize rules+NER | scan/letter-fax: MedAnonymize rules+tagger | scan/paged-noisy: MedAnonymize rules | scan/paged-noisy: MedAnonymize rules+NER | scan/paged-noisy: MedAnonymize rules+tagger |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| addr_partial | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 |
+| city_cue | n/a | n/a | n/a | n/a | n/a | n/a | 48/48 | 48/48 | 48/48 | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | 48/48 | 48/48 | 48/48 |
+| city_nocue | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 |
+| date_birth | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 72/72 | 72/72 | 72/72 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 72/72 | 72/72 | 72/72 |
+| hospital | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 |
+| id_std | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 72/72 | 72/72 | 72/72 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 72/72 | 72/72 | 72/72 |
+| mail | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 22/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 |
+| name_lower | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 47/48 | 48/48 | 48/48 |
+| name_nocue | n/a | n/a | n/a | n/a | n/a | n/a | 48/48 | 48/48 | 48/48 | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | 46/48 | 48/48 | 48/48 |
+| tel | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 72/72 | 72/72 | 72/72 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 24/24 | 21/24 (2 unaligned) | 21/24 (2 unaligned) | 22/24 (2 unaligned) | 72/72 | 72/72 | 72/72 |
 
 ### Identifier recall by zone
 
-| Zone | text/letter: MedAnonymize rules | text/letter: MedAnonymize rules+NER | text/twocol: MedAnonymize rules | text/twocol: MedAnonymize rules+NER | text/paged: MedAnonymize rules | text/paged: MedAnonymize rules+NER | scan/letter-clean: MedAnonymize rules | scan/letter-clean: MedAnonymize rules+NER | scan/letter-office: MedAnonymize rules | scan/letter-office: MedAnonymize rules+NER | scan/letter-noisy: MedAnonymize rules | scan/letter-noisy: MedAnonymize rules+NER | scan/letter-fax: MedAnonymize rules | scan/letter-fax: MedAnonymize rules+NER | scan/paged-noisy: MedAnonymize rules | scan/paged-noisy: MedAnonymize rules+NER |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| banner | n/a | n/a | n/a | n/a | 240/240 | 240/240 | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | 236/240 | 238/240 |
-| body | 120/120 | 120/120 | 120/120 | 120/120 | 120/120 | 120/120 | 120/120 | 120/120 | 120/120 | 120/120 | 120/120 | 120/120 | 105/120 | 105/120 | 119/120 | 120/120 |
-| letterhead | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 |
-| signature | 72/72 | 72/72 | 72/72 | 72/72 | 72/72 | 72/72 | 72/72 | 72/72 | 72/72 | 72/72 | 72/72 | 72/72 | 67/72 (2 unaligned) | 69/72 (2 unaligned) | 72/72 | 72/72 |
+| Zone | text/letter: MedAnonymize rules | text/letter: MedAnonymize rules+NER | text/letter: MedAnonymize rules+tagger | text/twocol: MedAnonymize rules | text/twocol: MedAnonymize rules+NER | text/twocol: MedAnonymize rules+tagger | text/paged: MedAnonymize rules | text/paged: MedAnonymize rules+NER | text/paged: MedAnonymize rules+tagger | scan/letter-clean: MedAnonymize rules | scan/letter-clean: MedAnonymize rules+NER | scan/letter-clean: MedAnonymize rules+tagger | scan/letter-office: MedAnonymize rules | scan/letter-office: MedAnonymize rules+NER | scan/letter-office: MedAnonymize rules+tagger | scan/letter-noisy: MedAnonymize rules | scan/letter-noisy: MedAnonymize rules+NER | scan/letter-noisy: MedAnonymize rules+tagger | scan/letter-fax: MedAnonymize rules | scan/letter-fax: MedAnonymize rules+NER | scan/letter-fax: MedAnonymize rules+tagger | scan/paged-noisy: MedAnonymize rules | scan/paged-noisy: MedAnonymize rules+NER | scan/paged-noisy: MedAnonymize rules+tagger |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| banner | n/a | n/a | n/a | n/a | n/a | n/a | 240/240 | 240/240 | 240/240 | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | 238/240 | 240/240 | 240/240 |
+| body | 120/120 | 120/120 | 120/120 | 120/120 | 120/120 | 120/120 | 120/120 | 120/120 | 120/120 | 120/120 | 120/120 | 120/120 | 120/120 | 120/120 | 120/120 | 120/120 | 120/120 | 120/120 | 120/120 | 120/120 | 120/120 | 119/120 | 120/120 | 120/120 |
+| letterhead | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 | 48/48 |
+| signature | 72/72 | 72/72 | 72/72 | 72/72 | 72/72 | 72/72 | 72/72 | 72/72 | 72/72 | 72/72 | 72/72 | 72/72 | 72/72 | 72/72 | 72/72 | 72/72 | 72/72 | 72/72 | 67/72 (2 unaligned) | 69/72 (2 unaligned) | 70/72 (2 unaligned) | 72/72 | 72/72 | 72/72 |
 
 ### Keep phrases touched by category
 
-| Category | text/letter: MedAnonymize rules | text/letter: MedAnonymize rules+NER | text/twocol: MedAnonymize rules | text/twocol: MedAnonymize rules+NER | text/paged: MedAnonymize rules | text/paged: MedAnonymize rules+NER | scan/letter-clean: MedAnonymize rules | scan/letter-clean: MedAnonymize rules+NER | scan/letter-office: MedAnonymize rules | scan/letter-office: MedAnonymize rules+NER | scan/letter-noisy: MedAnonymize rules | scan/letter-noisy: MedAnonymize rules+NER | scan/letter-fax: MedAnonymize rules | scan/letter-fax: MedAnonymize rules+NER | scan/paged-noisy: MedAnonymize rules | scan/paged-noisy: MedAnonymize rules+NER |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| drug | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 |
-| eponym | 0/24 | 0/24 | 0/24 | 0/24 | 0/24 | 0/24 | 0/24 | 0/24 | 0/24 | 0/24 | 0/24 | 0/24 | 0/24 | 0/24 | 0/24 | 0/24 |
-| relative_date | 0/48 | 4/48 | 0/48 | 4/48 | 0/48 | 0/48 | 0/48 | 4/48 | 0/48 | 5/48 | 0/48 | 4/48 | 0/48 | 3/48 | 0/48 | 0/48 |
-| rule_trap | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 |
-| score_fraction | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 |
+| Category | text/letter: MedAnonymize rules | text/letter: MedAnonymize rules+NER | text/letter: MedAnonymize rules+tagger | text/twocol: MedAnonymize rules | text/twocol: MedAnonymize rules+NER | text/twocol: MedAnonymize rules+tagger | text/paged: MedAnonymize rules | text/paged: MedAnonymize rules+NER | text/paged: MedAnonymize rules+tagger | scan/letter-clean: MedAnonymize rules | scan/letter-clean: MedAnonymize rules+NER | scan/letter-clean: MedAnonymize rules+tagger | scan/letter-office: MedAnonymize rules | scan/letter-office: MedAnonymize rules+NER | scan/letter-office: MedAnonymize rules+tagger | scan/letter-noisy: MedAnonymize rules | scan/letter-noisy: MedAnonymize rules+NER | scan/letter-noisy: MedAnonymize rules+tagger | scan/letter-fax: MedAnonymize rules | scan/letter-fax: MedAnonymize rules+NER | scan/letter-fax: MedAnonymize rules+tagger | scan/paged-noisy: MedAnonymize rules | scan/paged-noisy: MedAnonymize rules+NER | scan/paged-noisy: MedAnonymize rules+tagger |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| drug | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 |
+| eponym | 0/24 | 0/24 | 0/24 | 0/24 | 0/24 | 0/24 | 0/24 | 0/24 | 0/24 | 0/24 | 0/24 | 0/24 | 0/24 | 0/24 | 0/24 | 0/24 | 0/24 | 0/24 | 0/24 | 0/24 | 0/24 | 0/24 | 0/24 | 0/24 |
+| relative_date | 0/48 | 4/48 | 0/48 | 0/48 | 4/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 4/48 | 0/48 | 0/48 | 5/48 | 0/48 | 0/48 | 4/48 | 0/48 | 0/48 | 3/48 | 1/48 | 0/48 | 0/48 | 0/48 |
+| rule_trap | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 |
+| score_fraction | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 | 0/48 |
 
 ### Persons distinguished (rules, text/letter)
 

@@ -139,7 +139,8 @@ def review_ui(scanned: Path) -> list[dict]:
             shots.take("The patient's surname is Parkinson: tagged as a name", 3.6,
                        focus=both, cursor=centre(name), zoom=1.9, mark=name)
             shots.take("\"maladie d'Alzheimer\" is a diagnosis: the clinical guard keeps it", 3.8,
-                       focus=both, cursor=centre(line), zoom=1.9, mark=line)
+                       focus=[line[0], both[1], line[2], both[3]],
+                       cursor=centre(line), zoom=1.55, mark=line)
 
             missed = scroll_to(page, MISSED)
             around = [missed[0] - 330, missed[1] - 110, 760, 240]

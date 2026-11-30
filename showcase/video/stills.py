@@ -6,7 +6,7 @@ from __future__ import annotations
 import subprocess
 import sys
 
-from data import NER, ROOT, RULES, pct
+from data import ROOT, RULES, TAGGER, pct
 from draw import H, W, canvas, panel, rgb, text
 from explainer import Scenes
 from PIL import Image, ImageDraw
@@ -76,12 +76,13 @@ def poster(scenes: Scenes) -> None:
     right = x + page.width + 60
     panel(draw, (right, 230, W - 96, 660))
     scenes.code(draw, scenes.tag_lines[:8], (right + 34, 262), 26)
-    cell = scenes.data["numbers"]["hard"]["text/letter"]
-    ours, ner = cell[RULES], cell[NER]
+    independent = scenes.data["numbers"]["independent"]
+    ours, tagger = independent["systems"][RULES], independent["systems"][TAGGER]
+    own = scenes.data["numbers"]["hard"]["text/letter"][TAGGER]
     figures = [
-        (pct(ours["caught"], ours["gold"]), "identifiers masked, rules only"),
-        (pct(ner["caught"], ner["gold"]), "with the optional local NER"),
-        (f"{ours['keep_touched']}/{ours['keep_total']}", "clinical phrases touched"),
+        (pct(tagger["caught"], tagger["gold"]), "masked, rules + local tagger"),
+        (pct(ours["caught"], ours["gold"]), "masked, rules only"),
+        (f"{own['keep_touched']}/{own['keep_total']}", "clinical phrases touched*"),
     ]
     width = (W - 96 - right - 2 * 24) / 3
     for index, (value, label) in enumerate(figures):
@@ -89,8 +90,8 @@ def poster(scenes: Scenes) -> None:
         panel(draw, (left, 690, left + width, 880))
         text(draw, (left + 28, 706), value, 84, style.KEEP if index == 2 else style.MASK, "SemiBold")
         text(draw, (left + 28, 822), label, 25, style.MUTED)
-    text(draw, (right, 906), f"Held-out hard set, text letters, seed {scenes.data['numbers']['seed']}, "
-         f"{ours['docs']} fictitious documents. Command in the README.", 26, style.MUTED)
+    text(draw, (right, 906), f"Independent held-out part: {independent['snippets']} snippets by the eds-pseudo authors. "
+         "*Author-written hard set.", 26, style.MUTED)
     text(draw, (right, 946), "Pseudonymisation is not anonymisation: review the output.", 26,
          style.MASK, "Medium")
     image.resize((1280, 720), Image.Resampling.LANCZOS).save(SHOWCASE / "poster.png", optimize=True)
