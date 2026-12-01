@@ -9,8 +9,9 @@ d'entraînement. Charger le modèle publié suffit :
 ce qui requiert `edsnlp[ml]`, `transformers`, `sentencepiece` et `torch` (build CPU).
 
 Le modèle est distribué sous BSD-3-Clause mais son accès HuggingFace est protégé par
-un mur d'acceptation : la CI le télécharge au build avec un `HF_TOKEN` et l'embarque
-dans le binaire, pour que l'outil installé fonctionne réseau coupé.
+un mur d'acceptation : il n'est **jamais** embarqué dans un artefact public. Chaque
+utilisateur le télécharge une fois avec son propre accès (`medanonymize download-model`),
+dans un dossier utilisateur ; l'outil fonctionne ensuite réseau coupé.
 """
 
 from __future__ import annotations
@@ -48,18 +49,104 @@ MODEL_LABEL_MAP = {
 _cached_nlp = None
 
 
-def _bundle_root() -> Path | None:
-    """Racine des ressources embarquées par PyInstaller, si on tourne dans le binaire."""
-    meipass = getattr(sys, "_MEIPASS", None)
-    return Path(meipass) if meipass else None
+def user_model_dir() -> Path:
+    """
+    Dossier utilisateur où `download_model` dépose le modèle.
+
+    Hors du dossier d'installation : l'installeur ne contient pas le modèle, et une
+    mise à jour de l'outil ne doit pas obliger à le retélécharger.
+    """
+    home = os.environ.get("MEDANONYMIZE_HOME")
+    if home:
+        base = Path(home).expanduser()
+    elif sys.platform == "win32":
+        base = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")) / "MedAnonymize"
+    else:
+        base = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / "medanonymize"
+    return base / BUNDLED_SUBPATH
+
+
+def model_is_installed() -> bool:
+    """Vrai si un modèle local est disponible sans réseau."""
+    source = resolve_model_source()
+    return source != MODEL_ID
+
+
+def _write_dist_info(model_dir: Path) -> None:
+    """
+    Déclarer les fabriques `eds_pseudo.*` du modèle téléchargé.
+
+    `edsnlp.load("AP-HP/eds-pseudo-public")` installe le dépôt avec pip, ce qui crée un
+    `dist-info` porteur des points d'entrée `spacy_factories`. Dans le binaire Windows,
+    pip n'existe pas : on écrit ce `dist-info` à partir du `pyproject.toml` du dépôt.
+    """
+    if any(model_dir.glob("*.dist-info")):
+        return
+    import tomllib
+
+    pyproject = model_dir / "pyproject.toml"
+    if not pyproject.is_file():
+        raise ModelUnavailableError(
+            f"Téléchargement incomplet : « {pyproject} » introuvable, impossible "
+            "d'enregistrer les composants du modèle."
+        )
+    data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
+    project = data.get("project") or {}
+    poetry = data.get("tool", {}).get("poetry", {})
+    name = (project.get("name") or poetry.get("name") or "eds-pseudo-public").replace("-", "_")
+    version = project.get("version") or poetry.get("version") or "0.0.0"
+    groups = project.get("entry-points") or poetry.get("plugins") or {}
+
+    dist_info = model_dir / f"{name}-{version}.dist-info"
+    dist_info.mkdir(exist_ok=True)
+    (dist_info / "METADATA").write_text(
+        f"Metadata-Version: 2.1\nName: {name}\nVersion: {version}\n", encoding="utf-8"
+    )
+    lines = []
+    for group, entries in groups.items():
+        lines.append(f"[{group}]")
+        lines += [f"{key} = {value}" for key, value in entries.items()]
+        lines.append("")
+    (dist_info / "entry_points.txt").write_text("\n".join(lines), encoding="utf-8")
+
+
+def download_model(token: str | None = None, target: Path | None = None) -> Path:
+    """
+    Télécharger le modèle avec l'accès HuggingFace de l'utilisateur.
+
+    Prérequis : avoir accepté les conditions sur https://huggingface.co/AP-HP/eds-pseudo-public
+    et fournir un jeton (`HF_TOKEN`, `huggingface-cli login`, ou l'argument `token`).
+    """
+    try:
+        from huggingface_hub import snapshot_download
+    except ImportError as exc:
+        raise ModelUnavailableError(
+            "huggingface_hub est introuvable : pip install 'medanonymize[model]'"
+        ) from exc
+
+    target = target or user_model_dir()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        snapshot_download(MODEL_ID, token=token or None, local_dir=str(target))
+    except Exception as exc:
+        raise ModelUnavailableError(
+            f"Téléchargement de {MODEL_ID} impossible. Vérifiez que vous avez accepté "
+            f"les conditions sur https://huggingface.co/{MODEL_ID} et que votre jeton "
+            f"est valide. Détail : {exc}"
+        ) from exc
+    _write_dist_info(target)
+    _prepare_local_model(target)
+    logger.info("Modèle installé dans %s", target)
+    return target
 
 
 def resolve_model_source() -> str:
     """
     Déterminer d'où charger le modèle.
 
-    Ordre : `MEDANONYMIZE_MODEL_DIR` -> modèle embarqué dans le binaire -> cache
-    HuggingFace local -> identifiant distant (téléchargement).
+    Ordre : `MEDANONYMIZE_MODEL_DIR` -> dossier utilisateur (`download_model`) ->
+    `models/eds-pseudo` à la racine du dépôt -> identifiant distant (edsnlp télécharge
+    alors lui-même, avec l'accès HuggingFace de l'utilisateur).
     """
     override = os.environ.get("MEDANONYMIZE_MODEL_DIR")
     if override:
@@ -70,11 +157,9 @@ def resolve_model_source() -> str:
             )
         return str(path)
 
-    bundle = _bundle_root()
-    if bundle:
-        bundled = bundle / BUNDLED_SUBPATH
-        if bundled.is_dir():
-            return str(bundled)
+    user_dir = user_model_dir()
+    if (user_dir / "artifacts" / "config.cfg").is_file() or (user_dir / "config.cfg").is_file():
+        return str(user_dir)
 
     local = Path(__file__).resolve().parent.parent / BUNDLED_SUBPATH
     if local.is_dir():
@@ -131,13 +216,13 @@ def load_model(source: str | None = None, *, cache: bool = True):
     offline = src != MODEL_ID
     if offline:
         src = _prepare_local_model(Path(src))
-    logger.info("Chargement du modèle de pseudonymisation (%s)", "embarqué" if offline else "distant")
+    logger.info("Chargement du modèle de pseudonymisation (%s)", "local" if offline else "distant")
 
     try:
         import edsnlp
     except ImportError as exc:  # pragma: no cover - dépendance déclarée
         raise ModelUnavailableError(
-            "edsnlp est introuvable. Installez les dépendances : pip install -r requirements.txt"
+            "edsnlp est introuvable. Installez le mode modèle : pip install '.[model]'"
         ) from exc
 
     try:
@@ -150,6 +235,7 @@ def load_model(source: str | None = None, *, cache: bool = True):
             f"https://huggingface.co/{MODEL_ID} puis `huggingface-cli login`\n"
             "  - installation incomplète : pip install 'edsnlp[ml]' transformers sentencepiece torch\n"
             "  - variable MEDANONYMIZE_MODEL_DIR mal renseignée\n"
+            "  - ou bien lancez `medanonymize download-model`, ou `--mode rules`\n"
             f"Détail : {exc}"
         ) from exc
 
