@@ -1,0 +1,99 @@
+{
+  "slug": "medanonymize",
+  "title": "MedAnonymize",
+  "tagline": "Extraction et pseudonymisation locales de comptes rendus médicaux PDF en français, OCR compris, avec relecture dans une interface web.",
+  "problem": "La réutilisation de comptes rendus médicaux demande de retirer les identifiants des patients. Les PDF mêlent en-têtes administratifs, scans et texte libre, et les envoyer à un service en ligne pour les traiter n'est pas une option.",
+  "approach": "L'extraction utilise Tesseract pour les scans. Des règles détectent les identifiants structurés, les signataires et les communes en contexte. Un classifieur de tokens CamemBERT, entraîné localement sur des textes synthétiques, complète les règles. L'interface permet de revoir les balises avant l'export Markdown.",
+  "stack": [
+    "Python",
+    "FastAPI",
+    "PyMuPDF",
+    "Tesseract OCR",
+    "CamemBERT",
+    "EDS-NLP / spaCy",
+    "eds-pseudo (AP-HP)",
+    "JavaScript",
+    "Playwright",
+    "PyInstaller"
+  ],
+  "demo": {
+    "gif": "showcase/demo.gif",
+    "mp4": "showcase/videos/demo.mp4",
+    "poster": "showcase/poster.png",
+    "kind": "replay",
+    "caption": "Lettre scannée fictive dans l'interface locale : balises automatiques, nom de famille distingué d'un diagnostic, correction d'un nom à la main."
+  },
+  "reproduce": [
+    "SKIP_BENCH=1 bash showcase/make_showcase.sh",
+    "python -m benchmarks.independent --all-systems --split heldout",
+    "OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 make bench-hard BENCH_HARD_FLAGS=\"--all-systems --jobs 5\"",
+    "OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 make bench BENCH_FLAGS=\"--all-systems --jobs 3\"",
+    "medanonymize compte_rendu.pdf -o sortie.txt --mode rules"
+  ],
+  "results": [
+    {
+      "label": "Rappel, partie de test du jeu indépendant (règles + tagger local)",
+      "value": "98.5 %",
+      "command": "python -m benchmarks.independent --all-systems --split heldout",
+      "setup": "95 extraits fictifs écrits et annotés par les auteurs d'eds-pseudo, partie de test du découpage à graine fixe, CPU Intel(R) Xeon(R) Processor, sans GPU"
+    },
+    {
+      "label": "Rappel, partie de test du jeu indépendant (règles)",
+      "value": "86.3 %",
+      "command": "python -m benchmarks.independent --all-systems --split heldout",
+      "setup": "95 extraits fictifs écrits et annotés par les auteurs d'eds-pseudo, partie de test du découpage à graine fixe, CPU Intel(R) Xeon(R) Processor, sans GPU"
+    },
+    {
+      "label": "Rappel, lettres texte du jeu difficile de test (règles)",
+      "value": "97.9 %",
+      "command": "OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 make bench-hard BENCH_HARD_FLAGS=\"--all-systems --jobs 5\"",
+      "setup": "24 lettres fictives, jeu difficile de test, graine 7919, CPU Intel(R) Xeon(R) Processor, sans GPU"
+    },
+    {
+      "label": "Rappel, lettres texte du jeu difficile de test (règles + NER)",
+      "value": "99.1 %",
+      "command": "OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 make bench-hard BENCH_HARD_FLAGS=\"--all-systems --jobs 5\"",
+      "setup": "24 lettres fictives, jeu difficile de test, graine 7919, CPU Intel(R) Xeon(R) Processor, sans GPU"
+    },
+    {
+      "label": "Rappel des identifiants, PDF texte du jeu existant",
+      "value": "99.6 %",
+      "command": "OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 make bench BENCH_FLAGS=\"--all-systems --jobs 3\"",
+      "setup": "36 CR fictifs par variante du jeu existant de test, graines 2026, 2027, 2028, mode règles, CPU Intel(R) Xeon(R) Processor (8 vCPU), sans GPU"
+    },
+    {
+      "label": "Rappel des identifiants, scan du jeu existant (OCR)",
+      "value": "96.3 %",
+      "command": "OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 make bench BENCH_FLAGS=\"--all-systems --jobs 3\"",
+      "setup": "36 CR fictifs par variante du jeu existant de test, graines 2026, 2027, 2028, mode règles, CPU Intel(R) Xeon(R) Processor (8 vCPU), sans GPU, scan 160 dpi, tesseract 4.1.1"
+    },
+    {
+      "label": "Termes cliniques sur-masqués",
+      "value": "0 / 324",
+      "command": "OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 make bench BENCH_FLAGS=\"--all-systems --jobs 3\"",
+      "setup": "36 CR fictifs par variante du jeu existant de test, graines 2026, 2027, 2028, mode règles, CPU Intel(R) Xeon(R) Processor (8 vCPU), sans GPU"
+    },
+    {
+      "label": "Identifiants structurés alignés non masqués (texte / scan)",
+      "value": "0 / 0",
+      "command": "OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 make bench BENCH_FLAGS=\"--all-systems --jobs 3\"",
+      "setup": "36 CR fictifs par variante du jeu existant de test, graines 2026, 2027, 2028, mode règles, CPU Intel(R) Xeon(R) Processor (8 vCPU), sans GPU"
+    },
+    {
+      "label": "Temps par CR (texte / scan)",
+      "value": "0.24 s / 1.89 s",
+      "command": "OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 make bench BENCH_FLAGS=\"--all-systems --jobs 3\"",
+      "setup": "36 CR fictifs par variante du jeu existant de test, graines 2026, 2027, 2028, mode règles, CPU Intel(R) Xeon(R) Processor (8 vCPU), sans GPU"
+    }
+  ],
+  "limits": [
+    "Pseudonymisation, pas anonymisation : la sortie reste une donnée de santé (RGPD).",
+    "En mode règles seules, les noms et les lieux sans contexte identifiable peuvent passer.",
+    "eds-pseudo n'a pas été exécuté pour cette comparaison.",
+    "Le jeu difficile change de graines, pas de famille de modèles de courrier. Il ne prédit pas les performances sur de nouveaux courriers.",
+    "Les fax restent difficiles : relire chaque document.",
+    "Les signatures manuscrites, tampons et images ne sont pas vérifiés."
+  ],
+  "role": "Sole developer. Integrates the AP-HP eds-pseudo model (not trained by me) with my own rule layer, review UI, benchmark and packaging.",
+  "repo": "https://github.com/Wassbdr/medanonymize"
+}

@@ -52,3 +52,19 @@ extraction_ano.txt
 extraction_actuelle.txt
 sortie_actuelle.txt
 *_extraction*.txt
+
+# Showcase (vidéo intermédiaire Playwright)
+showcase/demo.webm
+
+[Cc][Ll][Aa][Uu][Dd][Ee].md
+AGENTS.md
+agents.md
+GEMINI.md
+.[Cc][Ll][Aa][Uu][Dd][Ee]/
+.cursor/
+.cursorrules
+STATUS.md
+PROGRESS.md
+status.md
+
+showcase/video/build/

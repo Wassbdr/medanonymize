@@ -1,0 +1,137 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  # Les tests tournent sans le modèle eds-pseudo (accès HuggingFace protégé) : ils
+  # mesurent le filet de règles et le comportement de l'application.
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python: ['3.11', '3.12', '3.13']
+        include:
+          - os: macos-latest
+            python: '3.13'
+          - os: windows-latest
+            python: '3.13'
+    env:
+      PYTHONUTF8: '1'
+      OMP_THREAD_LIMIT: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: |
+            requirements.lock
+            requirements-dev.lock
+
+      - name: Install Tesseract (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-fra strace
+
+      - name: Install Tesseract (macOS)
+        if: runner.os == 'macOS'
+        run: brew install tesseract tesseract-lang
+
+      - name: Install package
+        run: |
+          python -m pip install -r requirements.lock -r requirements-dev.lock
+          python -m pip install --no-deps .
+
+      - name: Lint
+        run: |
+          python -m ruff check .
+          python -m mypy
+
+      - name: Tests
+        env:
+          MEDANONYMIZE_SKIP_MODEL: '1'
+        run: pytest -q
+
+      - name: CLI from a clean install
+        shell: bash
+        run: |
+          python scripts/benchmark.py --make-sample sample.pdf
+          medanonymize sample.pdf -o sample.txt --mode rules
+          grep -Eq "<NOM_[0-9]+>" sample.txt
+
+      - name: Offline batch in network namespace
+        if: runner.os == 'Linux'
+        run: |
+          if ! command -v unshare >/dev/null || ! unshare -rn true; then
+            echo "::notice::Network namespaces unavailable; the socket-guard tests still ran."
+            exit 0
+          fi
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          python -c 'import sys; from pathlib import Path; from tests.test_no_network import write_batch; write_batch(Path(sys.argv[1]))' "$work/in"
+          unshare -rn strace -f -e trace=connect -o "$work/connect.log" \
+            medanonymize "$work/in" --mode rules -o "$work/out"
+          test "$(find "$work/out" -name '*.txt' -size +0c | wc -l)" -eq 20
+          if grep -E 'connect\(.*sa_family=AF_INET6?[,}]' "$work/connect.log"; then
+            echo "::error::The CLI batch attempted an Internet socket connection."
+            exit 1
+          fi
+
+      - name: Benchmark (rules only)
+        if: runner.os == 'Linux'
+        run: OMP_THREAD_LIMIT=1 python scripts/benchmark.py --mode rules --n 2 --out benchmark-ci
+
+  # Distributions : construction, contrôle des métadonnées et installation à blanc
+  # dans un environnement vierge. Rien n'est publié.
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build and check distributions
+        run: |
+          python -m pip install build==1.2.2.post1 twine==6.1.0
+          python -m build
+          python -m twine check --strict dist/*
+      - name: Changelog covers the packaged version
+        run: |
+          version=$(ls dist/*.whl | sed -E 's/.*medanonymize-([^-]+)-.*/\1/')
+          grep -q "^## $version" CHANGELOG.md
+      - name: Install the wheel in a clean environment
+        run: |
+          python -m venv /tmp/clean
+          /tmp/clean/bin/pip install -r requirements.lock
+          /tmp/clean/bin/pip install --no-deps dist/*.whl
+          cd /tmp
+          /tmp/clean/bin/python - <<'PY'
+          from importlib.resources import files
+
+          import medanonymize
+
+          root = files("medanonymize")
+          assert root.joinpath("communes.txt.gz").is_file()
+          assert root.joinpath("static", "index.html").is_file()
+          print(medanonymize.__version__)
+          PY
+          /tmp/clean/bin/medanonymize --help > /dev/null
+      - uses: actions/upload-artifact@v4
+        with:
+          name: python-distributions
+          path: dist/
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t medanonymize:ci .
+      - name: Text and scanned PDF without network
+        run: bash scripts/docker_smoke.sh medanonymize:ci
