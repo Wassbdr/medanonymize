@@ -1,0 +1,201 @@
+--index-url https://pypi.org/simple
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+annotated-doc==0.0.7
+    # via
+    #   -c requirements.lock
+    #   fastapi
+annotated-types==0.8.0
+    # via
+    #   -c requirements.lock
+    #   pydantic
+anyio==4.16.0
+    # via
+    #   -c requirements.lock
+    #   fastapi
+    #   starlette
+certifi==2026.11.20
+    # via requests
+charset-normalizer==3.5.3
+    # via requests
+click==8.5.1
+    # via
+    #   -c requirements.lock
+    #   uvicorn
+fastapi==0.165.0
+    # via
+    #   -c requirements.lock
+    #   medanonymize (pyproject.toml)
+filelock==4.3.1
+    # via
+    #   huggingface-hub
+    #   torch
+    #   transformers
+flatbuffers==25.12.19
+    # via
+    #   -c requirements.lock
+    #   onnxruntime
+fsspec==2026.9.0
+    # via
+    #   huggingface-hub
+    #   torch
+gliner==0.2.30
+    # via medanonymize (pyproject.toml)
+h11==0.16.0
+    # via
+    #   -c requirements.lock
+    #   uvicorn
+hf-xet==1.8.0
+    # via huggingface-hub
+huggingface-hub==0.36.2
+    # via
+    #   gliner
+    #   tokenizers
+    #   transformers
+idna==3.20
+    # via
+    #   -c requirements.lock
+    #   anyio
+    #   requests
+jinja2==3.1.6
+    # via torch
+markupsafe==3.0.4
+    # via jinja2
+mpmath==1.3.0
+    # via sympy
+networkx==3.6.1
+    # via
+    #   -c requirements.lock
+    #   pymupdf
+    #   torch
+numpy==2.4.6
+    # via
+    #   -c requirements.lock
+    #   gliner
+    #   onnxruntime
+    #   pymupdf
+    #   transformers
+onnxruntime==1.32.0
+    # via
+    #   -c requirements.lock
+    #   pymupdf
+opentelemetry-api==1.45.2
+    # via
+    #   -c requirements.lock
+    #   fastapi
+packaging==26.4
+    # via
+    #   -c requirements.lock
+    #   gliner
+    #   huggingface-hub
+    #   onnxruntime
+    #   transformers
+pillow==13.0.0
+    # via
+    #   -c requirements.lock
+    #   medanonymize (pyproject.toml)
+protobuf==7.36.2
+    # via
+    #   -c requirements.lock
+    #   onnxruntime
+psutil==7.2.2
+    # via
+    #   -c requirements.lock
+    #   pymupdf
+pydantic==2.14.4
+    # via
+    #   -c requirements.lock
+    #   fastapi
+pydantic-core==2.50.5
+    # via
+    #   -c requirements.lock
+    #   pydantic
+pymupdf==2.2
+    # via
+    #   -c requirements.lock
+    #   medanonymize (pyproject.toml)
+    #   pymupdf-layout
+    #   pymupdf4llm
+pymupdf-layout==2.2
+    # via
+    #   -c requirements.lock
+    #   pymupdf
+    #   pymupdf4llm
+pymupdf4llm==2.2
+    # via
+    #   -c requirements.lock
+    #   medanonymize (pyproject.toml)
+    #   pymupdf
+    #   pymupdf-layout
+python-multipart==0.0.34
+    # via
+    #   -c requirements.lock
+    #   medanonymize (pyproject.toml)
+pyyaml==6.0.4
+    # via
+    #   -c requirements.lock
+    #   huggingface-hub
+    #   pymupdf
+    #   transformers
+regex==2026.11.25
+    # via transformers
+requests==2.34.2
+    # via
+    #   huggingface-hub
+    #   transformers
+safetensors==0.8.0
+    # via
+    #   gliner
+    #   transformers
+sentencepiece==0.2.3
+    # via gliner
+setuptools==84.2.1
+    # via torch
+starlette==1.10.0
+    # via
+    #   -c requirements.lock
+    #   fastapi
+sympy==1.14.0
+    # via torch
+tabulate==0.10.0
+    # via
+    #   -c requirements.lock
+    #   pymupdf
+tokenizers==0.22.2
+    # via transformers
+torch==2.15.0+cpu
+    # via
+    #   medanonymize (pyproject.toml)
+    #   gliner
+tqdm==4.70.1
+    # via
+    #   gliner
+    #   huggingface-hub
+    #   transformers
+transformers==4.57.6
+    # via
+    #   medanonymize (pyproject.toml)
+    #   gliner
+typing-extensions==4.16.0
+    # via
+    #   -c requirements.lock
+    #   anyio
+    #   fastapi
+    #   huggingface-hub
+    #   opentelemetry-api
+    #   pydantic
+    #   pydantic-core
+    #   starlette
+    #   torch
+    #   typing-inspection
+typing-inspection==0.4.5
+    # via
+    #   -c requirements.lock
+    #   fastapi
+    #   pydantic
+urllib3==2.8.0
+    # via requests
+uvicorn==0.54.0
+    # via
+    #   -c requirements.lock
+    #   medanonymize (pyproject.toml)

@@ -55,9 +55,13 @@ def generalise_zip(raw: str) -> str:
 
 def generalise_age(raw: str) -> str:
     """Âge -> classe ouverte au-delà du plafond."""
+    if raw.casefold().rstrip("s") in {"nonagénaire", "nonagenaire", "centenaire"}:
+        return f"{AGE_CEILING + 1}+"
     try:
         value = int(re.sub(r"\D", "", raw))
     except ValueError:
+        return "<AGE>"
+    if value >= 1000:
         return "<AGE>"
     return f"{AGE_CEILING + 1}+" if value > AGE_CEILING else str(value)
 
@@ -82,7 +86,7 @@ def generalise_hopital(raw: str) -> str:
     """
     Nom d'établissement -> type d'établissement.
 
-    « CHU de Bordeaux » devient « <CHU> » : le niveau de recours, qui explique souvent
+    « CHU des Saules Bleus » devient « <CHU> » : le niveau de recours, qui explique souvent
     la gravité du cas, est conservé alors que l'établissement n'est plus identifiable.
     """
     for pattern, label in _TYPES_ETABLISSEMENT:
