@@ -13,8 +13,8 @@ from medanonymize.errors import CorruptedPdfError, EncryptedPdfError, ScannedPdf
 from medanonymize.extraction import extract, extract_text
 
 CR_PAGE_1 = (
-    "CENTRE HOSPITALIER DE MELUN\n"
-    "2 rue Freteau de Peny - 77000 MELUN\n"
+    "CENTRE HOSPITALIER DE SABLELUNE\n"
+    "2 rue des Galets Mauves - 77000 SABLELUNE\n"
     "COMPTE RENDU DE CONSULTATION\n"
     "Patient: DUPONT Marie\n"
     "Motif de consultation:\n"
@@ -25,8 +25,8 @@ CR_PAGE_1 = (
 )
 
 CR_PAGE_2 = (
-    "CENTRE HOSPITALIER DE MELUN\n"
-    "2 rue Freteau de Peny - 77000 MELUN\n"
+    "CENTRE HOSPITALIER DE SABLELUNE\n"
+    "2 rue des Galets Mauves - 77000 SABLELUNE\n"
     "Conclusion:\n"
     "Traitement reevalue, majoration de la tetrabenazine.\n"
     "Confraternellement,\n"
@@ -41,11 +41,28 @@ def test_pagination_supprimee(pdf_factory):
     assert "Page 2/2" not in result.markdown
 
 
-def test_entete_repete_supprime(pdf_factory):
-    """Une ligne présente sur les deux pages est un en-tête, pas du contenu."""
+def test_entete_repete_garde_un_seul_exemplaire(pdf_factory):
+    """Un en-tête présent sur les deux pages n'est gardé qu'une fois, en tête."""
     result = extract(pdf_factory([CR_PAGE_1, CR_PAGE_2]))
-    assert result.markdown.count("CENTRE HOSPITALIER DE MELUN") <= 1
-    assert "Freteau de Peny" not in result.markdown
+    assert result.markdown.count("CENTRE HOSPITALIER DE SABLELUNE") == 1
+    assert result.markdown.count("Galets Mauves") == 1
+    assert result.markdown.index("Galets Mauves") < result.markdown.index("Motif")
+    assert any("Galets Mauves" in line for line in result.removed_lines)
+    assert "Galets Mauves" not in result.body
+
+
+def test_bandeau_patient_repete_reste_masquable(pdf_factory):
+    """Les identifiants d'un bandeau paginé restent dans le texte, une seule fois."""
+    banner = "DUPONT Marie - né(e) le 12/03/1958 - IPP 8004512377\n"
+    footer = "\nService de cardiologie - Tél. 01 60 55 01 23 - Page {}\n"
+    pages = [banner + "Motif : dyspnée d'effort depuis trois semaines.\n" * 3 + footer.format(1),
+             banner + "Conclusion : insuffisance cardiaque stable.\n" * 3 + footer.format(2)]
+    result = extract(pdf_factory(pages))
+    assert result.markdown.count("8004512377") == 1
+    assert result.markdown.count("01 60 55 01 23") == 1
+    assert result.markdown.index("8004512377") < result.markdown.index("Motif")
+    assert result.markdown.index("Conclusion") < result.markdown.index("01 60 55 01 23")
+    assert "Page" not in result.markdown
 
 
 def test_contenu_clinique_preserve(pdf_factory):
@@ -74,6 +91,14 @@ def test_corps_plus_court_que_markdown(pdf_factory):
     result = extract(pdf_factory([CR_PAGE_1, CR_PAGE_2]))
     assert len(result.body) <= len(result.markdown)
     assert result.pages == 2
+
+
+def test_rpps_in_signature_preserved_for_full_pseudonymisation(pdf_factory):
+    from medanonymize import process_pdf_pipeline
+
+    pdf = pdf_factory(CR_PAGE_1 + "\nDr Pascal Exemple\nRPPS : 10123456789\n")
+    output = process_pdf_pipeline(pdf, body_only=False, require_model=False)
+    assert "<ID_PRO>" in output and "10123456789" not in output
 
 
 def test_pdf_scanne_leve_une_erreur(scanned_pdf):

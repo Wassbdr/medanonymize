@@ -1,0 +1,678 @@
+{
+  "setup": {
+    "n": 24,
+    "cpu": "Intel(R) Xeon(R) Processor",
+    "logical_cpus": 8,
+    "omp_thread_limit": "1",
+    "omp_num_threads": "1",
+    "platform": "Linux-6.8.0-1060-aws-x86_64-with-glibc2.35",
+    "python": "3.11.18",
+    "tesseract": "tesseract 4.1.1",
+    "text_font": "DejaVu Sans",
+    "handnote_font": "Times Italic",
+    "versions": {
+      "pymupdf": "2.2",
+      "pymupdf4llm": "2.2",
+      "pillow": "13.0.0",
+      "numpy": "2.4.6",
+      "gliner": "0.2.30",
+      "torch": "2.15.0+cpu"
+    }
+  },
+  "splits": {
+    "family2-heldout": {
+      "seed": 9353,
+      "variants": {
+        "text/letter": {
+          "MedAnonymize rules": {
+            "gold": {
+              "HOPITAL": 24,
+              "VILLE": 48,
+              "IPP": 24,
+              "NOM": 48,
+              "DATE": 24,
+              "ADRESSE": 24,
+              "TEL": 24,
+              "MAIL": 24
+            },
+            "caught": {
+              "HOPITAL": 24,
+              "VILLE": 24,
+              "IPP": 24,
+              "NOM": 12,
+              "DATE": 24,
+              "TEL": 24,
+              "MAIL": 24,
+              "ADRESSE": 9
+            },
+            "missing": {},
+            "structured_leaks": 0,
+            "keep_total": 216,
+            "keep_missing": 0,
+            "over_masked": 0,
+            "predicted_chars": 2674,
+            "true_chars": 2362,
+            "extract_seconds": 3.656233877994964,
+            "detect_seconds": 0.024926041001890553,
+            "docs": 24,
+            "fully_redacted": 0,
+            "pages": 24,
+            "illegible_lines": 0,
+            "unmasked_within_two_edits": 0,
+            "unmasked_with_one_or_two_edits": 0,
+            "cpu_seconds": 13.601234881000003
+          },
+          "MedAnonymize rules+NER": {
+            "gold": {
+              "HOPITAL": 24,
+              "VILLE": 48,
+              "IPP": 24,
+              "NOM": 48,
+              "DATE": 24,
+              "ADRESSE": 24,
+              "TEL": 24,
+              "MAIL": 24
+            },
+            "caught": {
+              "HOPITAL": 24,
+              "VILLE": 48,
+              "IPP": 24,
+              "NOM": 48,
+              "DATE": 24,
+              "ADRESSE": 24,
+              "TEL": 24,
+              "MAIL": 24
+            },
+            "missing": {},
+            "structured_leaks": 0,
+            "keep_total": 216,
+            "keep_missing": 0,
+            "over_masked": 4,
+            "predicted_chars": 4242,
+            "true_chars": 3215,
+            "extract_seconds": 3.656233877994964,
+            "detect_seconds": 19.129851131005125,
+            "docs": 24,
+            "fully_redacted": 24,
+            "pages": 24,
+            "illegible_lines": 0,
+            "unmasked_within_two_edits": 0,
+            "unmasked_with_one_or_two_edits": 0,
+            "cpu_seconds": 37.080165086999976
+          }
+        },
+        "text/twocol": {
+          "MedAnonymize rules": {
+            "gold": {
+              "HOPITAL": 24,
+              "VILLE": 48,
+              "IPP": 24,
+              "NOM": 48,
+              "DATE": 24,
+              "ADRESSE": 24,
+              "TEL": 24,
+              "MAIL": 24
+            },
+            "caught": {
+              "HOPITAL": 24,
+              "VILLE": 24,
+              "IPP": 24,
+              "NOM": 12,
+              "DATE": 24,
+              "TEL": 24,
+              "MAIL": 24,
+              "ADRESSE": 9
+            },
+            "missing": {},
+            "structured_leaks": 0,
+            "keep_total": 216,
+            "keep_missing": 0,
+            "over_masked": 0,
+            "predicted_chars": 2674,
+            "true_chars": 2362,
+            "extract_seconds": 4.72205085600217,
+            "detect_seconds": 0.03579094099404756,
+            "docs": 24,
+            "fully_redacted": 0,
+            "pages": 24,
+            "illegible_lines": 0,
+            "unmasked_within_two_edits": 0,
+            "unmasked_with_one_or_two_edits": 0,
+            "cpu_seconds": 16.101854741000025
+          },
+          "MedAnonymize rules+NER": {
+            "gold": {
+              "HOPITAL": 24,
+              "VILLE": 48,
+              "IPP": 24,
+              "NOM": 48,
+              "DATE": 24,
+              "ADRESSE": 24,
+              "TEL": 24,
+              "MAIL": 24
+            },
+            "caught": {
+              "HOPITAL": 24,
+              "VILLE": 48,
+              "IPP": 24,
+              "NOM": 48,
+              "DATE": 24,
+              "ADRESSE": 24,
+              "TEL": 24,
+              "MAIL": 24
+            },
+            "missing": {},
+            "structured_leaks": 0,
+            "keep_total": 216,
+            "keep_missing": 0,
+            "over_masked": 4,
+            "predicted_chars": 4242,
+            "true_chars": 3215,
+            "extract_seconds": 4.72205085600217,
+            "detect_seconds": 20.086200641999312,
+            "docs": 24,
+            "fully_redacted": 24,
+            "pages": 24,
+            "illegible_lines": 0,
+            "unmasked_within_two_edits": 0,
+            "unmasked_with_one_or_two_edits": 0,
+            "cpu_seconds": 39.33547461500001
+          }
+        },
+        "text/paged": {
+          "MedAnonymize rules": {
+            "gold": {
+              "NOM": 96,
+              "DATE": 72,
+              "IPP": 72,
+              "HOPITAL": 24,
+              "VILLE": 96,
+              "ADRESSE": 24,
+              "TEL": 72,
+              "MAIL": 24
+            },
+            "caught": {
+              "NOM": 18,
+              "DATE": 48,
+              "IPP": 48,
+              "HOPITAL": 24,
+              "VILLE": 24,
+              "TEL": 48,
+              "MAIL": 24,
+              "ADRESSE": 9
+            },
+            "missing": {
+              "VILLE": 48,
+              "NOM": 24,
+              "DATE": 24,
+              "IPP": 24,
+              "TEL": 24
+            },
+            "structured_leaks": 0,
+            "keep_total": 216,
+            "keep_missing": 0,
+            "over_masked": 0,
+            "predicted_chars": 2674,
+            "true_chars": 2362,
+            "extract_seconds": 6.024907302009524,
+            "detect_seconds": 0.02668578900556895,
+            "docs": 24,
+            "fully_redacted": 0,
+            "pages": 48,
+            "illegible_lines": 0,
+            "unmasked_within_two_edits": 0,
+            "unmasked_with_one_or_two_edits": 0,
+            "cpu_seconds": 29.110440030000007
+          },
+          "MedAnonymize rules+NER": {
+            "gold": {
+              "NOM": 96,
+              "DATE": 72,
+              "IPP": 72,
+              "HOPITAL": 24,
+              "VILLE": 96,
+              "ADRESSE": 24,
+              "TEL": 72,
+              "MAIL": 24
+            },
+            "caught": {
+              "NOM": 72,
+              "DATE": 48,
+              "IPP": 48,
+              "HOPITAL": 24,
+              "VILLE": 48,
+              "ADRESSE": 24,
+              "TEL": 48,
+              "MAIL": 24
+            },
+            "missing": {
+              "VILLE": 48,
+              "NOM": 24,
+              "DATE": 24,
+              "IPP": 24,
+              "TEL": 24
+            },
+            "structured_leaks": 0,
+            "keep_total": 216,
+            "keep_missing": 0,
+            "over_masked": 5,
+            "predicted_chars": 4283,
+            "true_chars": 3215,
+            "extract_seconds": 6.024907302009524,
+            "detect_seconds": 19.3055282360001,
+            "docs": 24,
+            "fully_redacted": 0,
+            "pages": 48,
+            "illegible_lines": 0,
+            "unmasked_within_two_edits": 0,
+            "unmasked_with_one_or_two_edits": 0,
+            "cpu_seconds": 51.407166570999976
+          }
+        },
+        "scan/letter-clean": {
+          "MedAnonymize rules": {
+            "gold": {
+              "HOPITAL": 24,
+              "VILLE": 48,
+              "IPP": 24,
+              "NOM": 48,
+              "DATE": 24,
+              "ADRESSE": 24,
+              "TEL": 24,
+              "MAIL": 24
+            },
+            "caught": {
+              "HOPITAL": 24,
+              "VILLE": 24,
+              "IPP": 24,
+              "NOM": 12,
+              "DATE": 24,
+              "TEL": 24,
+              "MAIL": 24,
+              "ADRESSE": 9
+            },
+            "missing": {},
+            "structured_leaks": 0,
+            "keep_total": 216,
+            "keep_missing": 0,
+            "over_masked": 0,
+            "predicted_chars": 2674,
+            "true_chars": 2362,
+            "extract_seconds": 19.726499049003905,
+            "detect_seconds": 0.030327108019264415,
+            "docs": 24,
+            "fully_redacted": 0,
+            "pages": 24,
+            "illegible_lines": 0,
+            "unmasked_within_two_edits": 75,
+            "unmasked_with_one_or_two_edits": 0,
+            "cpu_seconds": 19.77776693199999
+          },
+          "MedAnonymize rules+NER": {
+            "gold": {
+              "HOPITAL": 24,
+              "VILLE": 48,
+              "IPP": 24,
+              "NOM": 48,
+              "DATE": 24,
+              "ADRESSE": 24,
+              "TEL": 24,
+              "MAIL": 24
+            },
+            "caught": {
+              "HOPITAL": 24,
+              "VILLE": 48,
+              "IPP": 24,
+              "NOM": 48,
+              "DATE": 24,
+              "ADRESSE": 24,
+              "TEL": 24,
+              "MAIL": 24
+            },
+            "missing": {},
+            "structured_leaks": 0,
+            "keep_total": 216,
+            "keep_missing": 0,
+            "over_masked": 4,
+            "predicted_chars": 4242,
+            "true_chars": 3215,
+            "extract_seconds": 19.726499049003905,
+            "detect_seconds": 19.223996601005638,
+            "docs": 24,
+            "fully_redacted": 24,
+            "pages": 24,
+            "illegible_lines": 0,
+            "unmasked_within_two_edits": 0,
+            "unmasked_with_one_or_two_edits": 0,
+            "cpu_seconds": 38.95476675499998
+          }
+        },
+        "scan/letter-office": {
+          "MedAnonymize rules": {
+            "gold": {
+              "HOPITAL": 24,
+              "VILLE": 48,
+              "IPP": 24,
+              "NOM": 48,
+              "DATE": 24,
+              "ADRESSE": 24,
+              "TEL": 24,
+              "MAIL": 24
+            },
+            "caught": {
+              "HOPITAL": 24,
+              "VILLE": 24,
+              "IPP": 24,
+              "NOM": 12,
+              "DATE": 24,
+              "TEL": 24,
+              "MAIL": 24,
+              "ADRESSE": 9
+            },
+            "missing": {},
+            "structured_leaks": 0,
+            "keep_total": 216,
+            "keep_missing": 0,
+            "over_masked": 0,
+            "predicted_chars": 2674,
+            "true_chars": 2362,
+            "extract_seconds": 19.67112277799606,
+            "detect_seconds": 0.030589825997594744,
+            "docs": 24,
+            "fully_redacted": 0,
+            "pages": 24,
+            "illegible_lines": 0,
+            "unmasked_within_two_edits": 75,
+            "unmasked_with_one_or_two_edits": 0,
+            "cpu_seconds": 19.736508882999942
+          },
+          "MedAnonymize rules+NER": {
+            "gold": {
+              "HOPITAL": 24,
+              "VILLE": 48,
+              "IPP": 24,
+              "NOM": 48,
+              "DATE": 24,
+              "ADRESSE": 24,
+              "TEL": 24,
+              "MAIL": 24
+            },
+            "caught": {
+              "HOPITAL": 24,
+              "VILLE": 48,
+              "IPP": 24,
+              "NOM": 48,
+              "DATE": 24,
+              "ADRESSE": 24,
+              "TEL": 24,
+              "MAIL": 24
+            },
+            "missing": {},
+            "structured_leaks": 0,
+            "keep_total": 216,
+            "keep_missing": 0,
+            "over_masked": 4,
+            "predicted_chars": 4242,
+            "true_chars": 3215,
+            "extract_seconds": 19.67112277799606,
+            "detect_seconds": 19.737986328997067,
+            "docs": 24,
+            "fully_redacted": 24,
+            "pages": 24,
+            "illegible_lines": 0,
+            "unmasked_within_two_edits": 0,
+            "unmasked_with_one_or_two_edits": 0,
+            "cpu_seconds": 39.4427634189999
+          }
+        },
+        "scan/letter-noisy": {
+          "MedAnonymize rules": {
+            "gold": {
+              "HOPITAL": 24,
+              "VILLE": 48,
+              "IPP": 24,
+              "NOM": 48,
+              "DATE": 24,
+              "ADRESSE": 24,
+              "TEL": 24,
+              "MAIL": 24
+            },
+            "caught": {
+              "HOPITAL": 24,
+              "VILLE": 24,
+              "IPP": 24,
+              "NOM": 12,
+              "DATE": 24,
+              "TEL": 24,
+              "MAIL": 24,
+              "ADRESSE": 9
+            },
+            "missing": {},
+            "structured_leaks": 0,
+            "keep_total": 216,
+            "keep_missing": 0,
+            "over_masked": 0,
+            "predicted_chars": 2674,
+            "true_chars": 2362,
+            "extract_seconds": 28.530128184986097,
+            "detect_seconds": 0.030650556996988598,
+            "docs": 24,
+            "fully_redacted": 0,
+            "pages": 24,
+            "illegible_lines": 0,
+            "unmasked_within_two_edits": 75,
+            "unmasked_with_one_or_two_edits": 0,
+            "cpu_seconds": 28.689876227999832
+          },
+          "MedAnonymize rules+NER": {
+            "gold": {
+              "HOPITAL": 24,
+              "VILLE": 48,
+              "IPP": 24,
+              "NOM": 48,
+              "DATE": 24,
+              "ADRESSE": 24,
+              "TEL": 24,
+              "MAIL": 24
+            },
+            "caught": {
+              "HOPITAL": 24,
+              "VILLE": 48,
+              "IPP": 24,
+              "NOM": 48,
+              "DATE": 24,
+              "ADRESSE": 24,
+              "TEL": 24,
+              "MAIL": 24
+            },
+            "missing": {},
+            "structured_leaks": 0,
+            "keep_total": 216,
+            "keep_missing": 0,
+            "over_masked": 3,
+            "predicted_chars": 4276,
+            "true_chars": 3215,
+            "extract_seconds": 28.530128184986097,
+            "detect_seconds": 19.180629516999034,
+            "docs": 24,
+            "fully_redacted": 24,
+            "pages": 24,
+            "illegible_lines": 0,
+            "unmasked_within_two_edits": 0,
+            "unmasked_with_one_or_two_edits": 0,
+            "cpu_seconds": 47.839005561999954
+          }
+        },
+        "scan/letter-fax": {
+          "MedAnonymize rules": {
+            "gold": {
+              "HOPITAL": 24,
+              "VILLE": 48,
+              "IPP": 24,
+              "NOM": 48,
+              "DATE": 24,
+              "ADRESSE": 24,
+              "TEL": 24,
+              "MAIL": 24
+            },
+            "caught": {
+              "HOPITAL": 24,
+              "VILLE": 24,
+              "IPP": 16,
+              "NOM": 11,
+              "DATE": 24,
+              "TEL": 24,
+              "MAIL": 23,
+              "ADRESSE": 9
+            },
+            "missing": {
+              "IPP": 3,
+              "NOM": 3
+            },
+            "structured_leaks": 6,
+            "keep_total": 216,
+            "keep_missing": 0,
+            "over_masked": 0,
+            "predicted_chars": 2591,
+            "true_chars": 2266,
+            "extract_seconds": 19.29135496399249,
+            "detect_seconds": 0.02946619500653469,
+            "docs": 24,
+            "fully_redacted": 0,
+            "pages": 24,
+            "illegible_lines": 0,
+            "unmasked_within_two_edits": 76,
+            "unmasked_with_one_or_two_edits": 3,
+            "cpu_seconds": 27.847815143999924
+          },
+          "MedAnonymize rules+NER": {
+            "gold": {
+              "HOPITAL": 24,
+              "VILLE": 48,
+              "IPP": 24,
+              "NOM": 48,
+              "DATE": 24,
+              "ADRESSE": 24,
+              "TEL": 24,
+              "MAIL": 24
+            },
+            "caught": {
+              "HOPITAL": 24,
+              "VILLE": 48,
+              "IPP": 16,
+              "NOM": 44,
+              "DATE": 24,
+              "ADRESSE": 24,
+              "TEL": 24,
+              "MAIL": 24
+            },
+            "missing": {
+              "IPP": 3,
+              "NOM": 3
+            },
+            "structured_leaks": 5,
+            "keep_total": 216,
+            "keep_missing": 0,
+            "over_masked": 6,
+            "predicted_chars": 4357,
+            "true_chars": 3095,
+            "extract_seconds": 19.29135496399249,
+            "detect_seconds": 18.94509533100063,
+            "docs": 24,
+            "fully_redacted": 16,
+            "pages": 24,
+            "illegible_lines": 0,
+            "unmasked_within_two_edits": 5,
+            "unmasked_with_one_or_two_edits": 0,
+            "cpu_seconds": 51.571179874999814
+          }
+        },
+        "scan/paged-noisy": {
+          "MedAnonymize rules": {
+            "gold": {
+              "NOM": 96,
+              "DATE": 72,
+              "IPP": 72,
+              "HOPITAL": 24,
+              "VILLE": 96,
+              "ADRESSE": 24,
+              "TEL": 72,
+              "MAIL": 24
+            },
+            "caught": {
+              "NOM": 24,
+              "DATE": 72,
+              "IPP": 71,
+              "HOPITAL": 24,
+              "VILLE": 72,
+              "TEL": 72,
+              "MAIL": 24,
+              "ADRESSE": 9
+            },
+            "missing": {},
+            "structured_leaks": 1,
+            "keep_total": 216,
+            "keep_missing": 0,
+            "over_masked": 0,
+            "predicted_chars": 5450,
+            "true_chars": 4211,
+            "extract_seconds": 40.98320016799698,
+            "detect_seconds": 0.041562248989066575,
+            "docs": 24,
+            "fully_redacted": 0,
+            "pages": 48,
+            "illegible_lines": 0,
+            "unmasked_within_two_edits": 112,
+            "unmasked_with_one_or_two_edits": 0,
+            "cpu_seconds": 41.201618513000085
+          },
+          "MedAnonymize rules+NER": {
+            "gold": {
+              "NOM": 96,
+              "DATE": 72,
+              "IPP": 72,
+              "HOPITAL": 24,
+              "VILLE": 96,
+              "ADRESSE": 24,
+              "TEL": 72,
+              "MAIL": 24
+            },
+            "caught": {
+              "NOM": 95,
+              "DATE": 72,
+              "IPP": 71,
+              "HOPITAL": 24,
+              "VILLE": 96,
+              "ADRESSE": 24,
+              "TEL": 72,
+              "MAIL": 24
+            },
+            "missing": {},
+            "structured_leaks": 1,
+            "keep_total": 216,
+            "keep_missing": 0,
+            "over_masked": 0,
+            "predicted_chars": 7187,
+            "true_chars": 5475,
+            "extract_seconds": 40.98320016799698,
+            "detect_seconds": 25.81129943099586,
+            "docs": 24,
+            "fully_redacted": 22,
+            "pages": 48,
+            "illegible_lines": 0,
+            "unmasked_within_two_edits": 2,
+            "unmasked_with_one_or_two_edits": 0,
+            "cpu_seconds": 66.97031460799997
+          }
+        }
+      },
+      "person_tags": {
+        "persons": 48,
+        "plain_distinguished": 12,
+        "numbered_distinguished": 12,
+        "repeated": 0,
+        "consistent": 0
+      }
+    }
+  }
+}
