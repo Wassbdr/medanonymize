@@ -43,7 +43,7 @@ CASES: list[Case] = [
     Case(
         name="patronyme_majuscules",
         text=(
-            "CENTRE HOSPITALIER SAINT-ANTOINE\n"
+            "CENTRE HOSPITALIER RIVE-OPALE\n"
             "DUPONT Marie, née le 12/04/1958\n"
             "Motif: suivi de chorée de Huntington.\n"
         ),
@@ -152,10 +152,10 @@ CASES: list[Case] = [
     Case(
         name="etablissements",
         text=(
-            "Transfert au CHU de Bordeaux depuis la Clinique Pasteur.\n"
-            "Suivi à l'Hôpital Necker et au Centre Hospitalier de Melun.\n"
+            "Transfert au CHU des Saules Bleus depuis la Clinique Cormoran.\n"
+            "Suivi à l'Hôpital Aurorelune et au Centre Hospitalier de Sablelune.\n"
         ),
-        leaks=["Bordeaux", "Pasteur", "Necker", "Melun"],
+        leaks=["Saules Bleus", "Cormoran", "Aurorelune", "Sablelune"],
         keep=["Transfert", "Suivi"],
         labels=["HOPITAL"],
     ),
@@ -182,10 +182,10 @@ CASES: list[Case] = [
     Case(
         name="anti_surcapture_hopital_multiligne",
         text=(
-            "CENTRE HOSPITALIER UNIVERSITAIRE DE NANTES\n"
+            "CENTRE HOSPITALIER UNIVERSITAIRE DE SABLELUNE\n"
             "Le patient présente une insuffisance cardiaque stade III.\n"
         ),
-        leaks=["NANTES"],
+        leaks=["SABLELUNE"],
         # Le motif gourmand d'origine traversait le saut de ligne et effaçait
         # la phrase clinique entière.
         keep=["insuffisance cardiaque", "stade III"],
@@ -256,7 +256,7 @@ CASES: list[Case] = [
     Case(
         name="cr_complet",
         text=(
-            "CENTRE HOSPITALIER DE MELUN\n"
+            "CENTRE HOSPITALIER DE SABLELUNE\n"
             "Service de Neurologie - Tél: 01 64 71 60 00\n"
             "COMPTE RENDU DE CONSULTATION\n"
             "Patient: DUPONT Marie\n"
@@ -272,7 +272,7 @@ CASES: list[Case] = [
             "Dr Bernard LEROY\n"
         ),
         leaks=[
-            "MELUN",
+            "SABLELUNE",
             "01 64 71 60 00",
             "DUPONT",
             "08812345",

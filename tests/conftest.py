@@ -113,3 +113,9 @@ def nlp():
     from medanonymize.phi_model import load_model
 
     return load_model()
+
+
+@pytest.fixture(autouse=True)
+def _no_installed_tagger(monkeypatch, tmp_path):
+    """Tests never depend on a tagger trained on the developer's machine."""
+    monkeypatch.setenv("MEDANONYMIZE_TAGGER", str(tmp_path / "no-tagger"))
