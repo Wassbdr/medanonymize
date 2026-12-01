@@ -1,0 +1,130 @@
+annotated-doc==0.0.7
+    # via
+    #   -c requirements-dev.lock
+    #   fastapi
+annotated-types==0.8.0
+    # via
+    #   -c requirements-dev.lock
+    #   pydantic
+anyio==4.16.0
+    # via
+    #   -c requirements-dev.lock
+    #   fastapi
+    #   starlette
+click==8.5.1
+    # via
+    #   -c requirements-dev.lock
+    #   uvicorn
+fastapi==0.165.0
+    # via
+    #   -c requirements-dev.lock
+    #   medanonymize (pyproject.toml)
+flatbuffers==25.12.19
+    # via
+    #   -c requirements-dev.lock
+    #   onnxruntime
+h11==0.16.0
+    # via
+    #   -c requirements-dev.lock
+    #   uvicorn
+idna==3.20
+    # via
+    #   -c requirements-dev.lock
+    #   anyio
+networkx==3.6.1 ; python_full_version < '3.12'
+    # via
+    #   -c requirements-dev.lock
+    #   pymupdf
+networkx==3.7 ; python_full_version >= '3.12'
+    # via
+    #   -c requirements-dev.lock
+    #   pymupdf
+numpy==2.4.6
+    # via
+    #   -c requirements-dev.lock
+    #   onnxruntime
+    #   pymupdf
+onnxruntime==1.32.0
+    # via
+    #   -c requirements-dev.lock
+    #   pymupdf
+opentelemetry-api==1.45.2
+    # via
+    #   -c requirements-dev.lock
+    #   fastapi
+packaging==26.4
+    # via
+    #   -c requirements-dev.lock
+    #   onnxruntime
+pillow==13.0.0
+    # via
+    #   -c requirements-dev.lock
+    #   medanonymize (pyproject.toml)
+protobuf==7.36.2
+    # via
+    #   -c requirements-dev.lock
+    #   onnxruntime
+psutil==7.2.2
+    # via
+    #   -c requirements-dev.lock
+    #   pymupdf
+pydantic==2.14.4
+    # via
+    #   -c requirements-dev.lock
+    #   fastapi
+pydantic-core==2.50.5
+    # via
+    #   -c requirements-dev.lock
+    #   pydantic
+pymupdf==2.2
+    # via
+    #   -c requirements-dev.lock
+    #   medanonymize (pyproject.toml)
+    #   pymupdf-layout
+    #   pymupdf4llm
+pymupdf-layout==2.2
+    # via
+    #   -c requirements-dev.lock
+    #   pymupdf
+    #   pymupdf4llm
+pymupdf4llm==2.2
+    # via
+    #   -c requirements-dev.lock
+    #   medanonymize (pyproject.toml)
+    #   pymupdf
+    #   pymupdf-layout
+python-multipart==0.0.34
+    # via
+    #   -c requirements-dev.lock
+    #   medanonymize (pyproject.toml)
+pyyaml==6.0.4
+    # via
+    #   -c requirements-dev.lock
+    #   pymupdf
+starlette==1.10.0
+    # via
+    #   -c requirements-dev.lock
+    #   fastapi
+tabulate==0.10.0
+    # via
+    #   -c requirements-dev.lock
+    #   pymupdf
+typing-extensions==4.16.0
+    # via
+    #   -c requirements-dev.lock
+    #   anyio
+    #   fastapi
+    #   opentelemetry-api
+    #   pydantic
+    #   pydantic-core
+    #   starlette
+    #   typing-inspection
+typing-inspection==0.4.5
+    # via
+    #   -c requirements-dev.lock
+    #   fastapi
+    #   pydantic
+uvicorn==0.54.0
+    # via
+    #   -c requirements-dev.lock
+    #   medanonymize (pyproject.toml)

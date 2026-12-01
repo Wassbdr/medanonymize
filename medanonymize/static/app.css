@@ -161,6 +161,11 @@ main {
 
 /* --------------------------------------------------------------- Statistiques */
 
+#loader {
+  justify-content: center;
+  gap: 1rem;
+}
+
 .stats-bar {
   display: flex;
   align-items: center;
@@ -470,4 +475,15 @@ main {
   border-bottom: 2px solid var(--warn);
   color: var(--warn);
   cursor: help;
+}
+
+.mode-banner {
+  margin: 0 auto 12px;
+  max-width: 1200px;
+  padding: 10px 16px;
+  border: 1px solid #e0b252;
+  border-radius: 8px;
+  background: #fff7e6;
+  color: #6b4a00;
+  font-size: 14px;
 }

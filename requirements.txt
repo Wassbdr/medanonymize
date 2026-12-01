@@ -1,21 +1,3 @@
-# Extraction PDF
-pymupdf4llm>=0.0.17
-pymupdf>=1.24
-
-# Pseudonymisation : modèle eds-pseudo (AP-HP) + règles
-edsnlp[ml]>=0.17
-spacy>=3.7.0
-sentencepiece>=0.1.96
-
-# transformers 5.x casse l'encodeur transformer d'edsnlp au chargement du modèle
-# (« 'NoneType' object cannot be converted to 'Normalizer' ») : borne vérifiée.
-transformers>=4.40,<5
-
-# torch : installer la variante CPU, sinon le wheel CUDA ajoute ~2,5 Go au binaire
-#   pip install torch --index-url https://download.pytorch.org/whl/cpu
-torch>=2.0
-
-# Application web locale
-fastapi>=0.109.0
-uvicorn>=0.27.0
-python-multipart>=0.0.6
+# Dépendances d'exécution verrouillées, avec l'extra modèle en installation locale.
+-r requirements.lock
+-e .[model]
