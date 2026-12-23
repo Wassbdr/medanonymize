@@ -13,7 +13,7 @@
       "path": "showcase/videos/demo.mp4",
       "kind": "video",
       "duration": 69.8,
-      "size": 4540572,
+      "size": 4502194,
       "width": 1920,
       "height": 1080,
       "caption": "Real run of the review UI, the batch command with --jobs and the same batch with the network removed."
@@ -22,7 +22,7 @@
       "path": "showcase/videos/explainer.mp4",
       "kind": "video",
       "duration": 71.5,
-      "size": 6993747,
+      "size": 8391763,
       "width": 1920,
       "height": 1080,
       "caption": "How a scan becomes word boxes, layout, span decisions, tags and shifted dates, with the measured held-out results."
