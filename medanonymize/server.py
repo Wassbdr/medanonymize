@@ -223,6 +223,7 @@ async def api_anonymize(
     age_mode: str = Form(DEFAULT_AGE_MODE),
     generalise: bool = Form(False),
     tags: str = Form(DEFAULT_TAG_MODE),
+    show_removed: bool = Form(False),
 ) -> JSONResponse:
     """
     Extraire le corps du compte rendu, et le pseudonymiser sauf demande contraire.
@@ -231,6 +232,9 @@ async def api_anonymize(
     entités détectées, pour une revue ou un balisage manuel. Ce mode est réservé aux
     appels locaux : exposer du PHI brut hors de la machine annulerait tout l'intérêt
     de l'outil.
+
+    Avec `show_removed=true`, un appelant local reçoit aussi, en clair, les lignes
+    absentes de la sortie (`removed_text`), pour les comparer avec le PDF.
     """
     if not anonymize and not _is_local(request):
         raise HTTPException(
@@ -285,14 +289,20 @@ async def api_anonymize(
     finally:
         tmp_path.unlink(missing_ok=True)
 
+    removed = (
+        {"removed_text": detailed["removed_text"]}
+        if show_removed and _is_local(request) else {}
+    )
     return JSONResponse(
         {
+            **removed,
             "status": "success",
             "anonymized_markdown": detailed["anonymized"],
             "sections": detailed["sections"],
             "pages": detailed["pages"],
             "ocr_used": detailed["ocr_used"],
             "removed_lines": detailed["removed_lines"],
+            "illegible_lines": detailed["illegible_lines"],
             "total_phi": detailed["total_phi"],
             "stats": detailed["stats"],
             "metadata_phi": detailed["metadata_phi"],

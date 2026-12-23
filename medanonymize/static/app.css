@@ -487,3 +487,10 @@ main {
   color: #6b4a00;
   font-size: 14px;
 }
+
+.removed-list {
+  margin-top: var(--space-2);
+  max-height: 16rem;
+  overflow: auto;
+  white-space: pre-wrap;
+}
