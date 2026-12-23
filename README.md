@@ -28,9 +28,12 @@ Identifier recall on text written outside this project: the held-out split of th
 | MedAnonymize `rules+ner` (GLiNER) | 835/890 (93.8%) | 81.0% | 69/95 | 1596.8 |
 | GLiNER alone | 774/890 (87.0%) | 79.5% | 54/95 | 219.6 |
 | MedAnonymize `rules` | 768/890 (86.3%) | **92.8%** | 56/95 | **3.1** |
-| Presidio stock config | 627/890 (70.4%) | 64.7% | 29/95 | 13.6 |
+| Presidio + French recognizers | 744/890 (83.6%) | 66.0% | 46/95 | 8.3 |
+| Presidio, French base setup | 627/890 (70.4%) | 64.7% | 29/95 | 13.6 |
 | Philter stock | 612/890 (68.8%) | 46.7% | 24/95 | 143.1 |
 | spaCy `fr_core_news_lg` | 394/890 (44.3%) | 51.1% | 8/95 | 7.7 |
+
+`pip install .` gives you `rules` (86.3%). The 98.5% row is `rules+tagger`, whose weights are not distributed: you train them yourself in about 45 minutes. Both Presidio setups were written by this project's author ([`scripts/comparison.py`](scripts/comparison.py)): French spaCy with date, phone, e-mail, IBAN and NIR recognizers, then the same with more French formats and commune matching.
 
 Regenerate with `python -m benchmarks.independent --all-systems --split heldout` (full breakdown by label in [`benchmarks/independent/results.md`](benchmarks/independent/results.md); frozen pre-tuning baseline in [`benchmarks/independent/baseline/results.md`](benchmarks/independent/baseline/results.md)).
 
@@ -41,9 +44,9 @@ Regenerate with `python -m benchmarks.independent --all-systems --split heldout`
 MedAnonymize runs offline in four selectable modes (`--mode`, defaulting to `auto`):
 
 1. **`rules`** (`pip install .`): deterministic French format rules (NIR with modulo-97 key check, IPP, NDA, RPPS, phone, email, IBAN, postal addresses, dates, titles, signatures, INSEE first-name and commune gazetteers) filtered by clinical context guards. Runs in ~3 ms per snippet.
-2. **`rules+tagger`** (`pip install '.[tagger]'`): adds the local CamemBERT token classifier (~25x faster than GLiNER on CPU) to catch un-cued names, places and dates, then filters predictions through the same clinical guards. Weights (~420 MB) are not distributed; rebuild them locally in ~45 min on 8 CPU threads with zero real patient data via `python -m training.train` ([`training/README.md`](training/README.md)).
+2. **`rules+tagger`** (`pip install '.[tagger]'`): adds the local CamemBERT token classifier (faster on CPU than `rules+ner`: 63.6 against 1596.8 ms on short snippets, 615.7 against 1566.9 ms of detection on a [full text page](benchmarks/timing.md)) to catch un-cued names, places and dates, then filters predictions through the same clinical guards. Weights (~420 MB) are not distributed; rebuild them locally in ~45 min on 8 CPU threads with zero real patient data via `python -m training.train` ([`training/README.md`](training/README.md)).
 3. **`rules+ner`** (`pip install '.[ner]'` + `medanonymize download-ner`): combines the rule layer with public zero-shot GLiNER weights ([`docs/NER.md`](docs/NER.md)).
-4. **`model`** (`pip install '.[model]'` + `medanonymize download-model`): integrates the gated [`AP-HP/eds-pseudo-public`](https://huggingface.co/AP-HP/eds-pseudo-public) model once access is granted on HuggingFace.
+4. **`model`** (`pip install '.[model]'` + `medanonymize download-model`): uses the gated [`AP-HP/eds-pseudo-public`](https://huggingface.co/AP-HP/eds-pseudo-public) model, trained and published by AP-HP (not by this project), once access is granted on HuggingFace. It is not part of the table above.
 
 ## Pipeline, CLI, UI and API
 
