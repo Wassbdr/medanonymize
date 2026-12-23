@@ -26,8 +26,10 @@ classifiers = [
 ]
 # Cœur léger : extraction, OCR, règles, interface locale. Le modèle est optionnel.
 dependencies = [
-  "pymupdf>=1.24,<3",
-  "pymupdf4llm>=0.0.17,<3",
+  # 2.2 minimum : en 1.x, pymupdf4llm peut tirer pymupdf-layout sous licence
+  # PolyForm Noncommercial. En 2.x, tout est sous AGPL-3.0 ou licence commerciale.
+  "pymupdf>=2.2,<3",
+  "pymupdf4llm>=2.2,<3",
   "fastapi>=0.110",
   "uvicorn>=0.29",
   "python-multipart>=0.0.9",
