@@ -80,4 +80,4 @@ See the [English tutorial & Docker guide](docs/tutorial.md), the [French user gu
 
 ## License
 
-[MIT License](LICENSE) for this repository. PyMuPDF and PyMuPDF4LLM carry separate AGPL/commercial terms; review their licenses before redistributing binaries. Independent evaluation templates retain their [BSD-3-Clause license](benchmarks/independent/LICENSE.eds-pseudo).
+The code of this repository is under the [MIT License](LICENSE). That license does not cover the dependencies: PyMuPDF and PyMuPDF4LLM, which the tool uses to read PDFs, are under AGPL-3.0 or a commercial license from Artifex. If you distribute a binary or a Docker image, or run a service built on this tool, you need to meet the AGPL-3.0 terms for the combined work (including offering its source) or hold that commercial license. Independent evaluation templates retain their [BSD-3-Clause license](benchmarks/independent/LICENSE.eds-pseudo).
