@@ -1,6 +1,6 @@
 # Utiliser MedAnonymize
 
-Installez Python 3.11 ou 3.12 et les données françaises de Tesseract pour les
+Installez Python 3.11 ou plus récent et les données françaises de Tesseract pour les
 scans. Sous Debian ou Ubuntu, installez `tesseract-ocr` et `tesseract-ocr-fra`.
 
 ```sh

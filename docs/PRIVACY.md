@@ -84,8 +84,8 @@ librement ou envoyé à un service tiers au motif qu'il serait
 
 Les chiffres du README portent sur des comptes rendus **fictifs**. Le jeu
 difficile utilise une même famille de modèles de courrier pour la mise au point
-et le test, avec des graines différentes. Même à 99,0 % de rappel, le mode
-`rules+ner` a couvert toutes les annotations de seulement 10 lettres texte
+et le test, avec des graines différentes. Même à 99,1 % de rappel, le mode
+`rules+ner` a couvert toutes les annotations de seulement 11 lettres texte
 sur 24 et d'aucun des 24 fax. Ces chiffres ne prédisent pas la performance sur
 vos documents. Avant tout usage :
 
