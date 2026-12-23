@@ -41,7 +41,7 @@ COLS = 78                        # characters per line of pipeline text
 SHORT = {RULES: "MedAnonymize rules", NER: "MedAnonymize rules + NER",
          TAGGER: "MedAnonymize rules + tagger",
          "GLiNER alone": "GLiNER alone", "Philter stock": "Philter",
-         "Presidio repo config": "Presidio, stock config", "spaCy fr_core_news_lg": "spaCy fr_core_news_lg"}
+         "Presidio repo config": "Presidio, French base setup", "spaCy fr_core_news_lg": "spaCy fr_core_news_lg"}
 
 
 class Scenes:
