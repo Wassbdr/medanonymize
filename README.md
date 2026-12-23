@@ -1,6 +1,8 @@
 # MedAnonymize
 
-MedAnonymize extracts the clinical body of French medical report PDFs, scans included, and pseudonymises identifying patient data on a local workstation with zero network calls.
+Before you share a French medical report, the patient's identity has to come out of it. MedAnonymize reads the PDF (scans included), replaces the identifiers it finds with tags such as `<NOM_1>`, and hands you the text to review. It runs on your machine and makes no network call while it processes documents.
+
+On 890 identifiers from fictitious text written by other authors, the built-in rules masked 86.3%, and 98.5% with a local model that you have to train yourself ([how this was measured](#evaluation-on-independent-ap-hp-templates)). This is pseudonymisation, not anonymisation: a person must read every output before it leaves the machine.
 
 ![Review UI on a fictitious scanned letter: identifiers replaced by tags, one span corrected by hand](showcase/demo.gif)
 
