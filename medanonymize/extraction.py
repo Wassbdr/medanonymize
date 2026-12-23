@@ -94,8 +94,8 @@ RE_TITRE_DOC = re.compile(
 )
 
 RE_PAGINATION = re.compile(
-    r"^\s*(?:-{0,3}\s*)?(?:page\s*)?\d{1,3}\s*(?:/|sur|de|of)\s*\d{1,3}\s*(?:-{0,3})?\s*$"
-    r"|^\s*page\s+\d{1,3}\s*$|^\s*-\s*\d{1,3}\s*-\s*$",
+    r"^\s*(?:-{1,3}\s*)?(?P<word>page\s*)?(?P<page>\d{1,3})\s*(?:(?:/|sur|de|of)\s*(?P<total>\d{1,3}))?"
+    r"(?:\s*-{1,3})?\s*$",
     re.IGNORECASE,
 )
 
@@ -103,18 +103,18 @@ RE_PAGINATION = re.compile(
 # pagination se retrouve alors au milieu d'une ligne, où un motif ancré sur `^...$`
 # ne la voit pas.
 RE_PAGINATION_INLINE = re.compile(
-    r"\s*\bpage\s+\d{1,3}\s*(?:/|sur|de|of)\s*\d{1,3}\b|\s*\bpage\s+\d{1,3}\b(?![\d/])",
+    r"\s*\bpage\s+(?P<page>\d{1,3})(?:\s*(?:/|sur|de|of)\s*(?P<total>\d{1,3})\b|\s*$)",
     re.IGNORECASE,
 )
 
+#: Mentions reconnues seulement avec leur forme complete. Une phrase clinique peut
+#: contenir « ne pas jeter » ou « conformement a la loi ».
 RE_MENTION_LEGALE = re.compile(
-    r"(?:document\s+(?:strictement\s+)?confidentiel|"
-    r"ne\s+pas\s+(?:jeter|diffuser)|"
-    r"conform[ée]ment\s+(?:[àa]\s+la\s+loi|au\s+r[èe]glement)|"
-    r"informatique\s+et\s+libert[ée]s|"
-    r"R\.?G\.?P\.?D|"
-    r"SIRET|APE\s*:|code\s+APE|"
-    r"association\s+loi\s+1901)",
+    r"\bSIRET\b\W*\d{3}|\bcode\s+APE\b|\bAPE\s*:\s*\d{4}|association\s+loi\s+1901|"
+    r"^\W*(?:document\s+(?:strictement\s+)?confidentiel|"
+    r"ne\s+pas\s+(?:jeter|diffuser)(?:\s+sur\s+la\s+voie\s+publique)?)\W*$|"
+    r"^\W*conform[ée]ment\s+(?:[àa]\s+la\s+loi|au\s+r[èe]glement)\b.*"
+    r"(?:informatique\s+et\s+libert[ée]s|\bR\.?G\.?P\.?D\b)",
     re.IGNORECASE,
 )
 
@@ -150,10 +150,12 @@ RE_FORMULE_APPEL = re.compile(
 RE_ANCRE_APPEL = re.compile(r"^(?:chers?|ch[èe]res?|madame|monsieur|docteur)\b", re.IGNORECASE)
 
 #: Formule d'appel orpheline laissee par la coupe de cloture (« Bien » seul, quand
-#: « confraternellement » a ete reconnu comme debut de ligne suivante).
+#: « confraternellement » a ete reconnu comme debut de ligne suivante). Elle doit
+#: porter une majuscule et preceder la formule : « va tres bien » reste entier.
 RE_CLOTURE_ORPHELINE = re.compile(
-    r"\s*\b(?:bien|tr[èe]s|veuillez|avec\s+mes|en\s+vous)\s*$", re.IGNORECASE
+    r"(?:^|(?<=[.!?\n]))\s*(?:Bien|Tr[èe]s|Veuillez|Avec\s+mes|En\s+vous)\s*$"
 )
+RE_FORMULE_POLITESSE = re.compile(r"\s*(?:confraternellement|cordialement|agr[ée]er)", re.IGNORECASE)
 
 
 #: Motifs qui signent du contenu clinique : leur presence protege une ligne du filtre
@@ -183,26 +185,46 @@ RE_ATTAQUE_IMPOSSIBLE = re.compile(
 )
 
 
+#: Mots courts francais et sigles cliniques : ils ne signent pas une erreur de lecture.
+_MOTS_OUTILS = frozenset(
+    "a à ai as au ce de du en es et eu il je la le ma me mi ne ni nu on ou où sa se si "
+    "su ta te tu un va vu y aux car les mes mon par pas sa ses son sur une est dr mr "
+    "mme pr st cm mm kg mg ml cp gé j h".split()
+)
+_SIGLES = frozenset(
+    "AC AIT AVC AVK BAV BBD BBG BPCO BU CG CI CIM CIVD CRP DID DNID DT1 DT2 ECBU ECG "
+    "EEG EMG EP ETT EVA FA FC FE FR GB GCS GR HAD Hb HBP HDL HTA HTAP IC IDM INR IPP "
+    "IRA IRC IRM IV IM LDL MC MI MS NFS NYHA OAP OMI ORL PA PC PL PNN PO RAI RAS RCH "
+    "RGO RHA RS RV SC SCA SEP SNG SpO2 TA TAD TAS TC TCA TDM TP TR TSH TVP TV UI VA "
+    "VG VD VVP".split()
+)
+#: « Rubrique : valeur », valeur eventuellement vide.
+RE_RUBRIQUE = re.compile(r"^\s*(?:[-•*]\s*)?[A-ZÀ-Ÿ][A-Za-zÀ-ÿ'’ ()/.-]{1,45}:(?:\s|$)")
+
+
 def _est_bruit_ocr(ligne: str) -> bool:
     """
     Une ligne est-elle du charabia produit par l'OCR d'un logo ou d'une marge ?
 
-    Filtre volontairement strict : effacer du contenu clinique par exces de zele est
-    un defaut plus grave qu'un residu d'en-tete, puisqu'il passe inapercu. Une ligne
+    Réservé aux pages scannées : le texte d'une page native est exact. Une ligne
     n'est ecartee que si elle cumule une majorite de jetons implausibles ET aucun
-    marqueur clinique.
+    marqueur clinique. La ligne écartée est signalée et remplacée par `<ILLISIBLE>`.
     """
     jetons = ligne.split()
     if (not jetons or RE_CONTENU_CLINIQUE.search(ligne) or RE_CHAMP_ADMIN.search(ligne)
-            or RE_ENTETE_ADMIN.match(ligne) or RE_TITRE_DOC.match(ligne)):
+            or RE_ENTETE_ADMIN.match(ligne) or RE_TITRE_DOC.match(ligne)
+            or RE_RUBRIQUE.match(ligne)):
         return False
 
     def implausible(jeton: str) -> bool:
         mot = re.sub(r"[^\wÀ-ÿ]", "", jeton)
         if not mot:
             return True
+        if mot in _SIGLES or mot.lower() in _MOTS_OUTILS:
+            return False
         if len(mot) <= 2 and not mot.isdigit():
-            return True
+            # « B. » est une initiale.
+            return not re.fullmatch(r"[A-ZÀ-Ÿ]\.", jeton)
         if not mot.isalpha():
             return False
         # Un mot francais de plus de deux lettres comporte une voyelle.
@@ -376,6 +398,12 @@ class ExtractionResult:
     #: Passages probablement mal reconnus, a verifier par le relecteur.
     suspicions: list = field(default_factory=list)
     illegible_lines: int = 0
+    #: Lignes du texte complet que le corps du compte rendu ne reprend pas.
+    outside_body: list[str] = field(default_factory=list)
+
+    def removed_for(self, body_only: bool) -> list[str]:
+        """Lignes absentes de la sortie : retraits, plus hors-corps si seul le corps sort."""
+        return self.removed_lines + (self.outside_body if body_only else [])
 
     @property
     def text(self) -> str:
@@ -569,7 +597,11 @@ def _page_texts(doc, pdf_name: str) -> tuple[list[str], bool, set[int]]:
     # Sur la page portant la formule d'appel, une relecture geometrique retire la
     # colonne d'en-tete que la conversion fusionne avec le debut du courrier.
     for index, page in enumerate(doc):
-        if index in scan_pages or index >= len(texts) or not RE_FORMULE_APPEL.search(texts[index]):
+        # Une couche texte native est exacte : la remplacer par une relecture OCR
+        # rognee perdrait du texte.
+        if index in scan_pages or index >= len(texts) or lengths[index] >= MIN_CHARS_PER_PAGE:
+            continue
+        if not RE_FORMULE_APPEL.search(texts[index]):
             continue
         propre = _texte_hors_colonne_entete(page)
         if propre and len(propre) < len(texts[index]):
@@ -590,148 +622,214 @@ def _page_texts(doc, pdf_name: str) -> tuple[list[str], bool, set[int]]:
     return texts, ocr_used, scan_pages
 
 
-def _repeated_lines(pages: list[str]) -> dict[str, int]:
-    """
-    Identifier les lignes d'en-tête ou de pied répétées d'une page à l'autre.
+#: Identifiants qui signent un bandeau (patient ou etablissement) et pas une phrase
+#: clinique. Les dates et les noms seuls n'en font pas partie.
+_LABELS_BANDEAU = frozenset(
+    {"ADRESSE", "CODE_POSTAL", "DATE_NAISSANCE", "FINESS", "HOPITAL", "IPP", "MAIL",
+     "NDA", "SECU", "TEL", "URL"}
+)
 
-    Retourne, pour chaque ligne répétée, la page qui en garde l'exemplaire unique :
-    la première pour un en-tête, la dernière pour un pied.
+
+def _est_bandeau(line: str) -> bool:
+    """Sans indice clair, une ligne répétée est du contenu : on garde toutes ses copies."""
+    from medanonymize.phi_rules import find_phi
+
+    if RE_ENTETE_ADMIN.match(line) or RE_CHAMP_ADMIN.search(line):
+        return True
+    return any(span.label in _LABELS_BANDEAU for span in find_phi(line))
+
+
+def _copy_key(line: str) -> str:
+    """Comparer des copies : les chiffres comptent, « TA 12/8 » n'est pas « TA 16/10 »."""
+    return re.sub(r"\s+", " ", re.sub(r"#+|\*+|_+|\|", " ", line)).strip().lower()
+
+
+def _repeated_lines(pages: list[list[str]]) -> dict[str, int]:
+    """
+    Identifier les bandeaux d'en-tête ou de pied répétés d'une page à l'autre.
+
+    Retourne, pour chacun, la page qui garde son exemplaire : la première pour un
+    en-tête, la dernière pour un pied. Un exemplaire reste donc toujours.
     """
     if len(pages) < REPEAT_THRESHOLD:
         return {}
 
     seen: dict[str, set[int]] = {}
+    lines_by_key: dict[str, str] = {}
     footers: set[str] = set()
     for index, page in enumerate(pages):
-        lines = page.splitlines()
-        # Seules les bordures de page peuvent être en-tête ou pied ; une phrase
-        # clinique répétée au milieu du texte doit être conservée.
+        lines = [line for line in page if line.strip()]
         for position, line in enumerate(lines):
-            if 6 <= position < len(lines) - 6:
+            # Seules les bordures de page peuvent être en-tête ou pied.
+            from_end = len(lines) - 1 - position
+            if position >= 6 and from_end >= 6:
                 continue
-            key = _normalise(line)
+            key = _copy_key(line)
             if len(key) < 3:
                 continue
             seen.setdefault(key, set()).add(index)
-            if position >= 6:
+            lines_by_key[key] = line
+            if from_end < position:
                 footers.add(key)
 
     return {key: max(idx) if key in footers else min(idx)
-            for key, idx in seen.items() if len(idx) >= REPEAT_THRESHOLD}
+            for key, idx in seen.items()
+            if len(idx) >= REPEAT_THRESHOLD and _est_bandeau(lines_by_key[key])}
 
 
-#: Nombre maximal de mots qu'on accepte de retirer comme en-tête ou pied commun.
-#: Sans ce plafond, deux pages très semblables verraient leur contenu clinique effacé.
+#: Nombre maximal de mots retirés comme début ou fin commune à toutes les pages.
 MAX_COMMON_WORDS = 40
 
-#: En deçà, le préfixe commun est trop court pour être un en-tête (« Le patient »).
+#: En deçà, le début commun est trop court pour être un en-tête (« Le patient »).
 MIN_COMMON_WORDS = 4
+
+
+def _banner_chunk(text: str, cut: int, *, head: bool) -> bool:
+    """
+    Le début (ou la fin) de page coupé à `cut` n'est-il fait que d'un bandeau ?
+
+    Chaque ligne entière retirée doit être un bandeau. Une ligne coupée en deux
+    (`pymupdf4llm` fusionne l'en-tête et le contenu) ne l'est qu'au bord exact d'un
+    identifiant : « Pas de » ne doit jamais être séparé de la suite de sa phrase.
+    """
+    from medanonymize.phi_rules import find_phi
+
+    begin = text.rfind("\n", 0, cut) + 1
+    finish = text.find("\n", cut)
+    finish = len(text) if finish < 0 else finish
+    line, offset = text[begin:finish], cut - begin
+    whole = text[:begin] if head else text[finish:]
+    if not all(_est_bandeau(x) for x in whole.splitlines() if x.strip()):
+        return False
+    part = line[:offset] if head else line[offset:]
+    rest = line[offset:] if head else line[:offset]
+    if not part.strip():
+        return True
+    if not rest.strip():
+        return _est_bandeau(part)
+    spans = [x for x in find_phi(line) if x.label in _LABELS_BANDEAU | {"VILLE"}]
+    edges = {x.end if head else x.start for x in spans}
+    return offset in edges and _est_bandeau(part)
 
 
 def _strip_common_affixes(pages: list[str]) -> tuple[list[str], list[str]]:
     """
-    Ne garder qu'un exemplaire du préfixe et du suffixe communs à toutes les pages.
+    Ne garder qu'un exemplaire du bandeau commun à toutes les pages.
 
-    Le bandeau répété (identité du patient, coordonnées du service) reste en tête de
-    la première page et le pied en fin de dernière page : les identifiants qu'ils
-    portent restent dans le texte, donc détectés et masqués, sans que leurs copies
-    ne viennent couper le compte rendu à chaque saut de page. Seules les copies
-    retirées figurent dans la liste retournée.
-
-    La comparaison ligne à ligne ne suffit pas : `pymupdf4llm` fusionne souvent
-    l'en-tête avec le début du contenu (« ... 77000 MELUN COMPTE RENDU ... »), et la
-    ligne résultante diffère alors d'une page à l'autre. Le préfixe commun, lui,
-    reste détectable.
+    Le bandeau (identité du patient, coordonnées du service) reste en tête de la
+    première page et le pied en fin de dernière page : les identifiants qu'ils
+    portent restent dans le texte, donc détectés et masqués. La comparaison se fait
+    mot à mot car `pymupdf4llm` fusionne souvent le bandeau avec le contenu. Les
+    mots doivent être identiques, chiffres compris.
     """
     if len(pages) < REPEAT_THRESHOLD:
         return pages, []
-
-    # On garde les offsets pour découper le texte d'origine : recoller les mots
-    # effacerait les sauts de ligne dont dépendent la segmentation en sections et la
-    # détection de la signature.
-    tokens = [[(m.group(0), m.start(), m.end()) for m in re.finditer(r"\S+", p)] for p in pages]
-    if any(not toks for toks in tokens):
+    tokens = [list(re.finditer(r"\S+", page)) for page in pages]
+    if any(not found for found in tokens):
         return pages, []
 
-    split = [[tok[0] for tok in toks] for toks in tokens]
-
-    def common(sequences: list[list[str]]) -> int:
-        limit = min(len(seq) for seq in sequences)
-        limit = min(limit, MAX_COMMON_WORDS)
+    def common(step: int) -> int:
+        order = slice(None, None, step)
+        columns = zip(*(found[order][:MAX_COMMON_WORDS] for found in tokens), strict=False)
         count = 0
-        while count < limit:
-            token = _normalise(sequences[0][count])
-            if any(_normalise(seq[count]) != token for seq in sequences[1:]):
+        for column in columns:
+            if len({match.group(0).casefold() for match in column}) != 1:
                 break
             count += 1
         return count
 
+    def longest(step: int) -> int:
+        for count in range(common(step), MIN_COMMON_WORDS - 1, -1):
+            if all(
+                _banner_chunk(page, found[count - 1].end(), head=True) if step == 1
+                else _banner_chunk(page, found[-count].start(), head=False)
+                for page, found in zip(pages, tokens, strict=True)
+            ):
+                return count
+        return 0
+
+    head, tail = longest(1), longest(-1)
     removed: list[str] = []
-
-    head = common(split)
-    if head < MIN_COMMON_WORDS:
-        head = 0
-    reversed_split = [list(reversed(words)) for words in split]
-    tail = common(reversed_split)
-    if tail < MIN_COMMON_WORDS:
-        tail = 0
-
-    if not head and not tail:
-        return pages, []
-
-    last = len(pages) - 1
     trimmed: list[str] = []
-    for index, (page, toks, words) in enumerate(zip(pages, tokens, split)):
-        drop_head = head if index else 0
-        drop_tail = tail if index < last else 0
-        if drop_head:
-            removed.append(" ".join(words[:head]))
-        if drop_tail:
-            removed.append(" ".join(words[len(words) - tail:]))
-        start = toks[drop_head][1] if drop_head < len(toks) else len(page)
-        end = toks[len(toks) - drop_tail][1] if drop_tail else len(page)
+    for index, (page, found) in enumerate(zip(pages, tokens, strict=True)):
+        start, end = 0, len(page)
+        if head and index:
+            start = found[head - 1].end()
+            removed.append(" ".join(match.group(0) for match in found[:head]))
+        if tail and index < len(pages) - 1:
+            end = max(start, found[-tail].start())
+            removed.append(" ".join(match.group(0) for match in found[-tail:]))
         trimmed.append(page[start:end].strip())
     return trimmed, removed
 
 
-def _has_identifier(line: str) -> bool:
-    from medanonymize.phi_rules import find_phi
+def _strip_pagination(line: str, number: int, total: int, edge: bool) -> tuple[str, list[str]]:
+    """Retirer la pagination que le numéro et le nombre de pages confirment."""
+    whole = RE_PAGINATION.match(line)
+    if whole:
+        page = int(whole["page"])
+        if whole["word"]:
+            paginated = True
+        elif whole["total"]:
+            # « 2/6 » est un souffle, sauf si la page et le total concordent.
+            paginated = edge and page == number and int(whole["total"]) == total
+        else:
+            text = line.strip()
+            paginated = page == number and text.startswith("-") and text.endswith("-")
+        if paginated:
+            return "", [line.strip()]
+    removed: list[str] = []
 
-    return bool(find_phi(line))
+    def drop(match: re.Match[str]) -> str:
+        expected = total if match["total"] else number
+        if int(match["total"] or match["page"]) != expected:
+            return match.group(0)
+        removed.append(match.group(0).strip())
+        return ""
+
+    return RE_PAGINATION_INLINE.sub(drop, line), removed
 
 
-def _strip_noise(pages: list[str]) -> tuple[str, list[str]]:
-    """Retirer en-têtes, pieds, pagination et mentions légales."""
-    pages, removed = _strip_common_affixes(pages)
-    repeated = _repeated_lines(pages)
-    kept_pages: list[str] = []
+def _strip_noise(
+    pages: list[str], *, first: int = 1, total: int | None = None
+) -> tuple[str, list[str]]:
+    """
+    Retirer la pagination, les copies de bandeaux et les mentions légales.
 
-    kept_copies: set[str] = set()
+    Le texte d'une page native est exact : aucun filtre de bruit OCR ici.
+    """
+    total = total or len(pages)
+    removed: list[str] = []
+    page_lines: list[list[str]] = []
     for index, page in enumerate(pages):
+        lines = _restore_line_breaks(page).splitlines()
+        filled = [position for position, line in enumerate(lines) if line.strip()]
+        edges = {filled[0], filled[-1]} if filled else set()
         kept: list[str] = []
-        for line in _restore_line_breaks(page).splitlines():
-            key = _normalise(line)
-            if RE_PAGINATION.match(line):
-                removed.append(line.strip())
-                continue
-            inline_stripped = RE_PAGINATION_INLINE.sub("", line)
-            if inline_stripped != line:
-                removed.append(line.strip())
-                line = inline_stripped
-                key = _normalise(line)
-                if not line.strip():
-                    continue
+        for position, line in enumerate(lines):
+            line, dropped = _strip_pagination(line, first + index, total, position in edges)
+            removed.extend(dropped)
+            if not dropped or line.strip():
+                kept.append(line)
+        page_lines.append(kept)
+
+    texts, common = _strip_common_affixes(["\n".join(lines).strip() for lines in page_lines])
+    removed.extend(common)
+    page_lines = [text.splitlines() for text in texts]
+
+    repeated = _repeated_lines(page_lines)
+    kept_pages: list[str] = []
+    kept_copies: set[str] = set()
+    for index, lines in enumerate(page_lines):
+        kept = []
+        for line in lines:
+            key = _copy_key(line)
             if key in repeated and not RE_TITRE_DOC.match(line):
-                # Un seul exemplaire survit, et seulement s'il porte un identifiant :
-                # un bandeau purement décoratif reste du bruit.
-                if repeated[key] != index or key in kept_copies or not _has_identifier(line):
+                if repeated[key] != index or key in kept_copies:
                     removed.append(line.strip())
                     continue
                 kept_copies.add(key)
             if RE_MENTION_LEGALE.search(line) and len(line) < 200:
-                removed.append(line.strip())
-                continue
-            if _est_bruit_ocr(line):
                 removed.append(line.strip())
                 continue
             kept.append(line)
@@ -747,7 +845,7 @@ def _clean_scan_pages(pages: list[str], scan_pages: set[int]) -> tuple[str, list
     illegible = 0
     for index, page in enumerate(pages):
         if index not in scan_pages:
-            native, native_removed = _strip_noise([page])
+            native, native_removed = _strip_noise([page], first=index + 1, total=len(pages))
             kept.append(rejoindre_lignes(native))
             removed.extend(native_removed)
             continue
@@ -872,7 +970,17 @@ def extract(pdf_path: str | Path) -> ExtractionResult:
         _, fin = _body_bounds(lignes)
         body = "\n".join(lignes[:fin]).strip()
 
-    body = RE_CLOTURE_ORPHELINE.sub("", body).strip()
+    position = cleaned.find(body)
+    after = cleaned[position + len(body):] if position >= 0 else ""
+    if RE_FORMULE_POLITESSE.match(after):
+        body = RE_CLOTURE_ORPHELINE.sub("", body).strip()
+    position = cleaned.find(body)
+    outside_body = [] if not body or position < 0 else [
+        line.strip()
+        for part in (cleaned[:position], cleaned[position + len(body):])
+        for line in part.splitlines()
+        if line.strip() and line.strip() != ILLEGIBLE
+    ]
     # Uniformiser la mise en forme : des paragraphes, jamais de coupure en milieu de
     # phrase, quelle que soit la page d'origine.
     body = rejoindre_lignes(body, preserve_scan_structure=bool(scan_pages))
@@ -906,6 +1014,7 @@ def extract(pdf_path: str | Path) -> ExtractionResult:
         metadata_phi=metadata_phi,
         annotations=annot_count,
         illegible_lines=illegible_lines,
+        outside_body=outside_body,
         # Ne signaler que sur un document ocerise : sur un PDF natif le texte est exact.
         suspicions=detecter_suspicions(body) if ocr_used else [],
     )

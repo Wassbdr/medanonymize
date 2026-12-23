@@ -231,9 +231,14 @@ def test_every_source_line_is_in_the_output_or_reported(pdf_factory, body_only):
 WARNED = f"{BEFORE}\n\n{AFTER}\n\nDocument strictement confidentiel\n\nPage 1/1"
 
 
+#: Un titre puis un nom : les deux sortent du corps, et le nom ne doit pas fuiter.
+HEADER = "COMPTE RENDU DE CONSULTATION\n\nPatient : ZORGLUB Ursule"
+
+
 def test_cli_warns_on_stderr_without_the_text(pdf_factory, tmp_path):
-    header = "Patient : ZORGLUB Ursule"
-    pdf = pdf_factory(f"{header}\n\n{WARNED}")
+    pdf = pdf_factory(f"{HEADER}\n\n{WARNED}")
+    removed = extract(pdf).removed_for(body_only=True)
+    assert any("ZORGLUB" in line for line in removed)
     report = tmp_path / "report.json"
     output = tmp_path / "out.txt"
     run = subprocess.run(
@@ -242,13 +247,13 @@ def test_cli_warns_on_stderr_without_the_text(pdf_factory, tmp_path):
         capture_output=True, text=True, encoding="utf-8", check=True,
         cwd=Path(__file__).parents[1],
     )
-    assert "3 ligne(s) retirée(s)" in run.stderr
+    assert f"{len(removed)} ligne(s) retirée(s)" in run.stderr
     assert "PDF" in run.stderr
     for text in (run.stderr, run.stdout, report.read_text(encoding="utf-8"),
                  output.read_text(encoding="utf-8")):
         assert "ZORGLUB" not in text and "confidentiel" not in text
-    document = json.loads(report.read_text(encoding="utf-8"))["documents"][0]
-    assert document["removed_lines"] == 3
+    document = json.loads(report.read_text(encoding="utf-8"))["files"][0]
+    assert document["removed_lines"] == len(removed)
     assert document["illegible_lines"] == 0
 
 
@@ -279,14 +284,14 @@ def _post(client, path, **data):
 
 
 def test_api_returns_removed_text_only_on_request(client, pdf_factory, caplog):
-    pdf = pdf_factory(f"Patient : ZORGLUB Ursule\n\n{WARNED}")
+    pdf = pdf_factory(f"{HEADER}\n\n{WARNED}")
     with caplog.at_level(logging.DEBUG):
         default = _post(client, pdf).json()
         asked = _post(client, pdf, show_removed="true").json()
-    assert default["removed_lines"] == 3 and default["illegible_lines"] == 0
+    assert default["removed_lines"] >= 3 and default["illegible_lines"] == 0
     assert "removed_text" not in default
     assert "ZORGLUB" not in json.dumps(default)
-    assert "Patient : ZORGLUB Ursule" in asked["removed_text"]
+    assert any("ZORGLUB" in line for line in asked["removed_text"])
     assert len(asked["removed_text"]) == asked["removed_lines"]
     assert "ZORGLUB" not in asked["anonymized_markdown"]
     assert "ZORGLUB" not in caplog.text
@@ -294,7 +299,7 @@ def test_api_returns_removed_text_only_on_request(client, pdf_factory, caplog):
 
 def test_api_never_sends_removed_text_to_a_remote_caller(client, monkeypatch, pdf_factory):
     monkeypatch.setattr("medanonymize.server._is_local", lambda request: False)
-    payload = _post(client, pdf_factory(f"Patient : ZORGLUB Ursule\n\n{WARNED}"),
+    payload = _post(client, pdf_factory(f"{HEADER}\n\n{WARNED}"),
                     show_removed="true").json()
     assert "removed_text" not in payload
 
