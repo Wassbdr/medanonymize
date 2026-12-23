@@ -8,17 +8,28 @@ On 890 identifiers from fictitious text written by other authors, the built-in r
 
 ## Quickstart
 
-Requires Python 3.11 or newer (plus `tesseract-ocr` and `tesseract-ocr-fra` for scanned PDFs):
+Requires Python 3.11 or newer. Tesseract is only needed for scanned PDFs (`tesseract-ocr` and `tesseract-ocr-fra`); the sample below has a text layer.
 
 ```sh
 git clone https://github.com/Wassbdr/medanonymize.git
 cd medanonymize
+python -m venv .venv
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
 python -m pip install .
 python scripts/benchmark.py --make-sample sample.pdf
 medanonymize sample.pdf -o review.txt --mode rules --full --date-mode tag
+cat review.txt
 ```
 
-Open the local browser review interface on [127.0.0.1:8050](http://127.0.0.1:8050) with `medanonymize serve`.
+`review.txt` contains the pseudonymised letter. It starts like this:
+
+```text
+<HOPITAL> de cardiologie Patient : <NOM_1> Né(e) le : <DATE_NAISSANCE> IPP : <IPP>    NDA : <NDA> Date de consultation : <DATE>
+```
+
+This runs `rules` mode (86.3% in the table below, not 98.5%). PyMuPDF may print `Warning: RapidOCR is missing`; the sample is processed anyway.
+
+To review in the browser, run `medanonymize serve` and open [127.0.0.1:8050](http://127.0.0.1:8050).
 
 ## Evaluation on independent AP-HP templates
 
@@ -62,7 +73,7 @@ MedAnonymize runs offline in four selectable modes (`--mode`, defaulting to `aut
 # Parallel folder batch (writes 0600 files, neutral doc_0001.txt names, and a metrics-only report)
 medanonymize input/ -o review/ --full --recursive --jobs 4 --report review/report.json
 
-# Local HTTP API (when `medanonymize serve` is running)
+# Local HTTP API (from a second terminal while `medanonymize serve` is running)
 curl -F file=@sample.pdf http://127.0.0.1:8050/api/anonymize
 ```
 
@@ -73,7 +84,7 @@ result = process_pdf_detailed("sample.pdf", require_model=False)
 print(result["anonymized"])
 ```
 
-See the [English tutorial & Docker guide](docs/tutorial.md), the [French user guide](docs/utilisation.md), the [demo video](showcase/videos/demo.mp4) and the [explainer video](showcase/videos/explainer.mp4). Windows standalone builds are configured in [`installer.iss`](installer.iss) ([releases](https://github.com/Wassbdr/medanonymize/releases)).
+See the [English tutorial & Docker guide](docs/tutorial.md), the [French user guide](docs/utilisation.md), the [demo video](showcase/videos/demo.mp4) and the [explainer video](showcase/videos/explainer.mp4). No Windows installer or release is published yet. [`release.yml`](.github/workflows/release.yml) and [`installer.iss`](installer.iss) can build one; read [License](#license) first.
 
 ## Privacy, GDPR and known limits
 
