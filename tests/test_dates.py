@@ -68,12 +68,16 @@ def test_mode_tag_masque_les_dates():
 def test_mode_shift_preserve_les_intervalles():
     """L'invariant central du décalage : les durées restent exactes."""
     sortie = _anonymize(TEXTE, "shift")
-    assert "15/03/2024" not in sortie
     assert "<DATE>" not in sortie
 
     dates = [parse_date(m)[0] for m in re.findall(r"\d{2}/\d{2}/\d{4}", sortie)]
     assert len(dates) == 3
     naissance, admission, sortie_hosp = dates
+    # Chaque date est comparée à la sienne : avec un décalage de -7 jours, la sortie
+    # tombe légitimement sur l'ancienne date d'admission.
+    assert naissance != date(1958, 4, 12)
+    assert admission != date(2024, 3, 15)
+    assert sortie_hosp != date(2024, 3, 22)
     assert (sortie_hosp - admission).days == 7
     assert (admission - naissance).days == (date(2024, 3, 15) - date(1958, 4, 12)).days
 
