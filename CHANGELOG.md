@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.2.1
+
+**Upgrade from 3.2.0. That version can delete clinical text without saying so.** Compare documents already processed with their original PDF.
+
+- Short clinical lines such as "Pas de RCH", "HTA", "FC : 72" or "TA : 12/8" were taken for scan noise and removed, even from a clean PDF. They are kept.
+- A clinical line present on several pages was removed from all of them. Only banners with patient or institution identifiers are now reduced to one copy.
+- The command line prints how many lines were removed or unreadable, and the review interface can show them.
+- The published scan figures were measured with 3.2.0 and have not been measured again with this version.
+
 ## 3.2.0
 
 - PyMuPDF and PyMuPDF4LLM 2.2 or newer are required. Some 1.x versions of PyMuPDF4LLM install `pymupdf-layout` under the PolyForm Noncommercial license.
