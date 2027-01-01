@@ -126,6 +126,8 @@ async function upload(file) {
   show($('warning-box'), false);
   show($('editor-section'), false);
   show($('stats-bar'), false);
+  show($('removed-box'), false);
+  $('removed-list').textContent = '';
   show($('loader'), true);
   $('loader-text').textContent = state.mode === 'anonymize'
     ? 'Extraction et pseudonymisation en cours…'
@@ -133,6 +135,7 @@ async function upload(file) {
 
   const form = new FormData();
   form.append('file', file);
+  form.append('show_removed', 'true');
   form.append('anonymize', state.mode === 'anonymize' ? 'true' : 'false');
   form.append('date_mode', $('date-mode').value);
   form.append('age_mode', $('age-mode').value);
@@ -190,7 +193,10 @@ function render(payload) {
 
   const details = [`${payload.pages} page(s)`];
   if (payload.ocr_used) details.push('OCR utilisé — le texte peut comporter des erreurs de lecture');
-  if (payload.removed_lines) details.push(`${payload.removed_lines} ligne(s) d'en-tête retirée(s)`);
+  if (payload.removed_lines) {
+    details.push(`${payload.removed_lines} ligne(s) du PDF non reprise(s) dans ce texte`);
+  }
+  if (payload.illegible_lines) details.push(`${payload.illegible_lines} passage(s) illisible(s)`);
   if (payload.annotations) details.push(`${payload.annotations} annotation(s) intégrée(s)`);
   $('editor-sub').textContent = details.join(' · ');
 
@@ -225,6 +231,17 @@ function render(payload) {
       + "Le texte exporté est traité, mais le fichier PDF source reste à protéger."
     );
   }
+  if (payload.removed_lines || payload.illegible_lines) {
+    warnings.push(
+      'Une partie du PDF ne figure pas dans ce texte (en-tête, signature, répétition, '
+      + "pagination ou passage illisible). Comparez avec le PDF d'origine."
+    );
+  }
+  const removed = payload.removed_text || [];
+  // textContent : ces lignes viennent du PDF et peuvent contenir une identité.
+  // Elles restent hors de l'éditeur, donc hors de la copie et du téléchargement.
+  $('removed-list').textContent = removed.join('\n');
+  show($('removed-box'), removed.length > 0);
   if (warnings.length) {
     $('warning-box').innerHTML = warnings.map((w) => `<p>${w}</p>`).join('');
     show($('warning-box'), true);

@@ -567,7 +567,9 @@ def process_pdf_detailed(
             "sections": result.sections,
             "pages": result.pages,
             "ocr_used": result.ocr_used,
-            "removed_lines": len(result.removed_lines),
+            "removed_lines": len(result.removed_for(body_only)),
+            "removed_text": result.removed_for(body_only),
+            "illegible_lines": result.illegible_lines,
             "total_phi": len(detected),
             "stats": {},
             "date_mode": date_mode,
@@ -606,7 +608,10 @@ def process_pdf_detailed(
         "sections": {name: treat(text) for name, text in result.sections.items()} if include_sections else {},
         "pages": result.pages,
         "ocr_used": result.ocr_used,
-        "removed_lines": len(result.removed_lines),
+        "removed_lines": len(result.removed_for(body_only)),
+        # Texte en clair, pour la relecture locale seulement : ni journal ni rapport.
+        "removed_text": result.removed_for(body_only),
+        "illegible_lines": result.illegible_lines,
         "total_phi": total,
         "stats": stats,
         "date_mode": date_mode,
@@ -750,6 +755,8 @@ class _CliDocument:
     pages: int | None = None
     ocr_used: bool | None = None
     warnings: list[str] = field(default_factory=list)
+    removed_lines: int = 0
+    illegible_lines: int = 0
     seconds: float = 0
     status: int = 0
 
@@ -761,6 +768,8 @@ def _prepare_cli_file(source: Path, args: argparse.Namespace, nlp) -> _CliDocume
         result = extract(source)
         document.pages = result.pages
         document.ocr_used = result.ocr_used
+        document.removed_lines = len(result.removed_for(not args.full))
+        document.illegible_lines = result.illegible_lines
         if result.metadata_phi:
             document.warnings.append("identifying_pdf_metadata")
         if result.illegible_lines:
@@ -888,12 +897,21 @@ def _finish_cli_file(
         logger.error("Document %04d : traitement impossible (%s).", index, document.warnings[-1])
     if "identifying_pdf_metadata" in document.warnings:
         logger.warning("Métadonnées identifiantes : le PDF source n'est pas anonymisé.")
+    if document.removed_lines or document.illegible_lines:
+        # Des nombres seulement : une ligne retirée peut contenir une identité.
+        logger.warning(
+            "Document %04d : %d ligne(s) retirée(s), %d passage(s) illisible(s). "
+            "Comparez avec le PDF d'origine.",
+            index, document.removed_lines, document.illegible_lines,
+        )
     return document.status, {
         "output_name": output.name if output is not None else None,
         "pages": document.pages,
         "ocr_used": document.ocr_used,
         "counts": dict(sorted(Counter(span["label"] for span in output_spans).items())),
         "warnings": document.warnings,
+        "removed_lines": document.removed_lines,
+        "illegible_lines": document.illegible_lines,
         "seconds": round(document.seconds + perf_counter() - started, 6),
     }
 

@@ -1,7 +1,17 @@
 # Changelog
 
+## 3.2.1
+
+**Upgrade from 3.2.0. That version can delete clinical text without saying so.** Compare documents already processed with their original PDF.
+
+- Short clinical lines such as "Pas de RCH", "HTA", "FC : 72" or "TA : 12/8" were taken for scan noise and removed, even from a clean PDF. They are kept.
+- A clinical line present on several pages was removed from all of them. Only banners with patient or institution identifiers are now reduced to one copy.
+- The command line prints how many lines were removed or unreadable, and the review interface can show them.
+- The published scan figures were measured with 3.2.0 and have not been measured again with this version.
+
 ## 3.2.0
 
+- PyMuPDF and PyMuPDF4LLM 2.2 or newer are required. Some 1.x versions of PyMuPDF4LLM install `pymupdf-layout` under the PolyForm Noncommercial license.
 - New `rules+tagger` mode: a CamemBERT token classifier (`almanach/camembert-base`, MIT) fine-tuned on this machine by `python -m training.train` from synthetic text. The rules run first and the clinical guards filter what the model adds. The weights are not distributed; the script rebuilds them in about 45 minutes on 8 CPU threads. `auto` uses this mode when the weights are installed. New `tagger` extra.
 - The independent set is split by a fixed seed into a dev part (130 snippets) and a held-out part (95 snippets); near-identical snippets stay together and the SHA-256 of both parts is checked at load time. Everything in this version was worked on with the dev part and the held-out part was scored once after the freeze. The all-225 results of 3.1.0 are kept as a frozen baseline in `benchmarks/independent/baseline/`.
 - Independent held-out part: rules 86.3% recall (92.8% character precision), rules+tagger 98.5% (87.4%), rules+NER 93.8% (81.0%), GLiNER alone 87.0% (79.5%), Presidio repo config 70.4% (64.7%).

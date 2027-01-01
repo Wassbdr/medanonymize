@@ -6,7 +6,7 @@ small authorized sample first and follow the [validation checklist](PRIVACY.md).
 
 ## Local batch
 
-Install Python 3.11 or 3.12 and French Tesseract data. On Debian or Ubuntu:
+Install Python 3.11 or newer and French Tesseract data. On Debian or Ubuntu:
 
 ```sh
 sudo apt-get install tesseract-ocr tesseract-ocr-fra

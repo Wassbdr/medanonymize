@@ -44,8 +44,8 @@ python scripts/benchmark.py --mode rules   # benchmark PDF fictif
   masquer) **et** d'un cas de **sur-masquage** (le terme clinique voisin qu'elle ne doit
   pas toucher) dans `tests/corpus.py`.
 - Une PR ne doit faire baisser ni le rappel ni la préservation clinique du benchmark ;
-  mettez à jour le tableau du README avec les chiffres produits par
-  `scripts/benchmark.py`, jamais à la main.
+  les chiffres du tableau du README viennent de
+  `python -m benchmarks.independent`, ne les modifiez jamais sans relancer la mesure.
 - Messages de commit courts, à l'impératif, en français ou en anglais.
 
 ## Signaler une fuite
